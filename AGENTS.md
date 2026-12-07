@@ -86,6 +86,7 @@ One module at a time. Do not start the next module until the current one is `DON
 ### Branches
 
 - `main` is always buildable. **No agent commits or pushes to `main`.**
+- M1 exception (Owner decision, 2026-12-07): build M1 directly on `main`. The Owner authorized creating local `main` from `23fde57`, preserving the worktree, and pushing the documentation baseline to establish `origin/main`; CI also runs on push to `main`. This supersedes the per-module branch rule for M1 only. Independent QA/review and Owner sign-off still apply.
 - One branch per module: `feat/mN-short-name` (for example `feat/m2-math-checker`).
 - Only one agent writes to a branch at a time. Pull before starting; push before handing off.
 - Never force-push or rewrite pushed history.
