@@ -2,7 +2,7 @@ Module: M1
 State: BUILD
 Next actor: Developer
 Branch: feat/m1-foundation
-Notes: Owner is acting as Tech Lead and approved design commit 0031280. Implement M1 only; see docs/modules/M1/design-approval.md.
+Notes: Owner approved M1 BUILD. Resume the existing scaffold with tools/caches/models on D; mandatory Windows shared components on C are allowed. See docs/modules/M1/environment.md.
 
 Handoff:
 - Owner requested starting M1 on 2026-12-07; Codex prepared the Architect deliverable.

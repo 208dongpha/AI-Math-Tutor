@@ -30,6 +30,10 @@ Agents do not talk to each other directly. **All handoffs are files in the repos
 
 The Owner is acting as Tech Lead and approved the M1 design at commit `0031280` on 2026-12-07. That explicit instruction supersedes the Claude Tech Lead assignment for M1. DeepSeek V4.1 Flash 1017 runs through OpenCode as Developer; Gemini 4 Argon runs through the available OpenCode connection as QA. Codex coordinates the work and remains Architect and Reviewer. Keep durable handoffs and evidence in repository files; no agent may approve its own implementation. Design approval is recorded in `docs/modules/M1/design-approval.md`; final sign-off and merge still belong to the Owner.
 
+### Development storage
+
+The Owner requires development tools, dependency caches and Ollama models on drive D. The Owner explicitly permits mandatory Microsoft Build Tools / Windows SDK shared components on drive C. Keep Cargo/Rustup homes, npm cache, model storage and build temporary files on D; do not install competing toolchains or download models into default user-profile locations on C. Check `docs/modules/M1/environment.md` for this machine's paths and setup status.
+
 ## 3. Repository layout for process files
 
 ```
