@@ -1,0 +1,789 @@
+//! SQLite storage: connections, schema migrations and health checks.
+//!
+//! M1 owns storage and transactions only. Later modules add attempt/mastery
+//! workflows on top of the schema created here.
+
+use std::path::Path;
+use std::sync::{Mutex, MutexGuard};
+use std::time::Duration;
+
+use rusqlite::Connection;
+use serde::Serialize;
+
+use crate::error::DbError;
+
+/// Current schema version stored in `PRAGMA user_version`.
+pub const SCHEMA_VERSION: u32 = 1;
+
+/// Bounded default wait for a locked database.
+pub const DEFAULT_BUSY_TIMEOUT: Duration = Duration::from_millis(5000);
+
+// Primary SQLite result codes we translate into typed errors.
+const SQLITE_BUSY: i32 = 5;
+const SQLITE_LOCKED: i32 = 6;
+const SQLITE_CORRUPT: i32 = 11;
+const SQLITE_NOT_A_DATABASE: i32 = 26;
+
+/// Initial schema. Runs in one transaction together with the version bump.
+const SCHEMA_V1: &str = r#"
+CREATE TABLE attempts (
+    id INTEGER PRIMARY KEY,
+    concept_id TEXT NOT NULL,
+    exercise TEXT NOT NULL,
+    answer TEXT NOT NULL,
+    verdict TEXT NOT NULL,
+    evidence TEXT,
+    hint_level INTEGER NOT NULL DEFAULT 0 CHECK (hint_level >= 0),
+    error_ids TEXT,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+
+CREATE TABLE mastery (
+    concept_id TEXT PRIMARY KEY,
+    probability REAL NOT NULL CHECK (probability >= 0.0 AND probability <= 1.0),
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+
+CREATE TABLE mastery_events (
+    id INTEGER PRIMARY KEY,
+    attempt_id INTEGER NOT NULL REFERENCES attempts(id),
+    concept_id TEXT NOT NULL,
+    prior REAL NOT NULL CHECK (prior >= 0.0 AND prior <= 1.0),
+    posterior REAL NOT NULL CHECK (posterior >= 0.0 AND posterior <= 1.0),
+    param_version TEXT NOT NULL
+);
+
+CREATE TABLE sessions (
+    id INTEGER PRIMARY KEY,
+    state TEXT NOT NULL,
+    concept_id TEXT,
+    wrong_count INTEGER NOT NULL DEFAULT 0 CHECK (wrong_count >= 0),
+    probe_count INTEGER NOT NULL DEFAULT 0 CHECK (probe_count >= 0),
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+
+CREATE TABLE documents (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    hash TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE chunks (
+    id INTEGER PRIMARY KEY,
+    document_id INTEGER NOT NULL REFERENCES documents(id),
+    page INTEGER,
+    heading TEXT,
+    text TEXT NOT NULL,
+    embedding BLOB
+);
+"#;
+
+/// Connection options.
+#[derive(Debug, Clone, Copy)]
+pub struct DatabaseOptions {
+    /// How long a query waits for a competing writer before returning `DB_BUSY`.
+    pub busy_timeout: Duration,
+}
+
+impl Default for DatabaseOptions {
+    fn default() -> Self {
+        Self {
+            busy_timeout: DEFAULT_BUSY_TIMEOUT,
+        }
+    }
+}
+
+/// Readiness information shown by the desktop diagnostics view.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DatabaseHealth {
+    /// Version stored in `PRAGMA user_version`.
+    pub schema_version: u32,
+    /// Effective journal mode, normally `wal`.
+    pub journal_mode: String,
+    /// Whether a real FTS5 table and match query worked.
+    pub fts5: bool,
+}
+
+/// A local SQLite database with one shared connection.
+///
+/// Operations stay short; never hold this lock across an LLM await.
+#[derive(Debug)]
+pub struct Database {
+    connection: Mutex<Connection>,
+}
+
+impl Database {
+    /// Opens or creates the database with default options.
+    pub fn open(path: &Path) -> Result<Self, DbError> {
+        Self::open_with_options(path, DatabaseOptions::default())
+    }
+
+    /// Opens or creates the database with explicit options.
+    pub fn open_with_options(path: &Path, options: DatabaseOptions) -> Result<Self, DbError> {
+        if let Some(parent) = path
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+        {
+            std::fs::create_dir_all(parent).map_err(|_| DbError::OpenFailed)?;
+        }
+
+        let mut connection = Connection::open(path).map_err(map_rusqlite_error)?;
+        configure_connection(&connection, options.busy_timeout)?;
+
+        // Reject a newer schema before changing the journal mode. Enabling WAL
+        // writes to the file header, so doing it first would modify a database
+        // this version must leave untouched.
+        let version = read_schema_version(&connection)?;
+        if version > i64::from(SCHEMA_VERSION) {
+            return Err(DbError::SchemaUnsupported {
+                found: u32::try_from(version).unwrap_or(u32::MAX),
+                supported: SCHEMA_VERSION,
+            });
+        }
+
+        enable_wal(&connection)?;
+        if version == 0 {
+            migrate(&mut connection)?;
+        }
+
+        Ok(Self {
+            connection: Mutex::new(connection),
+        })
+    }
+
+    /// Reads schema version, journal mode and FTS5 availability.
+    pub fn health(&self) -> Result<DatabaseHealth, DbError> {
+        let connection = self.lock()?;
+        let schema_version =
+            u32::try_from(read_schema_version(&connection)?).map_err(|_| DbError::OpenFailed)?;
+        let journal_mode: String = connection
+            .pragma_query_value(None, "journal_mode", |row| row.get(0))
+            .map_err(map_rusqlite_error)?;
+        let fts5 = fts5_available(&connection)?;
+
+        Ok(DatabaseHealth {
+            schema_version,
+            journal_mode,
+            fts5,
+        })
+    }
+
+    /// Runs a short operation on the shared connection.
+    ///
+    /// Later modules use this for transactional attempt/mastery writes.
+    pub fn with_connection<T>(
+        &self,
+        operation: impl FnOnce(&mut Connection) -> rusqlite::Result<T>,
+    ) -> Result<T, DbError> {
+        let mut connection = self.lock()?;
+        operation(&mut connection).map_err(map_rusqlite_error)
+    }
+
+    fn lock(&self) -> Result<MutexGuard<'_, Connection>, DbError> {
+        self.connection.lock().map_err(|_| DbError::OpenFailed)
+    }
+}
+
+fn configure_connection(connection: &Connection, busy_timeout: Duration) -> Result<(), DbError> {
+    connection
+        .busy_timeout(busy_timeout)
+        .map_err(map_rusqlite_error)?;
+
+    connection
+        .pragma_update(None, "foreign_keys", true)
+        .map_err(map_rusqlite_error)?;
+    let foreign_keys: i64 = connection
+        .pragma_query_value(None, "foreign_keys", |row| row.get(0))
+        .map_err(map_rusqlite_error)?;
+    if foreign_keys != 1 {
+        return Err(DbError::OpenFailed);
+    }
+
+    Ok(())
+}
+
+fn enable_wal(connection: &Connection) -> Result<(), DbError> {
+    let journal_mode: String = connection
+        .pragma_update_and_check(None, "journal_mode", "WAL", |row| row.get(0))
+        .map_err(map_rusqlite_error)?;
+    if !journal_mode.eq_ignore_ascii_case("wal") {
+        return Err(DbError::OpenFailed);
+    }
+
+    Ok(())
+}
+
+fn read_schema_version(connection: &Connection) -> Result<i64, DbError> {
+    connection
+        .pragma_query_value(None, "user_version", |row| row.get(0))
+        .map_err(map_rusqlite_error)
+}
+
+fn migrate(connection: &mut Connection) -> Result<(), DbError> {
+    let transaction = connection.transaction().map_err(map_rusqlite_error)?;
+    transaction
+        .execute_batch(SCHEMA_V1)
+        .map_err(map_rusqlite_error)?;
+    transaction
+        .pragma_update(None, "user_version", i64::from(SCHEMA_VERSION))
+        .map_err(map_rusqlite_error)?;
+    transaction.commit().map_err(map_rusqlite_error)
+}
+
+fn fts5_available(connection: &Connection) -> Result<bool, DbError> {
+    connection
+        .execute_batch("DROP TABLE IF EXISTS temp.fts5_probe;")
+        .map_err(map_rusqlite_error)?;
+
+    if let Err(error) =
+        connection.execute_batch("CREATE VIRTUAL TABLE temp.fts5_probe USING fts5(body);")
+    {
+        if is_missing_fts5(&error) {
+            return Ok(false);
+        }
+        return Err(map_rusqlite_error(error));
+    }
+
+    connection
+        .execute("INSERT INTO temp.fts5_probe(body) VALUES (?1)", ["probe"])
+        .map_err(map_rusqlite_error)?;
+    let matches: i64 = connection
+        .query_row(
+            "SELECT count(*) FROM temp.fts5_probe WHERE body MATCH 'probe'",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(map_rusqlite_error)?;
+    connection
+        .execute_batch("DROP TABLE temp.fts5_probe;")
+        .map_err(map_rusqlite_error)?;
+
+    Ok(matches == 1)
+}
+
+fn is_missing_fts5(error: &rusqlite::Error) -> bool {
+    error.to_string().contains("no such module: fts5")
+}
+
+fn map_rusqlite_error(error: rusqlite::Error) -> DbError {
+    if let rusqlite::Error::SqliteFailure(inner, _) = &error {
+        let primary = inner.extended_code & 0xff;
+        if primary == SQLITE_CORRUPT || primary == SQLITE_NOT_A_DATABASE {
+            return DbError::Corrupt;
+        }
+        if primary == SQLITE_BUSY || primary == SQLITE_LOCKED {
+            return DbError::Busy;
+        }
+    }
+    DbError::OpenFailed
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rusqlite::Connection;
+    use std::path::PathBuf;
+    use tempfile::TempDir;
+
+    fn temporary_database() -> (TempDir, PathBuf) {
+        let directory = tempfile::tempdir().expect("temporary directory");
+        let path = directory.path().join("tutor.sqlite3");
+        (directory, path)
+    }
+
+    fn insert_document(database: &Database, hash: &str) {
+        database
+            .with_connection(|connection| {
+                connection.execute(
+                    "INSERT INTO documents (name, hash) VALUES (?1, ?2)",
+                    ["document", hash],
+                )?;
+                Ok(())
+            })
+            .expect("insert document");
+    }
+
+    fn column_names(database: &Database, table: &str) -> Vec<String> {
+        database
+            .with_connection(|connection| {
+                let sql = format!("SELECT name FROM pragma_table_info('{table}') ORDER BY cid");
+                let mut statement = connection.prepare(&sql)?;
+                let rows = statement.query_map([], |row| row.get(0))?;
+                rows.collect()
+            })
+            .expect("column names")
+    }
+
+    #[test]
+    fn open_creates_schema_and_health_reports_wal_fk_fts5() {
+        let (_directory, path) = temporary_database();
+        let database = Database::open(&path).expect("open database");
+        let health = database.health().expect("health");
+
+        assert_eq!(health.schema_version, SCHEMA_VERSION);
+        assert!(health.journal_mode.eq_ignore_ascii_case("wal"));
+        assert!(health.fts5, "bundled SQLite must provide FTS5");
+    }
+
+    #[test]
+    fn reopen_preserves_rows_and_schema_version() {
+        let (_directory, path) = temporary_database();
+        {
+            let database = Database::open(&path).expect("open database");
+            insert_document(&database, "hash-1");
+        }
+
+        let database = Database::open(&path).expect("reopen database");
+        let count: i64 = database
+            .with_connection(|connection| {
+                connection.query_row("SELECT count(*) FROM documents", [], |row| row.get(0))
+            })
+            .expect("count documents");
+        assert_eq!(count, 1);
+
+        let health = database.health().expect("health");
+        assert_eq!(health.schema_version, SCHEMA_VERSION);
+    }
+
+    #[test]
+    fn schema_contains_the_six_spec_tables_and_columns() {
+        let (_directory, path) = temporary_database();
+        let database = Database::open(&path).expect("open database");
+
+        let tables: Vec<String> = database
+            .with_connection(|connection| {
+                let mut statement = connection.prepare(
+                    "SELECT name FROM sqlite_master \
+                     WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
+                )?;
+                let rows = statement.query_map([], |row| row.get(0))?;
+                rows.collect()
+            })
+            .expect("tables");
+
+        assert_eq!(
+            tables,
+            vec![
+                "attempts",
+                "chunks",
+                "documents",
+                "mastery",
+                "mastery_events",
+                "sessions"
+            ]
+        );
+        assert!(!tables.iter().any(|table| table == "concepts"));
+
+        let expected: [(&str, &[&str]); 6] = [
+            (
+                "attempts",
+                &[
+                    "id",
+                    "concept_id",
+                    "exercise",
+                    "answer",
+                    "verdict",
+                    "evidence",
+                    "hint_level",
+                    "error_ids",
+                    "created_at",
+                ],
+            ),
+            ("mastery", &["concept_id", "probability", "updated_at"]),
+            (
+                "mastery_events",
+                &[
+                    "id",
+                    "attempt_id",
+                    "concept_id",
+                    "prior",
+                    "posterior",
+                    "param_version",
+                ],
+            ),
+            (
+                "sessions",
+                &[
+                    "id",
+                    "state",
+                    "concept_id",
+                    "wrong_count",
+                    "probe_count",
+                    "updated_at",
+                ],
+            ),
+            ("documents", &["id", "name", "hash"]),
+            (
+                "chunks",
+                &["id", "document_id", "page", "heading", "text", "embedding"],
+            ),
+        ];
+
+        for (table, expected_columns) in expected {
+            assert_eq!(
+                column_names(&database, table),
+                expected_columns
+                    .iter()
+                    .map(|column| (*column).to_owned())
+                    .collect::<Vec<_>>(),
+                "columns of {table}"
+            );
+        }
+    }
+
+    #[test]
+    fn probability_constraints_reject_out_of_range_values() {
+        let (_directory, path) = temporary_database();
+        let database = Database::open(&path).expect("open database");
+
+        for probability in [-0.1_f64, 1.5_f64] {
+            let result = database.with_connection(|connection| {
+                connection.execute(
+                    "INSERT INTO mastery (concept_id, probability) VALUES ('c1', ?1)",
+                    [probability],
+                )
+            });
+            assert!(
+                result.is_err(),
+                "probability {probability} must be rejected"
+            );
+        }
+
+        database
+            .with_connection(|connection| {
+                connection.execute(
+                    "INSERT INTO mastery (concept_id, probability) VALUES ('c1', 0.5)",
+                    [],
+                )?;
+                Ok(())
+            })
+            .expect("valid probability");
+    }
+
+    #[test]
+    fn mastery_event_probabilities_reject_out_of_range_values() {
+        let (_directory, path) = temporary_database();
+        let database = Database::open(&path).expect("open database");
+
+        database
+            .with_connection(|connection| {
+                connection.execute(
+                    "INSERT INTO attempts (concept_id, exercise, answer, verdict) \
+                     VALUES ('c1', '{}', '{}', '{}')",
+                    [],
+                )?;
+                Ok(())
+            })
+            .expect("insert attempt");
+
+        for (prior, posterior) in [(-0.1_f64, 0.5_f64), (0.5_f64, 1.1_f64)] {
+            let result = database.with_connection(|connection| {
+                connection.execute(
+                    "INSERT INTO mastery_events \
+                     (attempt_id, concept_id, prior, posterior, param_version) \
+                     VALUES (1, 'c1', ?1, ?2, 'v1')",
+                    [prior, posterior],
+                )
+            });
+            assert!(
+                result.is_err(),
+                "prior {prior} and posterior {posterior} must be rejected"
+            );
+        }
+    }
+
+    #[test]
+    fn counter_constraints_reject_negative_values() {
+        let (_directory, path) = temporary_database();
+        let database = Database::open(&path).expect("open database");
+
+        let attempt = database.with_connection(|connection| {
+            connection.execute(
+                "INSERT INTO attempts \
+                 (concept_id, exercise, answer, verdict, hint_level) \
+                 VALUES ('c1', '{}', '{}', '{}', -1)",
+                [],
+            )
+        });
+        assert!(attempt.is_err(), "negative hint level must be rejected");
+
+        let session_wrong = database.with_connection(|connection| {
+            connection.execute(
+                "INSERT INTO sessions (state, wrong_count) VALUES ('present', -1)",
+                [],
+            )
+        });
+        assert!(
+            session_wrong.is_err(),
+            "negative wrong count must be rejected"
+        );
+
+        let session_probe = database.with_connection(|connection| {
+            connection.execute(
+                "INSERT INTO sessions (state, probe_count) VALUES ('present', -1)",
+                [],
+            )
+        });
+        assert!(
+            session_probe.is_err(),
+            "negative probe count must be rejected"
+        );
+
+        database
+            .with_connection(|connection| {
+                connection.execute(
+                    "INSERT INTO sessions (state, wrong_count, probe_count) \
+                     VALUES ('present', 0, 0)",
+                    [],
+                )?;
+                Ok(())
+            })
+            .expect("zero counters are valid");
+    }
+
+    #[test]
+    fn document_hash_is_unique() {
+        let (_directory, path) = temporary_database();
+        let database = Database::open(&path).expect("open database");
+        insert_document(&database, "same-hash");
+
+        let duplicate = database.with_connection(|connection| {
+            connection.execute(
+                "INSERT INTO documents (name, hash) VALUES ('other', 'same-hash')",
+                [],
+            )
+        });
+        assert!(duplicate.is_err(), "duplicate hash must be rejected");
+    }
+
+    #[test]
+    fn foreign_keys_are_enforced() {
+        let (_directory, path) = temporary_database();
+        let database = Database::open(&path).expect("open database");
+
+        let event = database.with_connection(|connection| {
+            connection.execute(
+                "INSERT INTO mastery_events \
+                 (attempt_id, concept_id, prior, posterior, param_version) \
+                 VALUES (999, 'c1', 0.3, 0.4, 'v1')",
+                [],
+            )
+        });
+        assert!(event.is_err(), "mastery event needs an existing attempt");
+
+        let chunk = database.with_connection(|connection| {
+            connection.execute(
+                "INSERT INTO chunks (document_id, text) VALUES (999, 'text')",
+                [],
+            )
+        });
+        assert!(chunk.is_err(), "chunk needs an existing document");
+    }
+
+    #[test]
+    fn chunk_optional_fields_accept_null_and_blob_values() {
+        let (_directory, path) = temporary_database();
+        let database = Database::open(&path).expect("open database");
+        insert_document(&database, "doc-hash");
+
+        database
+            .with_connection(|connection| {
+                connection.execute(
+                    "INSERT INTO chunks (document_id, page, heading, text, embedding) \
+                     VALUES (1, NULL, NULL, 'body', NULL)",
+                    [],
+                )?;
+                Ok(())
+            })
+            .expect("null page, heading and embedding");
+
+        database
+            .with_connection(|connection| {
+                connection.execute(
+                    "INSERT INTO chunks (document_id, page, heading, text, embedding) \
+                     VALUES (1, 2, 'Heading', 'body', ?1)",
+                    [vec![1_u8, 2, 3]],
+                )?;
+                Ok(())
+            })
+            .expect("blob embedding");
+    }
+
+    #[test]
+    fn fts5_supports_a_real_match_query() {
+        let (_directory, path) = temporary_database();
+        let database = Database::open(&path).expect("open database");
+
+        database
+            .with_connection(|connection| {
+                connection.execute_batch("CREATE VIRTUAL TABLE temp.notes USING fts5(body);")?;
+                connection.execute(
+                    "INSERT INTO temp.notes(body) VALUES ('dao ham cua x binh phuong')",
+                    [],
+                )?;
+                let matches: i64 = connection.query_row(
+                    "SELECT count(*) FROM temp.notes WHERE body MATCH 'dao'",
+                    [],
+                    |row| row.get(0),
+                )?;
+                assert_eq!(matches, 1);
+                connection.execute_batch("DROP TABLE temp.notes;")?;
+                Ok(())
+            })
+            .expect("fts5 match");
+    }
+
+    #[test]
+    fn corrupt_file_reports_corrupt_and_is_not_modified() {
+        let (directory, path) = temporary_database();
+        let original = b"this is definitely not a sqlite database".to_vec();
+        std::fs::write(&path, &original).expect("write corrupt file");
+
+        let error = Database::open(&path).expect_err("corrupt database");
+        assert_eq!(error.code(), "DB_CORRUPT");
+
+        let after = std::fs::read(&path).expect("read corrupt file");
+        assert_eq!(after, original, "corrupt file must not be modified");
+        drop(directory);
+    }
+
+    #[test]
+    fn newer_schema_reports_unsupported_and_preserves_data() {
+        let (_directory, path) = temporary_database();
+        {
+            let database = Database::open(&path).expect("open database");
+            insert_document(&database, "keep-me");
+        }
+
+        {
+            let raw = Connection::open(&path).expect("raw open");
+            raw.pragma_update(None, "user_version", 999)
+                .expect("set user_version");
+        }
+
+        let error = Database::open(&path).expect_err("newer schema");
+        match error {
+            DbError::SchemaUnsupported { found, supported } => {
+                assert_eq!(found, 999);
+                assert_eq!(supported, SCHEMA_VERSION);
+            }
+            other => panic!("unexpected error: {other:?}"),
+        }
+
+        let raw = Connection::open(&path).expect("raw reopen");
+        let version: i64 = raw
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .expect("user_version");
+        let count: i64 = raw
+            .query_row("SELECT count(*) FROM documents", [], |row| row.get(0))
+            .expect("count documents");
+        assert_eq!(version, 999, "version must be preserved");
+        assert_eq!(count, 1, "data must be preserved");
+    }
+
+    #[test]
+    fn newer_schema_with_different_journal_mode_is_not_modified() {
+        let (_directory, path) = temporary_database();
+        {
+            let database = Database::open(&path).expect("open database");
+            insert_document(&database, "keep-me");
+        }
+
+        {
+            let raw = Connection::open(&path).expect("raw open");
+            let mode: String = raw
+                .pragma_update_and_check(None, "journal_mode", "DELETE", |row| row.get(0))
+                .expect("switch to delete journal");
+            assert_eq!(mode.to_ascii_lowercase(), "delete");
+            raw.pragma_update(None, "user_version", 999)
+                .expect("set user_version");
+        }
+
+        let before = std::fs::read(&path).expect("read before open");
+        let error = Database::open(&path).expect_err("newer schema");
+        assert_eq!(error.code(), "DB_SCHEMA_UNSUPPORTED");
+        let after = std::fs::read(&path).expect("read after open");
+
+        assert_eq!(
+            before, after,
+            "rejecting a newer schema must not modify the database file"
+        );
+    }
+
+    #[test]
+    fn busy_database_returns_bounded_busy_error() {
+        let (_directory, path) = temporary_database();
+        let options = DatabaseOptions {
+            busy_timeout: Duration::from_millis(100),
+        };
+        let database = Database::open_with_options(&path, options).expect("open database");
+
+        let blocker = Connection::open(&path).expect("blocker connection");
+        blocker
+            .execute_batch("BEGIN IMMEDIATE;")
+            .expect("hold write lock");
+
+        let result = database.with_connection(|connection| {
+            connection.execute(
+                "INSERT INTO documents (name, hash) VALUES ('doc', 'busy-hash')",
+                [],
+            )
+        });
+        let error = result.expect_err("locked database must fail");
+        assert_eq!(error.code(), "DB_BUSY");
+
+        blocker.execute_batch("ROLLBACK;").expect("release lock");
+        drop(blocker);
+
+        database
+            .with_connection(|connection| {
+                connection.execute(
+                    "INSERT INTO documents (name, hash) VALUES ('doc', 'busy-hash')",
+                    [],
+                )?;
+                Ok(())
+            })
+            .expect("write succeeds after the lock is released");
+    }
+
+    #[test]
+    fn attempt_defaults_utc_timestamp() {
+        let (_directory, path) = temporary_database();
+        let database = Database::open(&path).expect("open database");
+
+        let created_at: String = database
+            .with_connection(|connection| {
+                connection.execute(
+                    "INSERT INTO attempts (concept_id, exercise, answer, verdict) \
+                     VALUES ('c1', '{}', '{}', '{}')",
+                    [],
+                )?;
+                connection.query_row("SELECT created_at FROM attempts", [], |row| row.get(0))
+            })
+            .expect("created_at");
+
+        assert!(created_at.ends_with('Z'), "UTC timestamps end with Z");
+    }
+
+    #[test]
+    fn open_failure_is_typed() {
+        let (directory, _path) = temporary_database();
+        let blocking_file = directory.path().join("blocking-file");
+        std::fs::write(&blocking_file, b"x").expect("write file");
+
+        let error = Database::open(&blocking_file.join("nested.sqlite3"))
+            .expect_err("a file cannot contain a database directory");
+        assert_eq!(error.code(), "DB_OPEN_FAILED");
+    }
+
+    #[test]
+    fn with_connection_exposes_the_same_file() {
+        let (_directory, path) = temporary_database();
+        let database = Database::open(&path).expect("open database");
+        let path_from_connection = database
+            .with_connection(|connection| Ok(connection.path().map(PathBuf::from)))
+            .expect("connection path");
+        assert_eq!(path_from_connection.as_deref(), Some(path.as_path()));
+    }
+}
