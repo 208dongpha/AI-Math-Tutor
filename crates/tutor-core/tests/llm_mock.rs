@@ -35,15 +35,17 @@ async fn stream_split_inside_utf8_still_decodes_and_measures_first_text() {
         "{}{}{}{}",
         support::empty_frame(),
         support::thinking_frame(),
-        support::content_frame("Đạo hàm của x bình phương là 2x."),
+        support::content_frame("café — derivative of x² is 2x."),
         support::done_frame(100, 2_000_000_000)
     );
     let bytes = body.as_bytes();
-    let split = body.find('Đ').expect("Vietnamese character") + 1;
+    // Multilingual fixture: split inside a two-byte `é` and a three-byte em dash.
+    let split = body.find('é').expect("two-byte UTF-8 character") + 1;
+    let dash_split = body.find('—').expect("three-byte UTF-8 character") + 1;
     let chunks = vec![
         (Duration::ZERO, bytes[..split].to_vec()),
-        (Duration::from_millis(80), bytes[split..split + 4].to_vec()),
-        (Duration::ZERO, bytes[split + 4..].to_vec()),
+        (Duration::from_millis(80), bytes[split..dash_split].to_vec()),
+        (Duration::ZERO, bytes[dash_split..].to_vec()),
     ];
     let server = support::MockServer::start(vec![support::MockResponse::raw_chunks(200, chunks)]);
     let client = support::test_client(&server, Duration::from_secs(5));
@@ -56,7 +58,7 @@ async fn stream_split_inside_utf8_still_decodes_and_measures_first_text() {
         .await
         .expect("generation");
 
-    assert_eq!(result.text, "Đạo hàm của x bình phương là 2x.");
+    assert_eq!(result.text, "café — derivative of x² is 2x.");
     assert_eq!(result.metrics.output_tokens, Some(100));
     assert_eq!(result.metrics.generation_duration_ns, Some(2_000_000_000));
     assert_eq!(result.metrics.tokens_per_second, Some(50.0));
