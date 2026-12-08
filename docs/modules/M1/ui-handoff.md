@@ -10,7 +10,7 @@ Verdict: PASS for the UI shell only. This is not M1 sign-off.
 
 - Deep-navy, monospace multi-panel shell with activity rail, workspace sidebar, central
   readiness/diagnostic area, right inspector and status bar.
-- Local view switches for Tổng quan / Kiểm tra kết nối / Cài đặt.
+- Local view switches for Overview / Connection check / Settings.
 - Approved `qwen3.5:4b` and `qwen3.5:9b` model selection.
 - Real invoke wrappers for the planned Tauri commands.
 - Honest neutral states while backend commands are absent.
@@ -18,9 +18,13 @@ Verdict: PASS for the UI shell only. This is not M1 sign-off.
 
 ## Evidence
 
-- `docs/modules/M1/evidence/ui-720x480.png` — Codex native capture, 2026-12-08.
-- `docs/modules/M1/evidence/ui-960x640.png` — Developer native capture, 2026-12-08.
-- `docs/modules/M1/evidence/ui-1440x900.png` — Codex native capture, 2026-12-08.
+The three captures below are historical Vietnamese-language renders from the original
+shell review. They are retained only as evidence of that review and must not be presented
+as current English UI. Fresh English dark/light captures replace them in the theme work.
+
+- `docs/modules/M1/evidence/ui-720x480.png` — historical Codex native capture, 2026-12-08.
+- `docs/modules/M1/evidence/ui-960x640.png` — historical Developer native capture, 2026-12-08.
+- `docs/modules/M1/evidence/ui-1440x900.png` — historical Codex native capture, 2026-12-08.
 - Vite helper responded HTTP 200 at `http://localhost:1420/` before the native launch.
 - The native Tauri window title was `AI Math Tutor`; the existing debug executable loaded
   the live Vite page. No compiler or repository edit was made by the reviewer.

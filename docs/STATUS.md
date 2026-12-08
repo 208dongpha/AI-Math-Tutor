@@ -21,6 +21,6 @@ Limitations:
 - Backend Tauri commands are not registered yet. The shell shows neutral CORE_UNAVAILABLE guidance, not a working Ollama diagnostic. No live inference or performance measurement has run.
 - Windows UIA exposed the WebView but not inner content; inner accessibility was not manually verified.
 - T2 failed formatting and test compilation before shelving. Its source, tests and lockfile changes are preserved in the committed patch and a verified local archive. Apply the patch only when resuming development; see checkpoint-handoff.md.
-- Native desktop verification, LlmClient/Ollama adapter, diagnostic UI, benchmark, CI and Vietnamese module walkthrough remain unfinished or NOT RUN.
+- Native desktop verification, LlmClient/Ollama adapter, diagnostic UI, benchmark, CI and English module walkthrough remain unfinished or NOT RUN.
 - Tools/caches/models belong on D; the Owner permits mandatory Windows shared Build Tools/SDK components on C.
 - Independent QA, independent review and Owner final acceptance are still required. main does not make M1 DONE.

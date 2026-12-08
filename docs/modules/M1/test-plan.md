@@ -1,8 +1,8 @@
 # M1: independent test plan
 
-Status: proposed for `TEST` phase (planning only; no checks executed yet).
-Author: QA (`opencode-go/gemini-4-argon`).
-Branch: `feat/m1-foundation`.
+Status: active test plan; execution evidence belongs in `test-report.md`.
+Author: QA (historical Gemini assignment; the Owner later assigned QA execution to DeepSeek).
+Branch: `main` (Owner-authorized M1 exception).
 Sources: [AI Tutor specification](../../spec/AI_TUTOR_SPEC.md), [AGENTS.md](../../../AGENTS.md), [design.md](design.md), [design-approval.md](design-approval.md).
 
 ## 1. Test classification: deterministic vs. live checks
@@ -21,9 +21,9 @@ Sources: [AI Tutor specification](../../spec/AI_TUTOR_SPEC.md), [AGENTS.md](../.
   1. Confirm `Cargo.toml` and `package.json` lock Tauri `2.x` (not 3.0 alpha) and `crates/tutor-core/Cargo.toml` has no dependency on `tauri`.
   2. Stop Ollama (or verify `http://127.0.0.1:11434` is unreachable).
   3. Launch the desktop application via `cargo build --workspace` / `npm run tauri dev` (or built Windows executable under `src-tauri/target/`).
-  4. Verify a native Windows Tauri desktop window opens (a standalone Vite browser tab is insufficient) and renders Vietnamese status text explaining that Ollama is unreachable without crashing.
-  5. Launch with an invalid/unwritable `TUTOR_DB_PATH` and confirm the desktop window still opens and displays a Vietnamese database error state.
-- **Pass criteria:** Native Tauri 2 window opens on Windows both with and without Ollama or a valid database; all user-facing text is in Vietnamese; no fabricated mastery or exercise data is shown.
+  4. Verify a native Windows Tauri desktop window opens (a standalone Vite browser tab is insufficient) and renders English status text explaining that Ollama is unreachable without crashing.
+  5. Launch with an invalid/unwritable `TUTOR_DB_PATH` and confirm the desktop window still opens and displays an English database error state.
+- **Pass criteria:** Native Tauri 2 window opens on Windows both with and without Ollama or a valid database; all user-facing text is in English; no fabricated mastery or exercise data is shown.
 
 ### M1-AC2: SQLite initializes and reopens the same file with WAL, foreign keys and FTS5 available
 
@@ -73,7 +73,7 @@ Sources: [AI Tutor specification](../../spec/AI_TUTOR_SPEC.md), [AGENTS.md](../.
   2. **Endpoint lock audit:** Confirm Rust Ollama adapter targets fixed `http://127.0.0.1:11434` and disables cross-host redirects.
   3. **Deterministic mock HTTP adapter tests (`cargo test -p tutor-core`):**
      - `GET /api/tags` parses model names and digests; checks exact match for `qwen3.5:4b` or `qwen3.5:9b` without silent substitution or auto-download.
-     - `POST /api/chat` sends `stream: true` and decodes NDJSON across arbitrary TCP chunk boundaries, including multi-byte UTF-8 characters (e.g., Vietnamese characters) split across chunks.
+     - `POST /api/chat` sends `stream: true` and decodes NDJSON across arbitrary TCP chunk boundaries, including multi-byte UTF-8 characters (for example, `café`) split across chunks.
      - Ignores empty frames, headers, and thinking-only frames when latching `first_text_ms`; latches on the first non-empty `message.content`.
      - Requires terminal `done: true` and computes `tokens_per_second = eval_count * 1_000_000_000 / eval_duration`.
   4. **Live smoke test (when Ollama + `qwen3.5:4b` are installed):**
@@ -114,28 +114,28 @@ Sources: [AI Tutor specification](../../spec/AI_TUTOR_SPEC.md), [AGENTS.md](../.
 
 - **Type:** Manual documentation and walkthrough verification.
 - **Planned steps:**
-  1. Verify `docs/vi/M1-nen-tang.md` exists, is written in Vietnamese, and covers all 7 mandatory sections from `AGENTS.md` Section 9:
-     - `## Module này làm gì` (3-5 sentences, plain Vietnamese)
-     - `## Luồng hoạt động` (Mermaid diagram)
-     - `## Các file chính`
-     - `## Quyết định kỹ thuật`
-     - `## Cách tự chạy và kiểm tra`
-     - `## Giới hạn và lỗi còn lại`
-     - `## Câu hỏi phỏng vấn có thể gặp` (3-5 Q&As)
+  1. Verify `docs/modules/M1/walkthrough.md` exists, is written in English, and covers all 7 mandatory sections from `AGENTS.md` Section 9:
+     - `## What this module does` (3-5 sentences, plain English)
+     - `## How it works` (Mermaid diagram)
+     - `## Main files`
+     - `## Technical decisions`
+     - `## How to run and verify`
+     - `## Limits and remaining issues`
+     - `## Possible interview questions` (3-5 Q&As)
   2. Verify `README.md` setup instructions and documented commands match the actual workspace scripts, environment variables (`TUTOR_DB_PATH`), and error codes.
 
 ## 3. Mandatory failure-path test matrix
 
-Every failure path must return a structured error `{ code, message }` at the Tauri command boundary, map to clear Vietnamese instructions in the UI, and never panic, delete user files, or leak raw stack traces/upstream bodies.
+Every failure path must return a structured error `{ code, message }` at the Tauri command boundary, map to clear English instructions in the UI, and never panic, delete user files, or leak raw stack traces/upstream bodies.
 
 | ID | Failure scenario | Setup / Trigger | Expected error code & behavior |
 | --- | --- | --- | --- |
-| **FP-01** | **Ollama service stopped / unreachable** | Stop Ollama process (`http://127.0.0.1:11434` closed); call `get_ollama_status` and `run_llm_diagnostic`. | Connection times out or refuses within 3s budget; `run_llm_diagnostic` retries at most once (`attempts <= 2`) and returns `OLLAMA_UNAVAILABLE`; UI displays Vietnamese guidance to start Ollama. |
-| **FP-02** | **Selected model missing** | Ollama running, but requested model (`qwen3.5:4b` or `qwen3.5:9b`) is absent from `/api/tags`. | Returns `MODEL_MISSING` immediately with **zero retries** (`attempts == 1`); does not silently substitute another installed model or trigger a model pull; UI shows Vietnamese instruction (e.g., `ollama pull qwen3.5:4b`). |
+| **FP-01** | **Ollama service stopped / unreachable** | Stop Ollama process (`http://127.0.0.1:11434` closed); call `get_ollama_status` and `run_llm_diagnostic`. | Connection times out or refuses within 3s budget; `run_llm_diagnostic` retries at most once (`attempts <= 2`) and returns `OLLAMA_UNAVAILABLE`; UI displays English guidance to start Ollama. |
+| **FP-02** | **Selected model missing** | Ollama running, but requested model (`qwen3.5:4b` or `qwen3.5:9b`) is absent from `/api/tags`. | Returns `MODEL_MISSING` immediately with **zero retries** (`attempts == 1`); does not silently substitute another installed model or trigger a model pull; UI shows English instruction (e.g., `ollama pull qwen3.5:4b`). |
 | **FP-03** | **Malformed NDJSON / truncated stream / HTTP 200 error frame** | Mock HTTP server returns: (a) invalid JSON line, (b) EOF before `done: true`, or (c) HTTP 200 frame containing `{"error": "..."}`. | Returns `LLM_PROTOCOL_ERROR` (or `LLM_REQUEST_FAILED` for upstream error object); partial output is never returned as a valid `GenerationResult`. |
 | **FP-04** | **Transient 5xx / timeout and retry ceiling** | Mock HTTP server returns HTTP 500 or stalls past deadline on attempt 1, then succeeds (case A) or fails again (case B). | Case A: succeeds with `attempts == 2`, partial attempt-1 text discarded. Case B: fails after at most 1 retry (`attempts == 2`) with `LLM_REQUEST_FAILED` or `LLM_TIMEOUT`. |
 | **FP-05** | **Invalid / oversized / overlapping diagnostic input** | Pass unsupported model name, empty prompt, prompt exceeding documented byte limit, or trigger two concurrent `run_llm_diagnostic` requests. | Rejects invalid/oversized input with `INVALID_INPUT` (`attempts == 0` or no upstream call); prevents overlapping diagnostic runs cleanly. |
-| **FP-06** | **Corrupted SQLite file** | Write non-SQLite random bytes to a temporary file and pass its path to `Database::open` / `TUTOR_DB_PATH`. | Returns `DB_CORRUPT`; **does not** delete, truncate, or overwrite the corrupted file; UI opens and shows Vietnamese error message. |
+| **FP-06** | **Corrupted SQLite file** | Write non-SQLite random bytes to a temporary file and pass its path to `Database::open` / `TUTOR_DB_PATH`. | Returns `DB_CORRUPT`; **does not** delete, truncate, or overwrite the corrupted file; UI opens and shows an English error message. |
 | **FP-07** | **Unsupported newer SQLite `user_version`** | Set `PRAGMA user_version = 999` on a valid SQLite file and reopen with `Database::open`. | Returns `DB_SCHEMA_UNSUPPORTED`; preserves existing file and data untouched. |
 | **FP-08** | **Locked / busy SQLite database or empty `TUTOR_DB_PATH`** | (a) Hold an exclusive write lock on the DB file past the busy timeout; (b) set `TUTOR_DB_PATH=""`. | (a) Returns `DB_BUSY` after bounded timeout without hanging the UI thread; (b) returns `INVALID_CONFIG`. |
 

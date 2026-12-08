@@ -1,42 +1,42 @@
-# Bàn giao AI Math Tutor — M1 chưa hoàn thành
+# AI Math Tutor handoff: M1 unfinished
 
-> **Bản lưu lịch sử của lần dừng trước.** Owner đã cho tiếp tục, chuyển công việc sang `main`, sau đó yêu cầu chờ reset hạn mức OpenCode Go và commit phần đang có. Đọc [handoff checkpoint mới](modules/M1/checkpoint-handoff.md) và [STATUS.md](STATUS.md) để tiếp tục đúng trạng thái hiện tại.
+> **English translation of the historical stop handoff.** The Owner later resumed work, moved development to `main`, requested a quota checkpoint, and resumed again with Codex and DeepSeek only. Read the [checkpoint handoff](modules/M1/checkpoint-handoff.md) and current [STATUS.md](STATUS.md) before continuing. Earlier assignments, branch restrictions, waiting instructions, and Vietnamese-language requirements below describe the historical snapshot; current AGENTS.md and explicit Owner instructions supersede them.
 
-Ngày: 07/12/2026.
-Người nhận: Owner/Tech Lead và nhân viên tiếp nhận.
-Lý do bàn giao: Owner yêu cầu dừng triển khai để nhân viên làm tiếp.
+Original date: 2026-12-07.
+Recipients: Owner/Tech Lead and staff taking over.
+Reason: the Owner requested stopping implementation so staff could continue.
 
-**M1 chưa chạy được và chưa đạt điều kiện hoàn thành. Các agent triển khai đã được yêu cầu dừng; lần kiểm tra sau đó xác nhận agent DeepSeek ở trạng thái `interrupted`. Không tự tiếp tục công việc sau bàn giao.**
+**At this snapshot M1 did not run and had not met completion criteria. Implementation agents had been instructed to stop; a subsequent check confirmed DeepSeek was `interrupted`. The original instruction was not to resume automatically after this handoff.**
 
-## 1. Đọc gì trước
+## 1. Read first
 
-1. [Spec chính thức](spec/AI_TUTOR_SPEC.md): phạm vi, công nghệ, module và tiêu chí hoàn thành.
-2. [AGENTS.md](../AGENTS.md): vai trò, quy trình, commit, kiểm thử và bàn giao.
-3. [Thiết kế M1](modules/M1/design.md): giao diện giữa các thành phần, dữ liệu, lỗi, 7 nhóm việc và cách kiểm chứng.
-4. [Phê duyệt thiết kế](modules/M1/design-approval.md): Owner nhận vai Tech Lead và đã duyệt thiết kế tại commit `0031280`. Không cần chờ Claude duyệt lại để bắt đầu BUILD.
-5. [Kế hoạch kiểm thử độc lập](modules/M1/test-plan.md): Gemini soạn từ spec và thiết kế, chưa thực thi.
-6. [Môi trường](modules/M1/environment.md) và [trạng thái](STATUS.md): đường dẫn công cụ và giới hạn đã biết.
+1. [Canonical specification](spec/AI_TUTOR_SPEC.md): scope, technologies, modules, and acceptance criteria.
+2. [AGENTS.md](../AGENTS.md): roles, process, commits, tests, and handoffs.
+3. [M1 design](modules/M1/design.md): interfaces, data, errors, seven task groups, and verification.
+4. [Design approval](modules/M1/design-approval.md): the Owner assumed the Tech Lead role and approved design commit `0031280`. BUILD did not require renewed approval from the unavailable Claude agent.
+5. [Independent test plan](modules/M1/test-plan.md): originally prepared by Gemini from the specification and design, not executed at this snapshot. Current QA execution belongs to DeepSeek.
+6. [Environment](modules/M1/environment.md) and [status](STATUS.md): tool paths and known limitations.
 
-File `AI_TUTOR_SPEC.md` ở gốc là bản gốc được giữ lại. Bản trong `docs/spec/` đã được kiểm tra khớp từng byte khi khởi tạo. Dùng bản trong `docs/spec/` làm nguồn chính, tránh sửa hai bản theo hai hướng khác nhau.
+The root `AI_TUTOR_SPEC.md` was retained as the supplied original, and the `docs/spec/` copy was verified byte-for-byte at initialization. Use `docs/spec/` as canonical and avoid divergent versions. Both copies were later translated together under the Owner's English-only instruction; the original remains in Git history.
 
-## 2. Git và mã viết dở
+## 2. Git and unfinished source at the snapshot
 
-- Thư mục làm việc: `D:\Dongphh\AI-Tutor`.
-- Nhánh hiện tại: `feat/m1-foundation`.
+- Working directory: `D:\Dongphh\AI-Tutor`.
+- Branch at the snapshot: `feat/m1-foundation`.
 - Remote `origin`: `https://github.com/208dongpha/AI-Math-Tutor.git`.
-- Lần kiểm tra `git ls-remote --heads origin` khi bàn giao không trả về nhánh nào. Chưa push các commit cục bộ, chưa có PR, chưa merge.
-- Nhánh cục bộ ban đầu là `master`. Owner cần quyết định nhánh mặc định/base trước khi mở PR. Agent không được tự push vào `main`.
+- `git ls-remote --heads origin` returned no branches. Local commits had not been pushed; no PR or merge existed.
+- The initial local branch was `master`. At that time the Owner needed to choose the default/base branch before a PR could be opened, and agents were not authorized to push `main`. The Owner later explicitly authorized M1 development on `main`.
 
-Các commit trước tài liệu bàn giao:
+Commits preceding the original handoff:
 
-| Commit | Nội dung |
+| Commit | Content |
 | --- | --- |
-| `c619bbd` | Spec và README ban đầu |
-| `0031280` | Thiết kế nền tảng M1 và vị trí spec chính thức |
-| `a70004d` | Ghi phê duyệt của Owner/Tech Lead và phân công M1 |
-| `bd02795` | Kế hoạch QA độc lập và yêu cầu lưu công cụ/cache/model trên D |
+| `c619bbd` | Initial specification and README |
+| `0031280` | M1 foundation design and canonical specification location |
+| `a70004d` | Owner/Tech Lead approval and M1 assignments |
+| `bd02795` | Independent QA plan and D-drive tool/cache/model requirement |
 
-DeepSeek mới tạo các file dưới đây, **còn untracked, chưa nằm trong commit**:
+DeepSeek had created the following files, **untracked and not committed at that time**:
 
 ```text
 .gitignore
@@ -52,40 +52,40 @@ src/styles.css
 src/test/setup.ts
 ```
 
-`src/App.tsx` chỉ hiện màn hình thông báo đang dựng nền tảng. Chưa có trạng thái DB hoặc Ollama thực tế. `Cargo.toml` khai báo hai workspace member `crates/tutor-core` và `src-tauri`, nhưng hai thư mục đó chưa được triển khai ở thời điểm bàn giao. Không xem khung hiện tại là một bản app hoạt động.
+`src/App.tsx` only displayed a foundation-under-construction message, without actual DB or Ollama status. `Cargo.toml` declared `crates/tutor-core` and `src-tauri`, but neither workspace member had been implemented. The scaffold was not a working application.
 
-**Quan trọng khi chuyển việc:** clone remote hoặc checkout các commit sẽ không lấy được các file untracked này. Nhân viên phải tiếp nhận cả thư mục làm việc hiện tại hoặc sao lưu riêng các file trên trước khi chuyển máy. Không chạy `git clean`, `git reset --hard` hoặc ghi đè phần viết dở.
+**Transfer warning at the snapshot:** cloning the remote or checking out commits would not recover these untracked files. Staff needed the entire working directory or a separate backup before moving machines. Do not use `git clean`, `git reset --hard`, or overwrite unfinished work.
 
-## 3. Phạm vi và quyền đã được Owner quyết định
+## 3. Owner decisions at the snapshot
 
-- Chỉ làm M1: khung desktop, SQLite, `LlmClient`, gọi Ollama, đo hiệu năng, CI và tài liệu. Không bắt đầu M2.
-- Owner đang giữ vai Tech Lead, đã duyệt thiết kế và cho phép BUILD. Chưa phê duyệt hoàn thành M1, chưa cho merge.
-- Commit theo từng thay đổi hợp lý; dùng Conventional Commits bằng tiếng Anh. Test đi cùng tính năng.
-- Chỉ push sau khi các kiểm tra bắt buộc chạy đạt. Không báo test đạt nếu chưa chạy.
-- Tài liệu giải thích module cho Owner phải bằng tiếng Việt.
-- **Tools, dependency cache và model phải trên D.** Owner cho phép riêng phần dùng chung bắt buộc của Microsoft Build Tools/Windows SDK trên C. Không mở rộng ngoại lệ này thành cài mọi thứ trên C.
-- Việc dừng hiện tại là yêu cầu chủ động của Owner, không phải M1 đã xong hay lỗi kỹ thuật đã được giải quyết.
+- Work only on M1: desktop scaffold, SQLite, `LlmClient`, Ollama calls, performance measurements, CI, and documentation. Do not start M2.
+- The Owner was acting as Tech Lead, had approved the design, and authorized BUILD. Final M1 approval and merging were not authorized.
+- Make focused commits using English Conventional Commits. Include tests with their features.
+- Push only after mandatory checks pass. Never claim a test passed without running it.
+- The original module walkthrough requirement was Vietnamese; the Owner later replaced this with the current English-only policy.
+- **Tools, dependency caches, and models belong on D.** The Owner permits mandatory shared Microsoft Build Tools/Windows SDK components on C. This does not authorize installing every component on C.
+- The stop was an explicit Owner instruction, not evidence that M1 was complete or technical problems were resolved.
 
-## 4. Môi trường: đã làm gì và còn gì
+## 4. Environment work and remaining issues at the snapshot
 
-| Thành phần | Trạng thái thực tế |
+| Component | Actual historical status |
 | --- | --- |
-| Node/npm | Có sẵn trước phiên làm việc; chưa xác minh build frontend |
-| Rust/Cargo | Đã kiểm tra chạy từ D: Rust `1.100.1`, Cargo `1.100.1`; có Rustfmt/Clippy |
-| Bản sao Rust | Đã đối chiếu SHA-256 từng file: 14 file Cargo và 168 file Rustup. Marker: `D:\DevTools\Rust\migration-verified.txt` |
-| Rust cũ trên C | Đã chạy trình gỡ chính thức với homes trên C; trả mã 0 và báo đã gỡ. `.cargo` trên C không còn. `.rustup` trên C còn tồn tại; lần liệt kê cuối không thấy nội dung. Kiểm tra lại trước khi dọn phần còn sót |
-| Microsoft C++ Build Tools | Đích cài chính `D:\DevTools\VSBuildTools2022`; phần hệ thống bắt buộc trên C đã được Owner cho phép. Lần kiểm tra cuối `vswhere` trả `isComplete = 0`; chưa xác nhận cài xong |
-| Tiến trình bộ cài | Lần kiểm tra cuối còn `setup.exe` PID `22188`, `30556`. Không kết thúc cưỡng bức bộ cài đang sửa hệ thống; kiểm tra/tiếp tục/hủy bằng Visual Studio Installer |
-| WebView2 | Đã có sẵn trước khi cài M1 |
-| Ollama | Đã cài `0.40.21` ở `D:\DevTools\Ollama`; API cục bộ đã trả phiên bản. Ollama vẫn là dịch vụ nền sau khi dừng agent |
-| Thư mục model | User setting trỏ `D:\DevTools\OllamaModels`, nhưng server đang chạy ở lần kiểm tra cuối vẫn dùng `C:\Users\Admin\.ollama\models` |
-| Model | `/api/tags` lần cuối trả danh sách rỗng. Chưa tải `qwen3.5:4b`, chưa sinh nội dung, chưa đo tốc độ/RAM |
+| Node/npm | Pre-existing; frontend build not yet verified |
+| Rust/Cargo | Verified on D: Rust `1.100.1`, Cargo `1.100.1`; rustfmt/clippy present |
+| Rust copy | SHA-256 checked file-by-file: 14 Cargo files and 168 Rustup files. Marker: `D:\DevTools\Rust\migration-verified.txt` |
+| Old Rust on C | Official uninstaller ran with C homes, exited 0, and reported removal. C `.cargo` was absent. C `.rustup` still existed but its last listing was empty; remaining cleanup required rechecking |
+| Microsoft C++ Build Tools | Main target `D:\DevTools\VSBuildTools2022`; mandatory C components authorized. Last `vswhere` reported `isComplete = 0`; completion was not confirmed |
+| Installer processes | Last check showed `setup.exe` PIDs `22188` and `30556`. Do not forcibly kill an installer modifying the system; inspect/resume/cancel through Visual Studio Installer |
+| WebView2 | Pre-existing before M1 installation |
+| Ollama | `0.40.21` installed at `D:\DevTools\Ollama`; local API returned its version. The background service survived agent cancellation |
+| Model directory | User setting pointed to `D:\DevTools\OllamaModels`, but the running server still used `C:\Users\Admin\.ollama\models` |
+| Model | Last `/api/tags` list was empty. `qwen3.5:4b` had not been downloaded; no generation, speed, or RAM measurement had run |
 
-Các lệnh cài trước đó có file tải tạm và log trên C. Chưa kiểm kê hoặc dọn toàn bộ cache của Windows/Visual Studio. Không tự xóa `Windows Installer`, SDK hay `ProgramData` để giải phóng dung lượng; dùng chức năng chính thức của bộ cài và chỉ dọn file tạm đã xác định không còn được sử dụng.
+Earlier installation commands left downloads and logs on C. Windows/Visual Studio caches had not been fully inventoried or cleaned. Do not directly delete Windows Installer, SDK, or ProgramData content to reclaim space; use supported installer functions and clean only identified temporary files no longer in use.
 
-### Mở PowerShell để tiếp tục trên D
+### PowerShell setup for D-drive development
 
-Các tiến trình/editor đang mở có thể vẫn giữ biến môi trường cũ. Dùng cấu hình sau trong shell của dự án; không ghi đè HOME hoặc USERPROFILE:
+Existing editors/processes can retain old environment values. Use this setup in the project shell without changing HOME or USERPROFILE:
 
 ```powershell
 Set-Location -LiteralPath 'D:\Dongphh\AI-Tutor'
@@ -102,20 +102,20 @@ rustc --version
 rustup component list --installed
 ```
 
-Chỉ thiết lập `OLLAMA_MODELS` trong shell không đổi cấu hình của một server đã chạy. Nhân viên cần thoát Ollama đúng cách, khởi động lại với biến môi trường trên D rồi kiểm tra cấu hình server thực tế trước khi tải model. Owner đã từng thông báo mở lại app nhưng lần kiểm tra sau đó server vẫn dùng C; không coi thao tác đó là đã giải quyết.
+Setting `OLLAMA_MODELS` in a shell does not reconfigure an already-running server. The original next step was to exit Ollama safely, restart it with D-drive storage, and verify the actual server configuration before pulling a model. An Owner-reported app restart had previously left the server using C, so that restart was not accepted as proof. See the current environment handoff for subsequent resolution.
 
-## 5. Kiểm chứng đã thực hiện
+## 5. Verification performed at the snapshot
 
-Đã thực hiện và có kết quả:
+Executed with observed results:
 
-- Đọc spec, thiết kế và quy trình; ghi phê duyệt của Owner.
-- Kiểm tra spec bản sao khớp bản gốc.
-- Kiểm tra nội dung các commit tài liệu và `git diff --cached --check` trước các commit đã tạo.
-- Chạy Rust/Cargo từ D, liệt kê Rustfmt/Clippy.
-- Đối chiếu SHA-256 khi chuyển Rust; kiểm tra kết quả trình gỡ Rust trên C.
-- Kiểm tra phiên bản/API của Ollama và trạng thái bộ cài Visual Studio.
+- Read the specification, design, and process; recorded Owner approval.
+- Verified the copied specification matched the original.
+- Reviewed documentation commits and ran `git diff --cached --check` before creating them.
+- Ran Rust/Cargo on D and listed rustfmt/clippy.
+- Verified SHA-256 during Rust migration and checked the official C-drive uninstall result.
+- Checked Ollama version/API and Visual Studio installer status.
 
-**Chưa chạy cho sản phẩm M1 (`NOT RUN`):**
+**M1 product checks NOT RUN at that snapshot:**
 
 ```text
 cargo fmt --all -- --check
@@ -126,23 +126,25 @@ npm run typecheck
 npm run build
 ```
 
-Lý do: triển khai còn dang dở; workspace Rust chưa có đủ các thành viên. Chưa kiểm tra native desktop launch, DB, lỗi Ollama/model, độ trễ phản hồi đầu, token/giây hay RAM đỉnh. CI, QA thực thi và review sản phẩm chưa diễn ra. Kế hoạch test có sẵn là kế hoạch, không phải báo cáo test đạt.
+Reason: implementation was incomplete and workspace members were missing. Native desktop launch, DB behavior, Ollama/model failure paths, first-content latency, throughput, and peak RAM were unverified. CI, executed QA, and product review had not happened. An existing test plan was not a passing test report.
 
-## 6. Thứ tự để nhân viên tiếp tục
+## 6. Original continuation order for staff
 
-1. Sao lưu phần untracked; đọc các file ở mục 1 và kiểm tra `git status`. Giữ nhánh module hiện tại.
-2. Kiểm tra Visual Studio Installer: hoàn tất/hủy có kiểm soát bộ cài hiện hữu, không chạy thêm bộ cài cạnh tranh. Chỉ coi toolchain Windows sẵn sàng sau khi `vswhere` báo hoàn tất và một lần biên dịch thật thành công.
-3. Nạp biến môi trường trên D. Kiểm tra Rust vẫn chạy sau khi gỡ bản C; kiểm tra PATH/đăng ký công cụ nếu cần. Xác nhận thư mục model của Ollama đang chạy ở D rồi mới tải model theo spec.
-4. Rà khung đang có và phiên bản dependency trong `package.json` bằng tài liệu/registry chính thức. Chưa có kết quả cài/build chứng minh các phiên bản này dùng được. Tạo và commit lockfile khi cài dependencies.
-5. Thực hiện T1–T7 trong thiết kế: hoàn thiện workspace và Tauri shell; DB; `LlmClient`/Ollama; UI diagnostics; công cụ đo; CI; README và tài liệu tiếng Việt. Không dùng dữ liệu giả để đạt tiêu chí.
-6. Thêm test hành vi, chạy đủ sáu kiểm tra và ghi output thật. Kiểm thử không phụ thuộc Ollama thật; tách smoke test/benchmark live.
-7. QA thực thi `test-plan.md`, ghi `test-report.md`; reviewer độc lập ghi `review.md`. Sửa và kiểm tra lại lỗi blocker/major.
-8. Developer hoàn thiện `docs/vi/M1-nen-tang.md`; Owner nghiệm thu, sign-off và quyết định base branch/PR/merge. Không đánh dấu DONE trước các cổng này.
+This is the historical plan; use current STATUS and handoffs for completed work and current instructions.
 
-## 7. Rào cản thao tác tự động đã gặp
+1. Back up untracked work, read section 1 references, and inspect `git status`. Retain the module branch until the Owner authorizes a change.
+2. Check Visual Studio Installer; complete or cancel the existing installation safely without launching a competing instance. Claim readiness only after `vswhere` reports completion and an actual compilation succeeds.
+3. Load D-drive environment settings. Verify Rust works after removing its C installation and repair PATH/tool registration if needed. Confirm the running Ollama model directory is on D before the authorized model download.
+4. Check scaffold dependencies against official documentation/registries; their installed/build compatibility had not yet been established. Generate and commit lockfiles when installing dependencies.
+5. Execute design tasks T1-T7: workspace/Tauri shell, DB, `LlmClient`/Ollama, diagnostics UI, measurement tools, CI, README, and the module walkthrough (now required in English). Do not use fabricated data to satisfy acceptance.
+6. Add behavioral tests, run all six checks, and record actual output. Deterministic tests must not depend on live Ollama; separate live smoke tests/benchmarks.
+7. Execute `test-plan.md` and record `test-report.md`; the independent reviewer records `review.md`. Fix and retest blocker/major findings. Current test execution belongs to DeepSeek and independent review to Codex.
+8. Complete the current English walkthrough under `docs/modules/M1/walkthrough.md` (the original plan used `docs/vi/M1-nen-tang.md`). The Owner performs acceptance/sign-off and decides branch/PR/merge actions. Do not mark DONE before completion gates pass.
 
-- Lệnh dừng/khởi động lại Ollama và lệnh xóa trực tiếp các thư mục Rust trên C từng bị bộ duyệt tự động từ chối vì cần phê duyệt mà cấu hình phiên không cho mở yêu cầu đó.
-- Lệnh xóa trực tiếp không được thực hiện. Sau khi xác minh bản sao trên D, trình gỡ Rust chính thức chạy thành công như mô tả trên.
-- Không có quyền hoặc sự phê duyệt tự động nào được giả định cho nhân viên tiếp nhận. Các thao tác hệ thống có thể cần xác nhận UAC của người dùng.
+## 7. Automatic action-review barriers encountered
 
-Tài liệu này là ảnh chụp trạng thái lúc dừng, không phải xác nhận M1 hoàn thành.
+- Commands to stop/restart Ollama and directly delete C-drive Rust directories were previously rejected by automatic approval review because approval was required but the session could not request it.
+- The rejected direct deletion did not execute. After verifying the D-drive copy, the official Rust uninstaller succeeded as described above.
+- Staff were not to assume inherited permissions or automatic approval. System operations could require user UAC confirmation.
+
+This document records the original stopped state; it does not certify M1 completion.

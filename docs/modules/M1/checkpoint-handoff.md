@@ -1,63 +1,65 @@
-# Bàn giao checkpoint M1 — chờ reset hạn mức
+# M1 checkpoint handoff: waiting for the quota reset
 
-> **Cập nhật 08/12/2026:** Owner đã yêu cầu tiếp tục với hai AI: Codex giữ kiến trúc/review, DeepSeek phụ trách triển khai và kiểm thử. Chỉ đạo chờ dưới đây là lịch sử; xem AGENTS.md và STATUS.md hiện tại. Khôi phục patch để tiếp tục T2.
+> **English translation of a historical handoff.** On 2026-12-08 the Owner resumed work with two AI agents: Codex for architecture/review and DeepSeek for implementation/test execution. The waiting instructions below are historical. Use current AGENTS.md and STATUS.md. T2 was subsequently restored, fixed, tested, and committed at `af163be`; do not reapply its historical patch over the implemented feature. The Owner's subsequent English-only policy supersedes earlier language requirements mentioned in this record.
 
-Ngày: 07/12/2026. Nhánh: `main` theo chỉ đạo trực tiếp của Owner.
+Date of original checkpoint: 2026-12-07. Branch: `main`, explicitly authorized by the Owner.
 
-**M1 chưa hoàn thành.** Owner yêu cầu chờ reset hạn mức OpenCode Go và commit phần đã làm. Không tự đổi model hoặc tự đánh dấu module đạt. Hai pane OpenCode đều báo giới hạn sử dụng 5 giờ; giao diện hiển thị reset lúc **00:51 ngày 08/12/2026** theo giờ máy.
+**M1 was incomplete.** The Owner requested waiting for the OpenCode Go quota reset and committing completed work. Agents were not to change models or mark the module complete independently. Both OpenCode panes reported a five-hour usage limit; the UI showed a reset at **00:51 on 2026-12-08**, local machine time.
 
-## Phần đã lưu
+## Saved work
 
-- `83e4e3b`: ghi quyền làm M1 trực tiếp trên `main`; remote đã có nhánh mặc định `main`.
-- `6c87376`: khung Cargo workspace, `tutor-core`, Tauri 2, React/TypeScript/Vite, npm scripts, lockfiles và icon. Đây là scaffold, chưa có DB hoặc Ollama trong giao diện.
-- `408ca63`: bỏ theo dõi schema do Tauri sinh ra; giữ các file sinh ra tại máy.
-- Commit bàn giao này lưu trạng thái, môi trường và **toàn bộ phần T2 viết dở** trong [incomplete-t2.patch](incomplete-t2.patch).
+- `83e4e3b`: recorded permission to work on M1 directly on `main`; the remote default branch had been established as `main`.
+- `6c87376`: Cargo workspace, `tutor-core`, Tauri 2, React/TypeScript/Vite, npm scripts, lockfiles, and icons. This was a scaffold without DB or Ollama functionality in the UI.
+- `408ca63`: stopped tracking Tauri-generated schemas while retaining the generated local files.
+- The checkpoint commit preserved status, environment information, and **the entire unfinished T2 draft** in [incomplete-t2.patch](incomplete-t2.patch).
 
-DeepSeek đã viết phần T2; Codex kiểm tra để chuẩn bị checkpoint, không sửa logic sản phẩm. Vì T2 chưa vượt kiểm tra, mã hoạt động được đưa về scaffold `408ca63` trước khi commit. Phần viết dở được bảo toàn trong patch thay vì đưa mã không qua test vào `main`.
+DeepSeek authored T2; Codex checked it for checkpoint preparation without changing product logic. Because T2 did not pass its checks, the active source was returned to scaffold `408ca63` before committing. The unfinished work was preserved as a patch instead of putting failing product code on `main`.
 
-Patch gồm thay đổi `Cargo.lock`, `crates/tutor-core/Cargo.toml`, `src/lib.rs` và ba file mới `config.rs`, `db.rs`, `error.rs` trong `crates/tutor-core/src/`. Đã kiểm tra `git apply --reverse --check` trước khi cất phần viết dở và `git apply --check` sau khi trở về scaffold. Có thêm bản sao nguyên file đối chiếu SHA-256 tại `D:\DevTools\Archives\M1-pending-T2-20261207`; manifest nằm trong cùng thư mục. Không cần bản sao ngoài repo để khôi phục từ patch đã commit.
+The patch includes changes to `Cargo.lock`, `crates/tutor-core/Cargo.toml`, `src/lib.rs`, and three new files (`config.rs`, `db.rs`, `error.rs`) under `crates/tutor-core/src/`. `git apply --reverse --check` passed before shelving, and `git apply --check` passed after returning to the scaffold. An additional byte-for-byte backup verified with SHA-256 is stored at `D:\DevTools\Archives\M1-pending-T2-20261207`, with its manifest in the same directory. The external backup is not required to restore from the committed patch.
 
-## Kiểm tra và lỗi còn lại
+## Checks and remaining defects at the checkpoint
 
-Xem [checkpoint-verification.md](checkpoint-verification.md) để phân biệt kiểm tra scaffold và kiểm tra T2.
+See [checkpoint-verification.md](checkpoint-verification.md) for the distinction between scaffold checks and T2 draft checks.
 
-T2 trước khi cất:
+Before shelving T2:
 
-- `cargo fmt --all -- --check`: **FAIL**, còn chênh lệch định dạng tại `config.rs` và `db.rs`.
-- `cargo test -p tutor-core`: **FAIL**, 4 lỗi biên dịch test. Ba lời gọi `expect_err` cần `Database: Debug` (`db.rs` dòng 624, 646, 728 trong bản nháp); `Connection::path()` trả `Option<&str>` nên `map(Path::to_path_buf)` sai kiểu tại dòng 737. Dòng có thể đổi khi sửa định dạng.
-- Chưa có kết quả test DB chạy đạt; chưa review hoàn tất T2. Không tự hiểu việc lưu patch là chấp thuận triển khai.
-- Lưu ý cho reviewer khi tiếp tục: bản nháp gọi cấu hình WAL trước khi kiểm tra schema mới hơn; cần kiểm thử trường hợp file schema mới dùng journal mode khác để chứng minh không sửa file bị từ chối.
+- `cargo fmt --all -- --check`: **FAIL**, formatting differences in `config.rs` and `db.rs`.
+- `cargo test -p tutor-core`: **FAIL**, four test compilation errors. Three `expect_err` calls required `Database: Debug` (draft `db.rs` lines 624, 646, 728). `Connection::path()` returned `Option<&str>`, making `map(Path::to_path_buf)` a type mismatch at line 737. Line numbers could change after formatting.
+- No successful DB test execution or completed T2 review existed at that point. Saving the patch did not approve its implementation.
+- Reviewer follow-up: the draft configured WAL before checking for a newer schema. A regression test was needed with a newer-schema file using another journal mode to establish that rejecting it did not modify the file.
 
-**NOT RUN:** kiểm chứng cửa sổ Tauri thật, kiểm thử QA đầy đủ, sinh nội dung bằng model thật, đo token/giây, độ trễ chữ đầu và RAM. Chưa có CI, `review.md` hoàn tất, tài liệu module tiếng Việt đầy đủ hoặc sign-off. Kế hoạch test vẫn là kế hoạch, không phải báo cáo PASS.
+**NOT RUN at the checkpoint:** native Tauri window verification, full acceptance QA, real model generation, tokens/second, first-content latency, and RAM measurement. CI, a completed `review.md`, the module walkthrough (then required in Vietnamese), and sign-off were absent. The test plan was a plan, not a PASS report. The current walkthrough must be in English under the Owner's later policy.
 
-## Môi trường đã xác minh
+## Verified environment at the checkpoint
 
-- Rust/Cargo `1.100.1` chạy từ D; có rustfmt/clippy. Homes, cache npm và thư mục model đều trỏ D trong user environment.
-- Build Tools tại `D:\DevTools\VSBuildTools2022`: `vswhere` báo complete/launchable, không cần reboot; một probe Rust đã biên dịch được. Workspace scaffold cũng đã build được.
-- Ollama `0.40.21` chạy bằng `D:\DevTools\Ollama\ollama.exe serve`. Startup log tại `D:\DevTools\Logs\ollama-m1.stderr.log` xác nhận `OLLAMA_MODELS=D:\DevTools\OllamaModels`.
-- Owner đã cho phép tải model. `qwen3.5:4b` được `/api/tags` xác nhận, digest `d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04`, kích thước `3324173934` byte. Chưa chạy inference.
+- Rust/Cargo `1.100.1` ran from D, with rustfmt/clippy installed. Rust homes, npm cache, and model storage pointed to D in the user environment.
+- Build Tools at `D:\DevTools\VSBuildTools2022`: `vswhere` reported complete/launchable, with no reboot required. A Rust probe compiled, and the workspace scaffold built successfully.
+- Ollama `0.40.21` ran through `D:\DevTools\Ollama\ollama.exe serve`. Startup log `D:\DevTools\Logs\ollama-m1.stderr.log` confirmed `OLLAMA_MODELS=D:\DevTools\OllamaModels`.
+- The Owner authorized the model download. `/api/tags` confirmed `qwen3.5:4b`, digest `d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04`, size `3324173934` bytes. Inference had not run.
 
-## Dọn ổ C theo yêu cầu Owner
+## Owner-authorized C-drive cleanup
 
-- Chuyển 473 file setup/log của M1 sang `D:\DevTools\Archives\M1-C-cleanup-20261207`, đối chiếu SHA-256 rồi xóa bản C: `92010735` byte. Đã kiểm tra lại toàn bộ bản sao, không có sai lệch.
-- Dọn npm content cache trên C, pip cache (pip báo 3782,8 MB), cache shader NVIDIA và crash dump. File bị khóa được giữ lại. Không xóa ứng dụng hay tài liệu cá nhân.
-- Xóa 45 container Docker đã dừng (Docker báo 151,8 MB), sau đó xóa build cache theo yêu cầu bổ sung (Docker báo 3,328 GB). Kiểm tra lại: container = 0, build cache = 0 B; giữ 16 images và 79 volumes. Docker Desktop đã được tắt về trạng thái ban đầu.
-- Log tổng hợp nằm tại `D:\DevTools\Logs\cleanup-summary-20261207.json`. Dung lượng trống trên C thay đổi theo hoạt động Windows; lần kiểm tra gần cuối khoảng 20,7 GB, trước dọn khoảng 4,1 GB. Không suy diễn số Docker báo là dung lượng host VHD đã co lại.
-- Giữ thành phần dùng chung bắt buộc của Microsoft Build Tools/Windows SDK trên C theo ngoại lệ Owner đã duyệt.
+- Archived 473 M1 setup/log files under `D:\DevTools\Archives\M1-C-cleanup-20261207`, verified SHA-256, then removed the C copies: `92010735` bytes. All archived copies were rechecked without discrepancies.
+- Cleaned the C-drive npm content cache, pip cache (pip reported 3782.8 MB), NVIDIA shader cache, and crash dumps. Locked files were retained. No applications or personal documents were deleted.
+- Removed 45 stopped Docker containers (Docker reported 151.8 MB), then removed build cache after additional authorization (Docker reported 3.328 GB). Verification showed zero containers and 0 B of build cache; 16 images and 79 volumes remained. Docker Desktop was returned to its original stopped state.
+- Summary log: `D:\DevTools\Logs\cleanup-summary-20261207.json`. C-drive free space varied with Windows activity; a late check showed approximately 20.7 GB, compared with approximately 4.1 GB before cleanup. Docker's reported reclamation did not establish that the host VHD had shrunk.
+- Mandatory shared Microsoft Build Tools/Windows SDK components on C were retained under the Owner-approved exception.
 
-## Cách tiếp tục
+## Historical resumption procedure
 
-1. Owner xác nhận hạn mức/kết nối đã hoạt động trở lại. Đọc AGENTS, spec, thiết kế đã duyệt, STATUS và handoff này.
-2. Kiểm tra working tree, pull `main` theo fast-forward; không force-push, không sửa lịch sử cũ.
-3. Nạp biến môi trường D theo [environment.md](environment.md). Khôi phục phần viết dở:
+The following describes how to resume the original checkpoint, not a command to reapply the old patch over current T2:
+
+1. The Owner confirms that quota/access has recovered. Read AGENTS, the specification, approved design, STATUS, and this handoff.
+2. Inspect the working tree and fast-forward `main`; never force-push or rewrite existing history.
+3. Load the D-drive environment from [environment.md](environment.md). When restoring the original checkpoint baseline only:
 
    ```powershell
    git apply --check docs/modules/M1/incomplete-t2.patch
    git apply docs/modules/M1/incomplete-t2.patch
    ```
 
-4. DeepSeek sửa các lỗi T2, chạy test thất bại trước/sau sửa và đủ sáu quality checks; cập nhật lockfile nếu cần. Codex review độc lập. Chỉ xóa patch khi nội dung đã được thay bằng commit triển khai hoàn chỉnh và kiểm chứng.
-5. Tiếp tục T3–T7 theo thiết kế: `LlmClient`/Ollama, Tauri/UI diagnostics, đo hiệu năng thật, CI, README và tài liệu giải thích module tiếng Việt.
-6. Owner đã giao DeepSeek thực thi phần test còn chờ của Gemini; kết quả phải ghi bằng chứng thật, không tự phê duyệt sản phẩm. Codex vẫn review độc lập; sign-off và nghiệm thu cuối cùng thuộc Owner.
+4. DeepSeek fixes T2, runs failing tests before/after the fix and all six quality checks, and updates the lockfile if needed. Codex reviews independently. Remove the patch only after its content has been replaced by a complete, verified implementation commit.
+5. Continue T3-T7: `LlmClient`/Ollama, Tauri/UI diagnostics, real performance measurements, CI, README, and the module walkthrough. The walkthrough is now required in English.
+6. The Owner reassigned pending test execution from the former QA agent to DeepSeek. Record actual evidence without self-approval. Codex retains independent review; final sign-off and acceptance belong to the Owner.
 
-Không bắt đầu M2 khi M1 chưa đạt các cổng hoàn thành.
+Do not start M2 before M1 passes its completion gates.

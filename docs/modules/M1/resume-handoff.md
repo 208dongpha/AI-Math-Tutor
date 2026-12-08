@@ -37,7 +37,7 @@ The Owner subsequently requested a checkpoint during a provider quota interrupti
 
 Read AGENTS.md, canonical spec, STATUS, historical handoff, approved design, approval, environment and test plan. Preserve the scaffold; verify dependency versions and installed APIs. Complete T1-T7 as small verified changes with meaningful deterministic tests. Keep tools, caches, model storage and temporary build files on D. Check the existing MSVC installation rather than starting a competing installer. Do not silently pull models; a live measurement must use an installed model or obtain the Owner's explicit model-download decision.
 
-Run all six prescribed checks before any push. Record actual output; use NOT RUN with a reason when unavailable. Produce Vietnamese module documentation and accurate README instructions. Never self-approve or mark M1 DONE. Inform Codex through Herdr when a verified slice or final build handoff is ready. Do not change personal/global OpenCode or MCP configuration as part of M1.
+Run all six prescribed checks before any push. Record actual output; use NOT RUN with a reason when unavailable. Produce the English module walkthrough at `docs/modules/M1/walkthrough.md` and accurate README instructions. Never self-approve or mark M1 DONE. Inform Codex through Herdr when a verified slice or final build handoff is ready. Do not change personal/global OpenCode or MCP configuration as part of M1.
 
 ## QA task
 

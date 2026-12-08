@@ -1,7 +1,7 @@
 //! Typed boundary errors.
 //!
 //! Codes are stable English identifiers consumed by the desktop layer, which
-//! maps them to Vietnamese guidance. Messages stay developer-safe and never
+//! maps them to English guidance. Messages stay developer-safe and never
 //! contain raw upstream bodies, prompts or stack traces.
 
 use thiserror::Error;
@@ -21,7 +21,7 @@ pub enum ConfigError {
 }
 
 impl ConfigError {
-    /// Stable error code mapped to Vietnamese guidance by the UI.
+    /// Stable error code mapped to English guidance by the UI.
     pub fn code(&self) -> &'static str {
         "INVALID_CONFIG"
     }
@@ -45,7 +45,7 @@ pub enum DbError {
 }
 
 impl DbError {
-    /// Stable error code mapped to Vietnamese guidance by the UI.
+    /// Stable error code mapped to English guidance by the UI.
     pub fn code(&self) -> &'static str {
         match self {
             Self::OpenFailed => "DB_OPEN_FAILED",
@@ -59,7 +59,7 @@ impl DbError {
 /// Local model boundary failures.
 ///
 /// Variants never carry raw upstream bodies, prompts or stack traces. The
-/// desktop layer maps [`LlmError::code`] to Vietnamese guidance.
+/// desktop layer maps [`LlmError::code`] to English guidance.
 #[derive(Debug, Error, Clone, PartialEq, Eq)]
 pub enum LlmError {
     /// Ollama is not reachable on its loopback endpoint.
@@ -83,7 +83,7 @@ pub enum LlmError {
 }
 
 impl LlmError {
-    /// Stable error code mapped to Vietnamese guidance by the UI.
+    /// Stable error code mapped to English guidance by the UI.
     pub fn code(&self) -> &'static str {
         match self {
             Self::Unavailable => "OLLAMA_UNAVAILABLE",

@@ -30,4 +30,4 @@ No desktop launch, live model generation or M1 quality check is claimed as passe
 
 ## Owner stop instruction
 
-The Owner subsequently requested stopping all implementation and handing the project to staff. No agent should continue automatically. See [the Vietnamese handoff](../../HANDOFF.md) for the final repository/environment snapshot and remaining work. The system installer and Ollama processes may outlive the cancelled agent; check them explicitly before taking over.
+The Owner subsequently requested stopping all implementation and handing the project to staff. No agent should continue automatically. See [the historical handoff](../../HANDOFF.md) for the final repository/environment snapshot and remaining work. The system installer and Ollama processes may outlive the cancelled agent; check them explicitly before taking over.

@@ -113,7 +113,7 @@ Examples:
 feat(math): normalize implicit multiplication before parsing
 test(math): cover answers outside the exercise domain
 fix(db): save attempt and mastery in one transaction
-docs(repo): add vietnamese walkthrough for m2
+docs(repo): add english walkthrough for m2
 ```
 
 ### Commit and push rules

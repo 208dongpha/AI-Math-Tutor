@@ -7,7 +7,7 @@ Source: [AI Tutor specification](../../spec/AI_TUTOR_SPEC.md), sections 2, 3, 11
 
 ## 1. Scope and acceptance
 
-M1 establishes a Windows desktop application, local storage, a testable LLM boundary and an Ollama connection. It must open without Ollama and explain connection failures in Vietnamese. Live performance evidence must come from actual requests.
+M1 establishes a Windows desktop application, local storage, a testable LLM boundary and an Ollama connection. It must open without Ollama and explain connection failures in English (the Owner's later English-only policy supersedes the original Vietnamese copy requirement). Live performance evidence must come from actual requests.
 
 | ID | Observable result | Required evidence |
 | --- | --- | --- |
@@ -17,7 +17,7 @@ M1 establishes a Windows desktop application, local storage, a testable LLM boun
 | M1-AC4 | Rust calls a locally installed Ollama model; React never calls Ollama directly. | Mock HTTP tests and a separately identified real model smoke test. |
 | M1-AC5 | Tokens/second, time to first response content and sampled peak RAM are recorded. | Real run report with machine, model digest, prompt, settings, CPU/GPU mode and measurement limitations. |
 | M1-AC6 | All six prescribed quality checks pass and run in PR CI. | Commands, actual output and CI result; unavailable checks are NOT RUN. |
-| M1-AC7 | The Owner can run and explain M1. | Accurate Vietnamese module documentation and setup instructions. |
+| M1-AC7 | The Owner can run and explain M1. | Accurate English module walkthrough and setup instructions. |
 
 Math grading, exercises, BKT, diagnosis, tutoring sessions, document ingestion, embeddings, vision, MCP and a functional CLI remain in their assigned modules. Do not add their dependencies or placeholder implementations in M1.
 
@@ -36,10 +36,10 @@ crates/tutor-core/src/
   llm.rs                    LlmClient, request/result types, Ollama adapter
   metrics.rs                measured generation statistics
 src-tauri/src/              startup, managed state and thin commands
-src/                        Vietnamese foundation/settings view
+src/                        English foundation/settings view
 .github/workflows/ci.yml    Windows PR quality checks
 docs/modules/M1/            design, approval, QA and review evidence
-docs/vi/M1-nen-tang.md       Developer's Vietnamese walkthrough
+docs/modules/M1/walkthrough.md  Developer's English walkthrough
 ```
 
 Use Tauri 2.x only. Use `rusqlite` with bundled SQLite for a consistent database engine and verify FTS5 by test. HTTP and JSON decoding belong in Rust; use `reqwest`, `serde`, `serde_json` and Tauri's async runtime where possible. Avoid a separate Ollama SDK, ORM, service framework or database pool.
@@ -116,7 +116,7 @@ Keep synchronous DB operations short, using a blocking task at the Tauri boundar
 | `get_ollama_status` | none | reachability, supported installed models and selected-model availability |
 | `run_llm_diagnostic` | supported selected model name | `GenerationResult` or a typed error |
 
-Serialize command errors consistently as `{ code, message }`. Use stable English codes and safe English developer messages; map codes to Vietnamese instructions in React. Proposed codes: `INVALID_CONFIG`, `INVALID_INPUT`, `DB_OPEN_FAILED`, `DB_CORRUPT`, `DB_BUSY`, `DB_SCHEMA_UNSUPPORTED`, `OLLAMA_UNAVAILABLE`, `MODEL_MISSING`, `LLM_TIMEOUT`, `LLM_PROTOCOL_ERROR`, `LLM_REQUEST_FAILED`. Do not expose raw upstream bodies, prompts or stack traces.
+Serialize command errors consistently as `{ code, message }`. Use stable English codes and safe English developer messages; map codes to English instructions in React. Proposed codes: `INVALID_CONFIG`, `INVALID_INPUT`, `DB_OPEN_FAILED`, `DB_CORRUPT`, `DB_BUSY`, `DB_SCHEMA_UNSUPPORTED`, `OLLAMA_UNAVAILABLE`, `MODEL_MISSING`, `LLM_TIMEOUT`, `LLM_PROTOCOL_ERROR`, `LLM_REQUEST_FAILED`. Do not expose raw upstream bodies, prompts or stack traces.
 
 The M1 view shows readiness, database status, Ollama/model status, refresh and diagnostic controls with pending/success/failure states. Show metrics only after actual measurement; label unavailable fields. Explain how to start Ollama or obtain the selected model; downloading is an explicit Owner action. Even database failure leaves a usable window with an error message. Do not display fabricated mastery or exercise results.
 
@@ -129,10 +129,10 @@ The Developer owns product-code commits and pushes each completed feature after 
 | T1 | `build(repo): scaffold tauri and react workspace` | Desktop opens; core has no Tauri dependency; required npm scripts work. |
 | T2 | `feat(db): initialize local sqlite storage` | Persistence, transactional migration, constraints, WAL, FTS5, corruption and override-path tests. |
 | T3 | `feat(llm): add testable local ollama client` | Fake and mock HTTP tests for tags, stream boundaries, terminal frames, errors, deadlines and retry ceiling. |
-| T4 | `feat(tauri): connect foundation diagnostics to desktop ui` | Thin commands; Vietnamese states; app opens without Ollama. |
+| T4 | `feat(tauri): connect foundation diagnostics to desktop ui` | Thin commands; English states; app opens without Ollama. |
 | T5 | `feat(core): record local inference performance` | Rate arithmetic, first-content timing, absent metrics, retry accounting and actual local measurements. |
 | T6 | `ci(repo): validate rust and frontend on pull requests` | Windows CI runs all six checks with lockfiles and no real Ollama dependency. |
-| T7 | `docs(repo): explain m1 foundation and verification` | README setup, real measurement record and Vietnamese walkthrough match the implementation. |
+| T7 | `docs(repo): explain m1 foundation and verification` | README setup, real measurement record and English walkthrough match the implementation. |
 
 Run the prescribed quality checks before every push:
 

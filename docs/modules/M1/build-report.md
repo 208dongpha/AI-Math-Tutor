@@ -19,7 +19,7 @@ does not claim backend, live inference or performance work that has not run.
 | T4 | Tauri commands and diagnostics UI | UI shell implemented; commands not registered | `1aaf672` |
 | T5 | Local inference performance measurement | Not started; NOT RUN | — |
 | T6 | Windows PR CI | Not started | — |
-| T7 | README, measurement record, Vietnamese walkthrough | Pending | — |
+| T7 | README, measurement record, English walkthrough | Pending | — |
 
 ## Environment actually used
 
@@ -75,7 +75,7 @@ Implemented:
 - Deep-navy shell with 48px activity rail, workspace sidebar, central area, right
   inspector, compact header and status bar. Cascadia Code/Cascadia Mono/Consolas stack,
   no external font or UI dependency.
-- Local view switching for Tổng quan / Kiểm tra kết nối / Cài đặt with `aria-current`.
+- Local view switching for Overview / Connection check / Settings with `aria-current`.
 - Real sidebar and inspector toggles with `aria-expanded`; at small widths closed drawers
   are translated fully off-screen with `visibility: hidden`, so they do not overlay the
   rail. No automated Tab-order or focus-movement test exists.
@@ -88,7 +88,7 @@ Implemented:
   as database corruption or an unreachable Ollama service.
 
 Frontend tests: 6 passed in 1 file. They cover view switching, panel toggles, diagnostic
-loading then result, safe Vietnamese error guidance without raw upstream text, neutral
+loading then result, safe English error guidance without raw upstream text, neutral
 core-not-ready behavior and exact model matching.
 
 ## Native visual evidence
@@ -106,8 +106,9 @@ The app was stopped after capture.
 Visible result at these sizes: navy background, monospace text, clean activity rail,
 three-column readiness cards, no horizontal overflow, right inspector hidden at 960 and
 720 with a real toggle, and sidebar collapsed at 720 while the central view remains usable.
-The first startup state is neutral "Chưa sẵn sàng" because the backend commands are not
-registered.
+The first startup state was neutral "Not ready" while the backend commands were not yet
+registered. Later T4 command wiring shows real schema/model/Ollama readiness; live
+inference remains a separate check.
 
 Limitations: the Windows UIA tree exposed the WebView but not its inner content, so inner
 accessibility content was not manually verified. Automated tests cover view/panel
@@ -139,7 +140,7 @@ Command: `2026-12-08`, log at `D:\DevTools\Logs\M1-ui-gates-20261208.txt`.
 - Live model generation and a real desktop diagnostic: NOT RUN.
 - Token/second, first-content latency and sampled RAM: NOT RUN.
 - Windows PR CI: not created.
-- README, Vietnamese walkthrough and final QA test report: pending.
+- README, English walkthrough and final QA test report: pending.
 - Failure-path matrix FP-01..FP-08 is planned but not executed for the LLM paths.
 
 ## Next work
