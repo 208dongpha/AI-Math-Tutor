@@ -6,12 +6,20 @@
 pub mod config;
 pub mod db;
 pub mod error;
+pub mod llm;
+pub mod metrics;
 
 pub use config::{
     APP_DIR_NAME, DB_FILE_NAME, DB_PATH_ENV, resolve_database_path, resolve_database_path_from_env,
 };
 pub use db::{Database, DatabaseHealth, DatabaseOptions, SCHEMA_VERSION};
-pub use error::{ConfigError, DbError};
+pub use error::{ConfigError, DbError, LlmError};
+pub use llm::{
+    DEFAULT_MODEL, DIAGNOSTIC_PROMPT, GenerationRequest, GenerationResult, LlmClient, ModelInfo,
+    OLLAMA_BASE_URL, OllamaClient, OllamaConfig, OllamaStatus, SUPPORTED_MODELS,
+    is_supported_model, ollama_status, run_diagnostic,
+};
+pub use metrics::{GenerationMetrics, tokens_per_second};
 
 /// Version reported by the crate manifest.
 pub const CRATE_VERSION: &str = env!("CARGO_PKG_VERSION");
