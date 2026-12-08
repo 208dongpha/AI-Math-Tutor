@@ -105,6 +105,14 @@ describe("App shell", () => {
     ).toBeInTheDocument();
   });
 
+  it("renders the overall status as text without a decorative dot", async () => {
+    render(<App />);
+
+    const status = await screen.findByRole("status");
+    expect(status).toHaveTextContent("Sẵn sàng");
+    expect(status.querySelector(".status-pill__dot")).toBeNull();
+  });
+
   it("toggles the inspector and sidebar with aria-expanded", async () => {
     const user = userEvent.setup();
     render(<App />);

@@ -158,58 +158,24 @@ ul {
 .status-pill {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 4px 9px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--panel);
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: var(--muted);
   font-size: 11px;
   white-space: nowrap;
 }
 
-.status-pill__dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--muted);
-}
-
-.status-pill--ok .status-pill__dot {
-  background: var(--ok);
-}
-
-.status-pill--warn .status-pill__dot {
-  background: var(--warn);
-}
-
-.status-pill--pending .status-pill__dot {
-  background: var(--accent);
-  animation: pulse 1.2s ease-in-out infinite;
-}
-
 .status-pill--ok {
   color: var(--ok);
-  border-color: color-mix(in srgb, var(--ok) 35%, var(--border));
 }
 
 .status-pill--warn {
   color: var(--warn);
-  border-color: color-mix(in srgb, var(--warn) 35%, var(--border));
 }
 
 .status-pill--pending {
   color: var(--accent);
-}
-
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.35;
-  }
 }
 
 .app__body {

@@ -118,8 +118,11 @@ function ViewIcon({ id }: { id: ViewId }) {
 
 function StatusPill({ label, tone }: { label: string; tone: Tone }) {
   return (
-    <span className={`status-pill status-pill--${tone}`} role="status" aria-live="polite">
-      <span className="status-pill__dot" aria-hidden="true" />
+    <span
+      className={`status-pill status-pill--${tone}`}
+      role="status"
+      aria-live="polite"
+    >
       {label}
     </span>
   );
