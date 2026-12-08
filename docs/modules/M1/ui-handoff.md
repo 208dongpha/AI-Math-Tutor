@@ -64,3 +64,30 @@ Codex reviewed the shell only and accepted the requested navy/Cascadia visual di
 at small, default and wide sizes. Observed fixes to the closed-sidebar sliver and to the
 neutral core-not-ready labeling are resolved. This acceptance does not extend to backend
 commands, live inference, performance measurements or M1 completion.
+
+## Theme and English follow-up (Developer, 2026-12-08)
+
+This addendum is Developer evidence, not a review verdict. Since the shell review the
+Owner changed the palette from navy to monochrome black-white and requested Dark/Light
+themes plus Inter/Source Serif 4 typography. Commit `5d2bf24` implements that contract,
+and commit `71dd18a` registers the real Tauri commands.
+
+Fresh English captures from the running Tauri WebView:
+
+| Theme | 720x480 | 960x640 | 1440x900 |
+| --- | --- | --- | --- |
+| Dark | [png](evidence/ui-theme-dark-720x480.png) | [png](evidence/ui-theme-dark-960x640.png) | [png](evidence/ui-theme-dark-1440x900.png) |
+| Light | [png](evidence/ui-theme-light-720x480.png) | [png](evidence/ui-theme-light-960x640.png) | [png](evidence/ui-theme-light-1440x900.png) |
+
+Theme controls: [dark](evidence/ui-theme-settings-dark-960x640.png),
+[light](evidence/ui-theme-settings-light-960x640.png).
+
+The theme choice persists locally and is applied before first paint; with no saved choice
+the app follows the OS preference. The live verify log
+`D:\DevTools\Logs\m1-theme-verify.json` records both fonts loaded, no horizontal overflow
+at any size, frameless label text with contrast at or above 7.89:1, and
+`themeAtDomContentLoaded = light` after reload. Independent review of this follow-up is
+still required; the earlier shell verdict does not cover it.
+
+Known gap: Windows UIA exposes the WebView root but not its inner content, so the adaptive
+controls were exercised through the app's React handlers, not the accessibility tree.

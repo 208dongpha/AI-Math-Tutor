@@ -7,19 +7,24 @@ Branch: `main` (Owner-authorized M1 exception).
 Baseline checkpoint: `f24d4c2`.
 
 This report records what was actually implemented and verified. It is not M1 sign-off and
-does not claim backend, live inference or performance work that has not run.
+does not claim live inference, performance or CI work that has not run. The latest scoped
+handoff is [handoff-2026-12-08-theme.md](handoff-2026-12-08-theme.md).
 
 ## Current state
 
 | Task | Scope | Status | Commit |
 | --- | --- | --- | --- |
-| T1 | Tauri 2 + React + TypeScript + Vite scaffold | Implemented; native shell launched | `6c87376` (checkpoint) |
+| T1 | Tauri 2 + React + TypeScript + Vite scaffold | Implemented; native shell launched | `6c87376` |
 | T2 | Local SQLite storage, migrations, constraints, WAL, FTS5 | Implemented; deterministic tests pass | `af163be` |
-| T3 | `LlmClient` and Ollama adapter | Not started | — |
-| T4 | Tauri commands and diagnostics UI | UI shell implemented; commands not registered | `1aaf672` |
+| T3 | `LlmClient` and Ollama adapter | Implemented; mock HTTP and UTF-8 split tests pass | `258819f` |
+| T4 | Tauri commands, diagnostics UI, themes and fonts | Commands registered; mono themes and bundled fonts implemented | `1aaf672`, `71dd18a`, `5d2bf24` |
 | T5 | Local inference performance measurement | Not started; NOT RUN | — |
 | T6 | Windows PR CI | Not started | — |
 | T7 | README, measurement record, English walkthrough | Pending | — |
+
+English-only conversion: `6f22b71` (policy and specification), `dc638a1` (interface),
+`beb6038` (remaining documentation and core comments). The UTF-8 regression fixture now
+uses English text (`9ec739b`).
 
 ## Environment actually used
 
@@ -29,24 +34,12 @@ does not claim backend, live inference or performance work that has not run.
 - Node `24.16.0`, npm `11.15.0`; npm cache at `D:\DevTools\Caches\npm`.
 - Ollama `0.40.21` responded on `http://127.0.0.1:11434`.
 - `GET /api/tags` returned one installed model, `qwen3.5:4b`, digest
-  `d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04`,
-  size `3324173934` bytes. No model was downloaded by this work.
+  `d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04`.
 - Build temporary files were directed to `D:\DevTools\Temp`.
 
 ## T2: SQLite storage
 
 Commit `af163be` (`feat(db): initialize local sqlite storage`).
-
-The restored T2 draft was repaired before verification:
-
-- `Database` now derives `Debug`, fixing the `expect_err` test compilation errors.
-- The connection-path test uses the actual `Option<&str>` contract instead of
-  `Path::to_path_buf`.
-- The schema version is read and rejected before enabling WAL. Enabling WAL writes the
-  file header, so the previous order could modify a database it must leave untouched.
-- Added `newer_schema_with_different_journal_mode_is_not_modified`, which switches a
-  database to the `DELETE` journal mode, records the file bytes, expects
-  `DB_SCHEMA_UNSUPPORTED`, and asserts the bytes are unchanged.
 
 Implemented behavior:
 
@@ -57,99 +50,117 @@ Implemented behavior:
 - Database path resolution from `TUTOR_DB_PATH`, including empty-value rejection and
   relative-path handling.
 - Typed errors for open failure, corruption, busy/locked files and newer schemas.
+- The schema version is read and rejected before WAL is enabled, so an unsupported newer
+  database is not modified.
 
-Evidence: `cargo test -p tutor-core` passed 24 tests, 0 failed. It covers reopening,
-transactional migration, constraints, FTS5, corruption preservation, busy locking,
-override paths and the newer-schema no-modification regression.
+## T3: local Ollama adapter
 
-## T4 UI shell
+Commit `258819f` (`feat(llm): add testable local ollama client`).
 
-Commit `1aaf672` (`feat(ui): add dark foundation diagnostics shell`).
+- Fixed loopback endpoint and disabled cross-host redirects.
+- Exact model-name matching; no silent substitution, download or auto-pull.
+- Streaming NDJSON decoding across arbitrary chunk boundaries, including multibyte UTF-8
+  split mid-character; first-text timing latches on the first non-empty content frame.
+- Terminal `done: true` required; partial output discarded on timeout or failure.
+- One retry ceiling for transient failures, zero retries for invalid input or missing model.
+- Measured metrics only: tokens/second from `eval_count` and `eval_duration`.
 
-The approved visual contract is saved in [ui-design.md](ui-design.md), including the
-Owner's navy/monospace refinement. The independent shell review is recorded in
-[ui-handoff.md](ui-handoff.md).
+Evidence: `cargo test --workspace` covers 16 deterministic mock-HTTP integration tests plus
+27 core library tests. No live Ollama request is part of those tests.
 
-Implemented:
+## T4: commands and diagnostics shell
 
-- Deep-navy shell with 48px activity rail, workspace sidebar, central area, right
-  inspector, compact header and status bar. Cascadia Code/Cascadia Mono/Consolas stack,
-  no external font or UI dependency.
-- Local view switching for Overview / Connection check / Settings with `aria-current`.
-- Real sidebar and inspector toggles with `aria-expanded`; at small widths closed drawers
-  are translated fully off-screen with `visibility: hidden`, so they do not overlay the
-  rail. No automated Tab-order or focus-movement test exists.
-- Approved `qwen3.5:4b` / `qwen3.5:9b` model selection and exact installed-name matching.
-- Typed invoke wrappers for `get_database_health`, `get_ollama_status` and
-  `run_llm_diagnostic`.
+### Command boundary
+
+Commit `71dd18a` (`feat(tauri): wire foundation commands to tutor-core`).
+
+- `get_database_health`, `get_ollama_status` and `run_llm_diagnostic` are registered.
+- Managed state tolerates a missing database or adapter; the shell still opens and explains
+  the failure.
+- Overlapping diagnostics are rejected before an upstream call.
+- Errors serialize as stable `{ code, message }` values; raw upstream bodies, prompts and
+  stack traces never cross the boundary.
+- Five desktop unit tests cover serialization, error codes, database reuse, corruption
+  preservation and diagnostic overlap.
+
+### Shell, themes and fonts
+
+Commits `1aaf672` (original navy shell) and `5d2bf24` (`feat(ui): add monochrome themes and
+bundled reading fonts`).
+
+- Responsive shell: 48px activity rail, workspace sidebar, central area, right inspector,
+  compact header and status bar.
+- Views Overview / Connection check / Settings with `aria-current`, real sidebar and
+  inspector toggles with `aria-expanded`, and no horizontal overflow at the tested sizes.
+- Dark and Light themes with a Settings control, local persistence, OS-preference default
+  and a pre-paint inline script. The Owner superseded the navy palette with fully monochrome
+  black-white tokens; there is no blue/teal hue left.
+- Bundled Inter variable (100-900) for interface and controls, Source Serif 4 variable roman
+  (200-900) for reading text, and Cascadia/system mono for formulas, code and metrics.
+  Licenses and SHA-256 provenance live in `src/assets/fonts/`.
+- Status pills, M1 badges, eyebrows and sidebar labels are plain text without a border,
+  pill, frame or background. Real controls keep affordances and keyboard focus.
 - Pending/error/result states, whitespace-preserving diagnostic output, measured metrics
-  only, and plain-text metrics with unavailable fields labeled.
-- Missing Tauri commands map to a neutral `CORE_UNAVAILABLE` state. They are not reported
-  as database corruption or an unreachable Ollama service.
-
-Frontend tests: 6 passed in 1 file. They cover view switching, panel toggles, diagnostic
-loading then result, safe English error guidance without raw upstream text, neutral
-core-not-ready behavior and exact model matching.
+  only, and unavailable fields labelled.
+- Frontend tests: 12 passed in 2 files, covering view/panel toggles, OS theme default, saved
+  preference, explicit selection, persistence, pre-paint reload and diagnostic states.
 
 ## Native visual evidence
 
-| Size | Path | Capture |
-| --- | --- | --- |
-| 720x480 | [evidence/ui-720x480.png](evidence/ui-720x480.png) | Codex native capture, final shell |
-| 960x640 | [evidence/ui-960x640.png](evidence/ui-960x640.png) | Developer native capture, final shell |
-| 1440x900 | [evidence/ui-1440x900.png](evidence/ui-1440x900.png) | Codex native capture, final shell |
+Fresh English captures from the running Tauri WebView, 2026-12-08:
 
-Vite responded HTTP 200 at `http://localhost:1420/` before the native launches. The
-existing debug executable loaded that live page; the window title was `AI Math Tutor`.
-The app was stopped after capture.
+| Theme | 720x480 | 960x640 | 1440x900 |
+| --- | --- | --- | --- |
+| Dark | [png](evidence/ui-theme-dark-720x480.png) | [png](evidence/ui-theme-dark-960x640.png) | [png](evidence/ui-theme-dark-1440x900.png) |
+| Light | [png](evidence/ui-theme-light-720x480.png) | [png](evidence/ui-theme-light-960x640.png) | [png](evidence/ui-theme-light-1440x900.png) |
 
-Visible result at these sizes: navy background, monospace text, clean activity rail,
-three-column readiness cards, no horizontal overflow, right inspector hidden at 960 and
-720 with a real toggle, and sidebar collapsed at 720 while the central view remains usable.
-The first startup state was neutral "Not ready" while the backend commands were not yet
-registered. Later T4 command wiring shows real schema/model/Ollama readiness; live
-inference remains a separate check.
+Theme controls: [dark](evidence/ui-theme-settings-dark-960x640.png),
+[light](evidence/ui-theme-settings-light-960x640.png).
 
-Limitations: the Windows UIA tree exposed the WebView but not its inner content, so inner
-accessibility content was not manually verified. Automated tests cover view/panel
-switching and status/result/error states, not Tab order or focus movement. Focus CSS was
-reviewed, but full keyboard traversal and screen-reader content were NOT manually
-verified. This is why the shell verdict is scoped and not an M1 completion claim.
+The captures show real command data: schema v1, WAL, FTS5, Ollama reachable and
+`qwen3.5:4b` installed. The three viewport sizes were emulated through the WebView2 DevTools
+protocol while the native window itself stayed at 960x640. Checks in
+`D:\DevTools\Logs\m1-theme-verify.json` confirmed both fonts loaded, no horizontal overflow,
+frameless label text with contrast at or above 7.89:1, saved-theme persistence and pre-paint
+application (`themeAtDomContentLoaded = light`).
+
+The earlier `ui-720x480.png`, `ui-960x640.png` and `ui-1440x900.png` captures are historical
+Vietnamese-language renders from the original navy shell review. They are retained as
+history and are not current English evidence.
+
+## English-only conversion
+
+- `AGENTS.md`, README, specification copies, module documents, UI copy and error guidance are
+  English. Historical Vietnamese prose is either translated with an explicit provenance note
+  (`docs/HANDOFF.md`) or left in git history.
+- No i18n framework was added; stable error codes and protocol identifiers are unchanged.
+- The UTF-8 chunk-split test still exercises multibyte decoding using `café` and an em dash.
 
 ## Quality gates actually run
 
-Command: `2026-12-08`, log at `D:\DevTools\Logs\M1-ui-gates-20261208.txt`.
+Command: `2026-12-08`. Full log: `D:\DevTools\Logs\M1-final-gates-20261208.txt`.
 
 | Command | Result | Actual summary |
 | --- | --- | --- |
-| `cargo fmt --all -- --check` | PASS | Exit 0, no diff |
-| `cargo clippy --workspace --all-targets -- -D warnings` | PASS | Exit 0 |
-| `cargo test --workspace` | PASS | 24 tutor-core tests, 0 failed |
-| `npm run lint` | PASS | Exit 0 |
-| `npm run typecheck` | PASS | Exit 0 |
-| `npm test` | PASS | 1 file, 6 tests |
-| `npm run build` | PASS | Vite 7.3.8, 34 modules, built in 877ms |
+| `cargo fmt --all -- --check` | PASS | exit 0 |
+| `cargo clippy --workspace --all-targets -- -D warnings` | PASS | exit 0 |
+| `cargo test --workspace` | PASS | 48 tests, 0 failed |
+| `npm run lint` | PASS | exit 0 |
+| `npm run typecheck` | PASS | exit 0 |
+| `npm test` | PASS | 2 files, 12 tests |
+| `npm run build` | PASS | Vite 7.3.8, 35 modules |
 
 `npm test` is additional to the six prescribed gates.
 
 ## Explicitly NOT RUN or incomplete
 
-- T3 `LlmClient` trait, fake client and Ollama adapter: not implemented.
-- T4 Tauri command registration and real backend wiring: not implemented. The shell
-  therefore cannot perform a working database health check or Ollama diagnostic.
-- Live model generation and a real desktop diagnostic: NOT RUN.
-- Token/second, first-content latency and sampled RAM: NOT RUN.
-- Windows PR CI: not created.
-- README, English walkthrough and final QA test report: pending.
-- Failure-path matrix FP-01..FP-08 is planned but not executed for the LLM paths.
-
-## Next work
-
-1. Implement T3 with a deterministic fake client and local mock HTTP server, including
-   NDJSON split boundaries, terminal-frame requirement, timeout/retry ceiling, error
-   mapping and metrics arithmetic.
-2. Register the three Tauri commands and wire the shell to real backend results.
-3. Run the live `qwen3.5:4b` smoke test and measure tokens/second, first-content latency
-   and sampled RAM with the repository script.
-4. Add Windows PR CI and finish T7 documentation.
-5. Hand off to Codex for independent review; Owner retains final sign-off.
+- Live model generation and a real desktop diagnostic: NOT RUN. The screenshots show
+  readiness, not inference.
+- Token/second, first-content latency and sampled RAM (T5): NOT RUN.
+- Windows PR CI (T6): not created.
+- `docs/modules/M1/walkthrough.md` and final README verification (T7): pending.
+- Failure-path matrix FP-01..FP-08 for live Ollama paths is planned, not executed.
+- Keyboard traversal, focus order and screen-reader output were not manually verified; UIA
+  exposes the WebView but not its inner content.
+- Independent Codex review and Owner final acceptance remain required. This report does not
+  approve its own work.

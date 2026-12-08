@@ -1,8 +1,8 @@
 Module: M1
 State: BUILD
-Next actor: Developer and QA (DeepSeek), coordinated by Codex
+Next actor: Architect and Reviewer (Codex), scoped review of commits 71dd18a, 9ec739b, beb6038 and 5d2bf24
 Branch: main (Owner-authorized M1 exception; see AGENTS.md section 5)
-Notes: T2 storage (af163be) and the navy T4 UI shell (1aaf672) are committed and verified. T3 LLM adapter and T4 Tauri command wiring remain; continue M1 with tests and independent Codex review.
+Notes: T3 adapter (258819f), Tauri command wiring (71dd18a), the English-only sweep (beb6038) and monochrome Dark/Light themes with bundled Inter/Source Serif 4 (5d2bf24) are implemented, tested and captured. T5 live performance, T6 CI and T7 walkthrough remain.
 
 Handoff:
 - Canonical spec: docs/spec/AI_TUTOR_SPEC.md, copied unchanged from the supplied root file.
@@ -16,11 +16,11 @@ Limitations:
 - The Tauri/React scaffold is committed at 6c87376; generated Tauri schemas were untracked at 408ca63. Checkpoint validation is recorded in checkpoint-verification.md. These checks do not establish complete M1 acceptance.
 - The previous provider quota interruption led to a saved checkpoint. On 2026-12-08 the Owner revoked the wait instruction and assigned DeepSeek both development and QA execution. Codex remains independent Reviewer; no additional AI agent is assigned.
 - Ollama now runs with model storage confirmed on D; qwen3.5:4b is installed. No live inference or performance measurement has run.
-- UI task: Owner approved a deep-navy multi-panel shell within M1 T4. Contract is in docs/modules/M1/ui-design.md; scoped shell review and evidence are in ui-handoff.md and build-report.md.
-- T2 is committed at af163be with 24 passing Rust tests. The T4 shell is committed at 1aaf672 with 6 passing frontend tests. Native 720x480, 960x640 and 1440x900 captures are in docs/modules/M1/evidence/.
-- Backend Tauri commands are not registered yet. The shell shows neutral CORE_UNAVAILABLE guidance, not a working Ollama diagnostic. No live inference or performance measurement has run.
-- Windows UIA exposed the WebView but not inner content; inner accessibility was not manually verified.
-- T2 failed formatting and test compilation before shelving. Its source, tests and lockfile changes are preserved in the committed patch and a verified local archive. Apply the patch only when resuming development; see checkpoint-handoff.md.
-- Native desktop verification, LlmClient/Ollama adapter, diagnostic UI, benchmark, CI and English module walkthrough remain unfinished or NOT RUN.
+- The Owner superseded the navy identity with a fully monochrome black-white palette. The current contract is docs/modules/M1/ui-design.md; the scoped handoff is handoff-2026-12-08-theme.md.
+- Dark/Light themes, local persistence, OS default, pre-paint application, bundled Inter/Source Serif 4 fonts, frameless status/label text and real command data were verified in the native WebView at 720x480, 960x640 and 1440x900. Evidence is in docs/modules/M1/evidence/.
+- `cargo test --workspace` passed 48 tests and `npm test` passed 12 tests; all six gates plus the frontend test command exited 0 on 2026-12-08. Log: D:\DevTools\Logs\M1-final-gates-20261208.txt.
+- The screenshots show readiness only. No live model generation, tokens/second, first-content latency or sampled RAM has run.
+- Windows UIA exposed the WebView but not inner content; keyboard traversal, focus order and screen-reader content were not manually verified.
+- Live inference and performance evidence (T5), Windows PR CI (T6) and the English module walkthrough (T7) remain unfinished or NOT RUN.
 - Tools/caches/models belong on D; the Owner permits mandatory Windows shared Build Tools/SDK components on C.
 - Independent QA, independent review and Owner final acceptance are still required. main does not make M1 DONE.
