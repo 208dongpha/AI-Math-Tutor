@@ -1,10 +1,18 @@
 //! Thin desktop shell. Business logic belongs in `tutor-core`.
 
+mod commands;
+
 use tauri::{Builder, Wry};
 
 /// Builds the Tauri application.
 fn build() -> Builder<Wry> {
     Builder::default()
+        .manage(commands::AppState::new())
+        .invoke_handler(tauri::generate_handler![
+            commands::get_database_health,
+            commands::get_ollama_status,
+            commands::run_llm_diagnostic
+        ])
 }
 
 /// Starts the desktop application.
@@ -14,5 +22,6 @@ fn build() -> Builder<Wry> {
 pub fn run() {
     if let Err(error) = build().run(tauri::generate_context!()) {
         eprintln!("failed to run AI Math Tutor: {error}");
+        std::process::exit(1);
     }
 }
