@@ -1,8 +1,8 @@
 Module: M1
 State: BUILD
-Next actor: Architect and Reviewer (Codex), scoped review of commits 71dd18a, 9ec739b, beb6038 and 5d2bf24
+Next actor: Developer and QA (DeepSeek), address M1-UI-01 and M1-UI-02 in docs/modules/M1/review.md
 Branch: main (Owner-authorized M1 exception; see AGENTS.md section 5)
-Notes: T3 adapter (258819f), Tauri command wiring (71dd18a), the English-only sweep (beb6038) and monochrome Dark/Light themes with bundled Inter/Source Serif 4 (5d2bf24) are implemented, tested and captured. T5 live performance, T6 CI and T7 walkthrough remain.
+Notes: T3 adapter (258819f), Tauri command wiring (71dd18a), English-only sweep (beb6038) and monochrome Dark/Light themes with bundled Inter/Source Serif 4 (5d2bf24) are implemented. The scoped review found two UI issues; address them before review resumes. T5 live performance, T6 CI and T7 walkthrough remain.
 
 Handoff:
 - Canonical spec: docs/spec/AI_TUTOR_SPEC.md, copied unchanged from the supplied root file.
