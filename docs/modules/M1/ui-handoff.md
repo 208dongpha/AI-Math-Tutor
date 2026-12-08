@@ -1,0 +1,60 @@
+# M1 UI shell handoff and independent review
+
+UI shell commit: `1aaf672` (`feat(ui): add dark foundation diagnostics shell`).
+Contract: [ui-design.md](ui-design.md).
+Reviewer: Codex, Architect and Reviewer.
+Date: 2026-12-08.
+Verdict: PASS for the UI shell only. This is not M1 sign-off.
+
+## Scope reviewed
+
+- Deep-navy, monospace multi-panel shell with activity rail, workspace sidebar, central
+  readiness/diagnostic area, right inspector and status bar.
+- Local view switches for Tổng quan / Kiểm tra kết nối / Cài đặt.
+- Approved `qwen3.5:4b` and `qwen3.5:9b` model selection.
+- Real invoke wrappers for the planned Tauri commands.
+- Honest neutral states while backend commands are absent.
+- Responsive close/open behavior for the sidebar and inspector.
+
+## Evidence
+
+- `docs/modules/M1/evidence/ui-720x480.png` — Codex native capture, 2026-12-08.
+- `docs/modules/M1/evidence/ui-960x640.png` — Developer native capture, 2026-12-08.
+- `docs/modules/M1/evidence/ui-1440x900.png` — Codex native capture, 2026-12-08.
+- Vite helper responded HTTP 200 at `http://localhost:1420/` before the native launch.
+- The native Tauri window title was `AI Math Tutor`; the existing debug executable loaded
+  the live Vite page. No compiler or repository edit was made by the reviewer.
+- Independent visual inspection confirmed the closed-sidebar sliver fix and the neutral
+  core-not-ready labeling on the final captures.
+
+## Checks observed
+
+Seven commands returned exit status 0 in the Developer's actual output:
+
+| Command | Result |
+| --- | --- |
+| `cargo fmt --all -- --check` | PASS |
+| `cargo clippy --workspace --all-targets -- -D warnings` | PASS |
+| `cargo test --workspace` | PASS, 24 tutor-core tests |
+| `npm run lint` | PASS |
+| `npm run typecheck` | PASS |
+| `npm test` | PASS, 6 frontend tests |
+| `npm run build` | PASS, Vite 7.3.8 |
+
+## Explicit limitations
+
+- No full M1 sign-off. Backend Tauri commands are not yet registered.
+- The UI shell shows neutral `CORE_UNAVAILABLE` guidance; it does not prove a working
+  Ollama diagnostic, database command, or measured inference.
+- The Windows UIA tree exposed the WebView but not its inner content, so inner
+  accessibility content was not manually verified. Keyboard/focus behavior is covered
+  by frontend tests and CSS review, not a manual UIA walkthrough.
+- Live model generation, tokens/second, first-content latency and RAM sampling remain
+  NOT RUN at this point.
+
+## Review verdict
+
+Codex reviewed the shell only and accepted the requested navy/Cascadia visual direction
+at small, default and wide sizes. Observed fixes to the closed-sidebar sliver and to the
+neutral core-not-ready labeling are resolved. This acceptance does not extend to backend
+commands, live inference, performance measurements or M1 completion.
