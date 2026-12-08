@@ -1,8 +1,8 @@
 Module: M1
 State: BUILD
-Next actor: Architect and Reviewer (Codex), scoped re-review of the M1-UI-01 and M1-UI-02 fixes
+Next actor: Developer and QA (DeepSeek), continue remaining M1 tasks after scoped UI re-review passed
 Branch: main (Owner-authorized M1 exception; see AGENTS.md section 5)
-Notes: M1-UI-01 is fixed in b14e4d1 (cardless readiness and sections, protected by a CSS regression test) and M1-UI-02 in ecf3f33 (pre-paint storage fallback uses the OS preference, protected by tests that execute the index.html script). Evidence and handoff are refreshed. T5 live performance, T6 CI and T7 walkthrough remain.
+Notes: Scoped re-review accepts M1-UI-01 and M1-UI-02 fixes in b14e4d1 and ecf3f33. M1 remains in BUILD: T5 live performance, T6 CI, T7 walkthrough and remaining failure-path QA are outstanding.
 
 Handoff:
 - Canonical spec: docs/spec/AI_TUTOR_SPEC.md, copied unchanged from the supplied root file.

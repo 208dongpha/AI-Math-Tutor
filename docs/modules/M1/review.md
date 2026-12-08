@@ -4,7 +4,7 @@ Date: 2026-12-08
 Reviewer: Codex, Architect and Reviewer
 Scope: `71dd18a`, `9ec739b`, `beb6038`, `5d2bf24`
 Fixed point: `e65ba8bbbdd0c7016848fcb70973c4ecbd35e7d5`
-Verdict: **Changes requested; return to BUILD.** This is a scoped review, not M1 sign-off.
+Current verdict: **The scoped UI fixes pass re-review.** M1 remains in BUILD; this is not M1 sign-off.
 
 ## Standards
 
@@ -28,6 +28,15 @@ No hard violation of the repository's documented coding standards was found in t
 - **Actual:** The inline script falls back directly to Dark; React may subsequently switch it to Light.
 - **Action:** Isolate the storage read failure from the OS preference lookup, and cover the pre-paint fallback case.
 
+## Re-review of the requested fixes
+
+Date: 2026-12-08. Re-reviewed `b14e4d1`, `ecf3f33` and `2bb6a51` against findings M1-UI-01 and M1-UI-02.
+
+- **M1-UI-01 — PASS:** Readiness elements now use `.readiness-item` without card declarations; `.panel` and `.diagnostic-output` no longer add borders, radii, backgrounds or shadows. The new `src/styles.test.ts` guards those CSS rules. The refreshed 720x480, 960x640 and 1440x900 screenshots show cardless content in both themes. Necessary layout separators and functional controls remain.
+- **M1-UI-02 — PASS:** `index.html` now checks the OS preference after an unavailable/invalid storage value. `src/theme.test.ts` runs the real inline script and covers stored preference, blocked storage, OS Light and missing `matchMedia` cases.
+- **Standards:** No new documented-standard violation found in these fixes. The CSS regression test is deliberately scoped to the card-bearing selectors.
+- **Verification boundary:** I inspected the source, new tests, refreshed screenshots and the Developer's gate log. I did not rerun the gates. The supplied log reports 48 Rust tests, 22 frontend tests and all seven commands exiting 0.
+
 ## Review boundary
 
-The supplied log reports all seven Rust/frontend checks passing, and the handoff reports native captures and theme persistence checks. This review inspected those records and the committed source; it did not execute live model generation or performance measurements. T5 live performance, T6 CI, T7 walkthrough, remaining failure-path QA, and Owner sign-off remain outstanding as stated in `docs/STATUS.md`.
+This re-review accepts only the two UI fixes above. It does not approve M1 as a whole. Live model generation or performance measurements were not executed; T5 live performance, T6 CI, T7 walkthrough, remaining failure-path QA, and Owner sign-off remain outstanding as stated in `docs/STATUS.md`.
