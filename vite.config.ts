@@ -7,6 +7,12 @@ export default defineConfig({
   server: {
     port: 1420,
     strictPort: true,
+    // Cargo writes DLLs under the workspace target tree while Tauri compiles.
+    // Watching those files causes EBUSY on Windows. Tauri watches src-tauri
+    // itself; Vite only needs the frontend for HMR.
+    watch: {
+      ignored: ["**/target/**", "**/src-tauri/**"],
+    },
   },
   envPrefix: ["VITE_", "TAURI_"],
   build: {
