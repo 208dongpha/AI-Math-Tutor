@@ -1,117 +1,134 @@
-# AI Math Tutor: đặc tả v2 (dành cho AI agent triển khai)
+# AI Math Tutor: specification v2 (for implementation agents)
 
-Đây là **tài liệu duy nhất** để triển khai. Nó thay thế spec v1 và bản proposal nâng cấp.
+This is the **single implementation specification**. It replaces specification v1 and the upgrade proposal.
 
-## 1. Mục tiêu
-App desktop chạy trên máy người dùng, dạy **Toán**, chương đầu là **đạo hàm một biến**. Giá trị cốt lõi: biết người học sai ở đâu, kiến thức nền nào có thể đang thiếu, và dạy lại bằng tài liệu của chính họ.
+## 1. Goal
 
-- Người làm: một sinh viên, đưa vào CV. Tiến độ tính theo module, không theo tuần.
-- Máy đích: AMD Ryzen 5, 16 GB RAM, 512 GB ổ đĩa, giả định chỉ chạy CPU. Windows trước.
+A desktop app running on the user's computer that teaches **mathematics**, starting with **single-variable derivatives**. Its core value is identifying where a learner went wrong, which prerequisite knowledge may be missing, and reteaching using the learner's own materials.
 
-**Không làm:** đăng nhập, cloud, fine-tune, multi-agent, RL, Neo4j, symbolic engine tự viết, Q-matrix, graph-guided RAG, chữ viết tay, PDF scan, chương toán thứ hai.
+- Built by a student as a resume project. Progress is measured by modules, not weeks.
+- Target computer: AMD Ryzen 5, 16 GB RAM, 512 GB storage, assuming CPU-only execution. Windows first.
 
-## 2. Công nghệ
-| Phần | Lựa chọn |
-|---|---|
-| App | Tauri 2.x (không dùng 3.0 alpha), React, TypeScript, Vite |
-| Lõi | Rust |
-| LLM và đọc ảnh | Ollama, `qwen3.5:4b` (mặc định), `qwen3.5:9b` (tùy chọn) |
-| Embedding | `bge-m3` qua Ollama |
-| DB | SQLite (`rusqlite`), FTS5, WAL |
-| Toán | `exmex` 0.21 với feature `partial` |
+**Out of scope:** login, cloud services, fine-tuning, multi-agent application behavior, reinforcement learning, Neo4j, a custom symbolic engine, Q-matrices, graph-guided RAG, handwriting, scanned PDFs, and a second mathematics chapter.
+
+## 2. Technology
+
+| Component | Choice |
+| --- | --- |
+| App | Tauri 2.x (not the 3.0 alpha), React, TypeScript, Vite |
+| Core | Rust |
+| LLM and image reading | Ollama, `qwen3.5:4b` (default), `qwen3.5:9b` (optional) |
+| Embeddings | `bge-m3` through Ollama |
+| Database | SQLite (`rusqlite`), FTS5, WAL |
+| Mathematics | `exmex` 0.21 with the `partial` feature |
 | PDF | `pdf-extract` |
-| MCP | FastMCP (Python), gọi `tutor-cli` |
-| Công thức | KaTeX |
+| MCP | FastMCP (Python), invoking `tutor-cli` |
+| Formula rendering | KaTeX |
 
-Đọc tài liệu đúng phiên bản trước khi dùng API.
+Read the documentation for the correct version before using an API.
 
-**Đã thử:** `exmex` 0.21.0 đạo hàm đúng (đối chiếu sai phân tại x = 0.7) với lũy thừa, `sqrt`, `sin`, `cos`, `tan`, `exp`, `ln`, tích, thương, hàm hợp. Nó **không hiểu phép nhân ẩn** (`2x` báo lỗi), nên cần bước chuẩn hóa đầu vào.
+**Previously tested:** `exmex` 0.21.0 differentiates powers, `sqrt`, `sin`, `cos`, `tan`, `exp`, `ln`, products, quotients, and composite functions correctly when checked against finite differences at x = 0.7. It **does not understand implicit multiplication** (`2x` produces an error), so input normalization is required.
 
-## 3. Kiến trúc
-```
+## 3. Architecture
+
+```text
 ai-tutor/
   crates/tutor-core/   # llm, math, graph, mastery, diagnose, session, rag, db
-  crates/tutor-cli/    # nhận lệnh + JSON qua stdin, trả JSON qua stdout
+  crates/tutor-cli/    # commands + JSON through stdin, JSON through stdout
   mcp/server.py        # FastMCP (stdio)
-  src-tauri/           # lớp mỏng gọi tutor-core
+  src-tauri/           # thin layer invoking tutor-core
   src/                 # React
   content/derivatives.json
   eval/
 ```
-- `tutor-core` không phụ thuộc Tauri. LLM nằm sau trait `LlmClient` để test bằng bản giả.
-- Giao diện không gọi Ollama trực tiếp.
-- **Rust quyết định** đúng sai, mastery, bước tiếp theo. **LLM chỉ** diễn đạt gợi ý, giải thích, trả lời tra cứu và đọc ảnh.
-- App không cần Python. Python chỉ cần cho MCP.
-- App và CLI dùng chung một đường dẫn DB (cấu hình được).
 
-## 4. Bộ chấm toán
-**Đầu vào:** chuẩn hóa (phép nhân ẩn, `**`, dấu phẩy thập phân), chỉ cho biến và hàm trong danh sách, giới hạn độ dài và độ sâu. Hiện công thức đã hiểu bằng KaTeX để người học xác nhận.
+- `tutor-core` does not depend on Tauri. The LLM sits behind the `LlmClient` trait so tests can use a fake.
+- The UI never calls Ollama directly.
+- **Rust decides** correctness, mastery, and the next step. **The LLM only** phrases hints, explanations, retrieval answers, and reads images.
+- The app does not require Python. Python is required only for MCP.
+- The app and CLI share one configurable database path.
 
-**Kiểm tra:** so đáp án với `f'(x)` tại 20 điểm lấy ngẫu nhiên có seed, trong khoảng mà bài tập khai báo; sai số tuyệt đối và tương đối.
+## 4. Mathematics checker
 
-**Verdict:**
-- `Verified { evidence: Numeric }`: khớp ở mọi điểm hợp lệ, tối thiểu 8 điểm.
-- `Incorrect { counterexample }`: có điểm lệch rõ.
-- `Unverified { reason }`: không phân tích được hoặc không đủ điểm.
+**Input:** normalize implicit multiplication, `**`, and decimal commas; allow only listed variables and functions; limit input length and nesting depth. Render the interpreted formula with KaTeX for learner confirmation.
 
-`Verified` nghĩa là khớp số học, **không phải chứng minh**. Giao diện và tài liệu không được nói khác.
+**Checking:** compare the answer with `f'(x)` at 20 seeded random points within the interval declared by the exercise, using absolute and relative tolerances.
 
-**Nhập có hướng dẫn** (thay cho chấm từng bước tự do):
-- Tích, thương: nhập `u`, `v`, `u'`, `v'`, kết quả.
-- Hàm hợp: nhập hàm ngoài `h(t)`, hàm trong `g(x)`, `h'(t)`, `g'(x)`, kết quả.
+**Verdicts:**
 
-Kiểm tra phép tách bằng cách ghép lại phải bằng `f` (chấp nhận mọi cách tách đúng, không so chuỗi), rồi kiểm tra từng đạo hàm theo cách tách của người học.
+- `Verified { evidence: Numeric }`: matches at every valid point, with at least 8 valid points.
+- `Incorrect { counterexample }`: a point has a clear discrepancy.
+- `Unverified { reason }`: parsing failed or there are insufficient valid points.
 
-## 5. Phân loại lỗi
-| ID | Lỗi | Concept |
-|---|---|---|
-| E1 | Quên đạo hàm hàm trong | quy tắc chuỗi |
-| E2 | Sai quy tắc tích hoặc thương | tích, thương |
-| E3 | Sai dấu đạo hàm lượng giác | đạo hàm lượng giác |
-| E4 | Sai quy tắc lũy thừa | quy tắc lũy thừa |
+`Verified` means a numerical match, **not a proof**. The UI and documentation must not claim otherwise.
 
-Mỗi mẫu bài khai báo sẵn **đáp án sai điển hình** cho từng lỗi. Đáp án người học khớp số với mẫu nào thì tạo **giả thuyết** lỗi đó. Khớp nhiều mẫu thì giữ tất cả; không khớp thì `Unknown`. Một đáp án sai không đủ để kết luận.
+**Guided input** instead of grading arbitrary free-form intermediate steps:
 
-## 6. Đồ thị tiên quyết, mastery, chẩn đoán
-`content/derivatives.json`: khoảng 12 concept (`id`, `name`, `prerequisites`, `keywords`, mẫu bài, đáp án sai điển hình). Mỗi bài chẩn đoán đo **một** kỹ năng. Kiểm tra không có chu trình khi nạp.
+- Products and quotients: enter `u`, `v`, `u'`, `v'`, and the result.
+- Composite functions: enter the outer function `h(t)`, inner function `g(x)`, `h'(t)`, `g'(x)`, and the result.
 
-**BKT**, giá trị khởi đầu trong file cấu hình (chưa hiệu chỉnh): prior 0.3, learn 0.15, guess 0.2, slip 0.1, ngưỡng thành thạo 0.95.
-- `Unverified` không cập nhật.
-- Đúng sau khi đã nhận gợi ý: chỉ áp bước learn, không tính là bằng chứng làm đúng độc lập.
-- Lưu mỗi lần cập nhật: attempt, mức gợi ý, phiên bản tham số.
+Check decomposition by recomposing it and verifying equality with `f` (accept any valid decomposition, not string equality), then check each derivative according to the learner's decomposition.
 
-**Chẩn đoán:** ưu tiên concept từ giả thuyết lỗi, sau đó prerequisite trực tiếp có mastery thấp nhất. Một concept bị coi là hổng khi sai 2 câu thăm dò. Đi xuống đến khi gặp concept hổng mà các prerequisite đều đạt. Tối đa 6 câu; hết câu mà chưa rõ thì trả `Inconclusive`.
+## 5. Error classification
 
-## 7. Phiên học (state machine)
-```
+| ID | Error | Concept |
+| --- | --- | --- |
+| E1 | Missing the inner-function derivative | Chain rule |
+| E2 | Incorrect product or quotient rule | Products, quotients |
+| E3 | Incorrect sign in a trigonometric derivative | Trigonometric derivatives |
+| E4 | Incorrect power rule | Power rule |
+
+Each exercise template declares **typical incorrect answers** for these errors. A numerical match between the learner's answer and a template creates an error **hypothesis**. Retain all hypotheses if multiple templates match; return `Unknown` if none matches. One incorrect answer is insufficient for a conclusion.
+
+## 6. Prerequisite graph, mastery, and diagnosis
+
+`content/derivatives.json` contains approximately 12 concepts (`id`, `name`, `prerequisites`, `keywords`, exercise templates, and typical incorrect answers). Each diagnostic question measures **one** skill. Check for cycles when loading the graph.
+
+**BKT** initial values in configuration (not calibrated): prior 0.3, learn 0.15, guess 0.2, slip 0.1, mastery threshold 0.95.
+
+- `Unverified` does not update mastery.
+- A correct answer after a hint applies only the learn step; it is not evidence of independent correctness.
+- Record each update: attempt, hint level, and parameter version.
+
+**Diagnosis:** prioritize concepts suggested by error hypotheses, then the direct prerequisite with the lowest mastery. A concept is considered a gap after two incorrect probe answers. Descend until finding a gap whose prerequisites are all mastered. Ask at most 6 questions; return `Inconclusive` if the question budget is exhausted without a clear result.
+
+## 7. Learning session state machine
+
+```text
 Present -> Checking
-Checking -> Unverified -> Present (viết lại cùng bài)
-Checking -> Correct -> cập nhật mastery -> Present (bài mới)
-Checking -> Incorrect lần 1, 2 -> Hint -> Present (cùng bài)
-Checking -> Incorrect lần 3 -> Diagnose -> Reteach -> Present
+Checking -> Unverified -> Present (rewrite the answer to the same exercise)
+Checking -> Correct -> update mastery -> Present (new exercise)
+Checking -> Incorrect on attempts 1 and 2 -> Hint -> Present (same exercise)
+Checking -> Incorrect on attempt 3 -> Diagnose -> Reteach -> Present
 ```
-Gợi ý tăng dần: câu hỏi gợi mở, rồi nhắc quy tắc. Khi Reteach mới đưa ví dụ tương tự và giải thích chi tiết.
 
-Chọn bài: concept chưa thành thạo mà prerequisite đã đạt, mastery thấp trước.
+Hints progress from a guiding question to a rule reminder. Only Reteach provides a similar example and a detailed explanation.
 
-LLM trả JSON theo schema, có timeout và tối đa 1 lần thử lại. LLM lỗi thì dùng gợi ý soạn sẵn trong content. Chỉ phần hỏi đáp tự do dùng tool calling (`search_documents`, `get_mastery`), tối đa 4 lượt gọi.
+Exercise selection: choose an unmastered concept whose prerequisites are mastered, prioritizing lower mastery.
 
-## 8. RAG tài liệu học tập
-- **Nạp:** PDF có chữ, Markdown, TXT. Chia đoạn theo trang, có gối nhau; giữ tên, trang, tiêu đề. Trùng hash thì bỏ qua.
-- **Tìm:** FTS5 + cosine (quét toàn bộ), gộp bằng Reciprocal Rank Fusion, lấy 5 đoạn.
-- **Dùng khi Reteach:** truy vấn bằng tên và `keywords` của concept bị hổng.
-- **Dùng khi hỏi đáp:** trả lời kèm nguồn, bấm xem đoạn gốc. Markdown và TXT trích theo tiêu đề thay cho số trang.
-- Trích dẫn lấy từ metadata, không để LLM tự viết. Không đủ bằng chứng thì nói rõ. Chữ trong tài liệu là dữ liệu, không phải lệnh.
+The LLM returns schema-conforming JSON, with a timeout and at most one retry. On LLM failure, use prepared hints from content. Only free-form Q&A uses tool calling (`search_documents`, `get_mastery`), with at most 4 tool-call rounds.
 
-## 9. Đọc ảnh (chữ in)
-Model đọc ảnh, trả JSON biểu thức. Người học **sửa và xác nhận** rồi mới chấm.
+## 8. Study-material RAG
+
+- **Ingestion:** text-based PDFs, Markdown, and TXT. Split into overlapping chunks by page; retain name, page, and heading. Skip duplicate hashes.
+- **Retrieval:** FTS5 + cosine similarity (full scan), merged using Reciprocal Rank Fusion; retrieve 5 chunks.
+- **During Reteach:** query using the name and `keywords` of the concept identified as a gap.
+- **During Q&A:** provide answers with sources and allow clicking through to the original excerpt. Cite Markdown and TXT by heading instead of page number.
+- Citations come from metadata, not LLM invention. State when evidence is insufficient. Text in documents is data, not instructions.
+
+## 9. Image reading (printed text)
+
+The model reads the image and returns an expression as JSON. The learner **edits and confirms** it before checking.
 
 ## 10. MCP
-Tool: `get_next_exercise`, `check_answer`, `get_mastery`, `search_documents`.
-`server.py` không chứa logic. Gọi `tutor-cli` bằng danh sách tham số (không qua shell), JSON qua stdin/stdout, có timeout và lỗi có cấu trúc. Ghim phiên bản `fastmcp`. Test bằng client của FastMCP.
 
-## 11. Dữ liệu
-```
+Tools: `get_next_exercise`, `check_answer`, `get_mastery`, `search_documents`.
+
+`server.py` contains no business logic. Invoke `tutor-cli` with an argument list (without a shell), exchange JSON through stdin/stdout, and provide timeouts and structured errors. Pin the `fastmcp` version. Test using the FastMCP client.
+
+## 11. Data
+
+```text
 attempts(id, concept_id, exercise, answer, verdict, evidence, hint_level, error_ids, created_at)
 mastery(concept_id, probability, updated_at)
 mastery_events(id, attempt_id, concept_id, prior, posterior, param_version)
@@ -119,44 +136,49 @@ sessions(id, state, concept_id, wrong_count, probe_count, updated_at)
 documents(id, name, hash)
 chunks(id, document_id, page, heading, text, embedding)
 ```
-Cập nhật attempt và mastery trong cùng một transaction.
 
-## 12. Giao diện
-Luyện tập · Bản đồ kiến thức (màu theo mastery) · Tài liệu (nạp, hỏi đáp) · Cài đặt (model, tình trạng Ollama). Câu trả lời tự do hiển thị streaming, có nút hủy. Báo rõ khi thiếu Ollama hoặc model.
+Update the attempt and mastery in the same transaction.
 
-## 13. Module
-Xong module nào (đạt tiêu chí) thì làm tiếp module sau, không theo lịch.
+## 12. Interface
 
-| Module | Việc | Cần trước | Xong khi |
-|---|---|---|---|
-| M1 Nền | Khung project, DB, `LlmClient`, gọi Ollama | không | App mở được; ghi token/giây, thời gian chờ chữ đầu, RAM đỉnh |
-| M2 Bộ chấm | Chuẩn hóa đầu vào, kiểm tra số, kiểm tra phép tách | M1 | Test đúng, sai, dạng tương đương, sai cú pháp, ngoài miền đều qua |
-| M3 Luyện tập | Content bài tập, giao diện, nhập có hướng dẫn | M2 | Trọn vòng hỏi, chấm, lưu |
-| M4 Người học | Đồ thị, BKT, phân loại lỗi, chẩn đoán | M3 | 20 tình huống chạy được và có log bằng chứng |
-| M5 Gia sư | State machine, gợi ý | M4 | Chạy được cả khi tắt LLM |
-| M6 RAG | Nạp, tìm, trích dẫn, nối vào Reteach | M5 | Trích đúng nguồn |
-| M7 Đọc ảnh | Chữ in, sửa và xác nhận | M3 | Tải, sửa, xác nhận, chấm |
-| M8 MCP | `tutor-cli`, FastMCP | M6 | Client MCP gọi được 4 tool |
-| M9 Hoàn thiện | Đo, đóng gói, demo | các module trên | Bộ cài và bảng số đo thật |
+Practice; knowledge map (colored by mastery); documents (ingestion and Q&A); settings (model and Ollama status). Stream free-form answers and provide a cancel button. Clearly report a missing Ollama service or model.
 
-Muốn cắt bớt thì cắt M7 trước.
+## 13. Modules
 
-## 14. Đo lường
-Viết test và thu dữ liệu từ sớm, tách tập phát triển và tập đánh giá, cố định seed, model, cấu hình.
+Complete each module and meet its acceptance criteria before starting the next; progress is not calendar-based.
 
-| Đo | Dữ liệu | So với |
-|---|---|---|
-| Chấm bài: độ chính xác, tỉ lệ chấp nhận nhầm, tỉ lệ `Unverified` | 100 đáp án gắn nhãn | chỉ dùng LLM |
-| Tìm đúng lỗ hổng, số câu cần hỏi | 20 tình huống soạn tay | chỉ truy ngược prerequisite, không phân loại lỗi |
-| RAG: recall@5, đúng trang | 30 câu | từ khóa, vector, kết hợp |
+| Module | Work | Prerequisites | Complete when |
+| --- | --- | --- | --- |
+| M1 Foundation | Project scaffold, database, `LlmClient`, Ollama calls | None | App opens; tokens/second, time to first text, and peak RAM are recorded |
+| M2 Checker | Input normalization, numerical checking, decomposition checking | M1 | Tests pass for correct, incorrect, equivalent, syntactically invalid, and out-of-domain inputs |
+| M3 Practice | Exercise content, UI, guided input | M2 | Complete ask/check/save loop works |
+| M4 Learner model | Graph, BKT, error classification, diagnosis | M3 | 20 scenarios run with evidence logs |
+| M5 Tutor | State machine, hints | M4 | Works with the LLM disabled |
+| M6 RAG | Ingestion, retrieval, citations, Reteach integration | M5 | Correct sources are cited |
+| M7 Image reading | Printed text, editing, confirmation | M3 | Upload/edit/confirm/check flow works |
+| M8 MCP | `tutor-cli`, FastMCP | M6 | MCP client invokes all 4 tools |
+| M9 Completion | Measurements, packaging, demo | All preceding modules | Installer and actual measurement table exist |
 
-Ghi thêm tốc độ và RAM trên máy đích. Tình huống giả lập chỉ kiểm tra thuật toán, **không chứng minh người học tiến bộ**. Chỉ công bố số đã đo thật.
+If scope must be reduced, cut M7 first.
 
-## 15. Quy tắc cho AI agent
-- Làm từng module ở mục 13, xong thì báo cáo và dừng.
-- `cargo fmt`, `cargo clippy`, `cargo test`, build frontend đều qua mới báo xong.
-- Test không phụ thuộc Ollama thật.
-- Không bịa kết quả; chưa chạy được thì nói rõ.
-- Không gửi dữ liệu người dùng ra ngoài.
-- Commit nhỏ. Giải thích ngắn quyết định quan trọng để người làm hiểu và trả lời phỏng vấn được.
-- Spec có chỗ mâu thuẫn hoặc không khả thi thì hỏi, không tự đổi phạm vi.
+## 14. Evaluation
+
+Write tests and collect data early; separate development and evaluation datasets; fix the seed, model, and configuration.
+
+| Measurement | Data | Baseline |
+| --- | --- | --- |
+| Grading accuracy, false-acceptance rate, and `Unverified` rate | 100 labeled answers | LLM-only grading |
+| Correct gap identification and number of probe questions | 20 manually prepared scenarios | Prerequisite traversal without error classification |
+| RAG recall@5 and correct page | 30 questions | Keyword-only, vector-only, and combined retrieval |
+
+Also record speed and RAM on the target computer. Simulated scenarios test algorithms; they **do not prove learner improvement**. Publish only measurements actually collected.
+
+## 15. Rules for implementation agents
+
+- Work through section 13 one module at a time; report and stop when a module is complete.
+- Report completion only after `cargo fmt`, `cargo clippy`, `cargo test`, and the frontend build pass.
+- Tests must not depend on a live Ollama service.
+- Never fabricate results; state clearly when a check could not run.
+- Do not send user data outside the machine.
+- Make small commits. Briefly explain important decisions so the Owner can understand and discuss them in an interview.
+- Ask about contradictions or infeasibility in the specification; do not change scope independently.

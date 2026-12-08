@@ -48,7 +48,7 @@ docs/
     test-report.md          # QA
     review.md               # Architect
     signoff.md              # Tech Lead verdict, saved by Owner
-  vi/M1-nen-tang.md         # Vietnamese explanation for the Owner
+    walkthrough.md          # English explanation for the Owner
 ```
 
 `docs/STATUS.md` format:
@@ -71,7 +71,7 @@ One module at a time. Do not start the next module until the current one is `DON
 |---|---|---|---|---|
 | 1 | `DESIGN` | Architect | `design.md` | Interfaces, data, errors, task list, risks |
 | 2 | `DESIGN_APPROVAL` | Tech Lead | Approve or request changes | Approved |
-| 3 | `BUILD` | Developer | Code, unit tests, Vietnamese doc | Quality checks pass, branch pushed |
+| 3 | `BUILD` | Developer | Code, unit tests, English walkthrough | Quality checks pass, branch pushed |
 | 3b | `BUILD` | DeepSeek as QA | `test-plan.md` | Written from the spec, not from the code |
 | 4 | `TEST` | DeepSeek as QA | `test-report.md` | All acceptance criteria pass; independent review still required |
 | 5 | `REVIEW` | Architect | `review.md` | No open `blocker` or `major` |
@@ -155,7 +155,7 @@ From M8, also run `pytest mcp`. From M1, CI runs the same checks on every pull r
 - Tests are deterministic: fake `LlmClient`, fixed seeds, injected clock, temporary databases.
 - Add a dependency only with a reason stated in the commit body; pin it with the lockfile.
 - Every bug fix starts with a test that fails without the fix.
-- Code, identifiers and comments are in English. User-facing UI text is in Vietnamese.
+- The entire project is in English: UI copy, error messages, tests, documentation, the specification and this working agreement. Do not add an i18n framework or change stable error codes and protocol identifiers. Historical Vietnamese evidence must be translated with a clearly labeled note; never present a translated document as an original English record.
 
 ## 8. Testing and review
 
@@ -173,19 +173,19 @@ Bug format: `ID, severity, steps, expected, actual, commit`.
 
 Any case where the math checker **accepts a wrong answer** is always a `blocker`.
 
-## 9. Vietnamese module documentation
+## 9. English module documentation
 
-When a module passes its quality checks, the Developer writes `docs/vi/Mx-ten-module.md` **in Vietnamese**, and updates it if later fixes change behavior. The reader is the Owner, a student who must be able to explain the project in an interview.
+When a module passes its quality checks, the Developer writes `docs/modules/Mx/walkthrough.md` **in English**, and updates it if later fixes change behavior. The reader is the Owner, a student who must be able to explain the project in an interview.
 
 ```
-# Mx: <tên module>
-## Module này làm gì (3-5 câu, không dùng từ khó chưa giải thích)
-## Luồng hoạt động (sơ đồ Mermaid)
-## Các file chính (file nào làm gì)
-## Quyết định kỹ thuật (chọn gì, vì sao, đã cân nhắc gì khác)
-## Cách tự chạy và kiểm tra (lệnh cụ thể, kết quả mong đợi)
-## Giới hạn và lỗi còn lại
-## Câu hỏi phỏng vấn có thể gặp (3-5 câu kèm gợi ý trả lời)
+# Mx: <module name>
+## What this module does (3-5 sentences, no unexplained jargon)
+## How it works (Mermaid diagram)
+## Main files (what each file does)
+## Technical decisions (what was chosen, why, and what else was considered)
+## How to run and verify (exact commands and expected results)
+## Limits and remaining issues
+## Possible interview questions (3-5 questions with suggested answers)
 ```
 
 A module is not `DONE` without this document.
@@ -216,7 +216,7 @@ The Owner brings it to the Tech Lead.
 - [ ] Acceptance criteria in the spec are all `PASS`
 - [ ] Quality checks and CI pass
 - [ ] No open `blocker` or `major`
-- [ ] Vietnamese module doc written and accurate
+- [ ] English module walkthrough written and accurate
 - [ ] README updated if behavior or setup changed
 - [ ] Tech Lead sign-off saved
 - [ ] Owner ran it, understands it, and merged it
