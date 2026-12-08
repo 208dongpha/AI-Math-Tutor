@@ -1,9 +1,9 @@
 # M1 scoped independent review
 
-Date: 2026-12-08  
-Reviewer: Codex, Architect and Reviewer  
-Scope: `71dd18a`, `9ec739b`, `beb6038`, `5d2bf24`  
-Fixed point: `e65ba8bbbdd0c7016848fcb70973c4ecbd35e7d5`  
+Date: 2026-12-08
+Reviewer: Codex, Architect and Reviewer
+Scope: `71dd18a`, `9ec739b`, `beb6038`, `5d2bf24`
+Fixed point: `e65ba8bbbdd0c7016848fcb70973c4ecbd35e7d5`
 Verdict: **Changes requested; return to BUILD.** This is a scoped review, not M1 sign-off.
 
 ## Standards
