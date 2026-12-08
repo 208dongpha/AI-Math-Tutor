@@ -75,11 +75,16 @@ flash. Use semantic CSS variables, not a theme or i18n dependency.
 
 ## 4. Label and surface rules
 
+- The Owner directed "remove the cards, just text" (original: `bỏ card đi để chữ thôi đơn
+  giản`). Readiness groups, diagnostic content and settings sections are plain typography
+  and spacing: no content card or enclosing panel box, meaning no border, radius,
+  background or shadow around those groups.
 - Status text, eyebrow captions, M1 badges and other text labels are plain typography with
   semantic color. No pill/chip outline, border, background or decorative dot around text.
-- Real buttons and inputs keep a clear affordance and keyboard-visible focus. Structural
-  panel boundaries and list separators are allowed; they are not text-label frames.
-- Keep the compact tool-panel structure, 1px structural borders and 4-8px corners.
+- Real buttons and inputs keep a clear affordance and keyboard-visible focus. Layout
+  separators between stacked sections, window chrome and row separators inside lists remain
+  allowed; they are not content cards or label frames.
+- Keep the compact layout and 4-8px corners on real controls only.
 
 ## 5. Behavior and honesty
 
@@ -99,8 +104,9 @@ flash. Use semantic CSS variables, not a theme or i18n dependency.
   `aria-expanded` for collapsible panels, and live regions for status. No color-only meaning.
   Do not add an external font/UI dependency beyond the bundled font assets.
 - Meaningful frontend tests cover view/panel toggles, theme toggle/persistence/OS default,
-  and diagnostic loading/error/result via mocked invoke. Lint, typecheck, build, frontend
-  tests and the six required gates pass before push.
+  the pre-paint fallback and the cardless rule, and diagnostic loading/error/result via
+  mocked invoke. Lint, typecheck, build, frontend tests and the six required gates pass
+  before push.
 - Capture actual English renders in both themes at 720x480, 960x640 and 1440x900, plus a
   native desktop launch after Vite reports HTTP-ready. Old Vietnamese captures are
   historical evidence only and must not be labeled as current English renders.
@@ -112,6 +118,9 @@ flash. Use semantic CSS variables, not a theme or i18n dependency.
 - The original contract used a charcoal palette and a Cursor-like multi-panel reference;
   the Owner then chose a navy identity, and on 2026-12-08 asked to change the blue back to
   black. The monochrome palette above is the current requirement and supersedes both.
+- On 2026-12-08 the Owner also asked to remove content cards and keep simple text. That
+  supersedes the earlier allowance for structural panel borders; only layout separators
+  and real control affordances remain.
 - The Owner briefly requested Cascadia body text; the final direction is Inter UI plus
   Source Serif 4 reading text, with mono only for technical content.
 - The project was originally Vietnamese-facing. The Owner's later English-only policy

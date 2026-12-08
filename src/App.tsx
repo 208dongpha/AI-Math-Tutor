@@ -803,21 +803,21 @@ export default function App() {
               </header>
 
               <div className="readiness-grid">
-                <article className="readiness-card">
-                  <span className="readiness-card__label">Model</span>
+                <div className="readiness-item">
+                  <span className="readiness-item__label">Model</span>
                   <strong>{selectedModel}</strong>
-                  <span className="readiness-card__meta">{modelLabel}</span>
-                </article>
-                <article className="readiness-card">
-                  <span className="readiness-card__label">Database</span>
+                  <span className="readiness-item__meta">{modelLabel}</span>
+                </div>
+                <div className="readiness-item">
+                  <span className="readiness-item__label">Database</span>
                   <strong>{databaseLabel}</strong>
-                  <span className="readiness-card__meta">Local SQLite</span>
-                </article>
-                <article className="readiness-card">
-                  <span className="readiness-card__label">Ollama</span>
+                  <span className="readiness-item__meta">Local SQLite</span>
+                </div>
+                <div className="readiness-item">
+                  <span className="readiness-item__label">Ollama</span>
                   <strong>{ollamaLabel}</strong>
-                  <span className="readiness-card__meta">No cloud connection</span>
-                </article>
+                  <span className="readiness-item__meta">No cloud connection</span>
+                </div>
               </div>
 
               <DiagnosticPanel
