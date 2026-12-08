@@ -30,6 +30,8 @@ State: BUILD. This document is a scoped handoff for independent review, not M1 s
 | `9ec739b` | `test(llm): split english multilingual utf8 fixture` |
 | `beb6038` | `docs(repo): complete english-only documentation sweep` |
 | `5d2bf24` | `feat(ui): add monochrome themes and bundled reading fonts` |
+| `b14e4d1` | `fix(ui): remove content card framing` (M1-UI-01) |
+| `ecf3f33` | `fix(ui): keep os theme when storage read fails` (M1-UI-02) |
 
 Earlier slices that this handoff depends on: `af163be` (SQLite), `258819f` (Ollama
 adapter), `1aaf672` (original navy shell), `75761fe` (text-only status), `6f22b71`
@@ -67,18 +69,37 @@ adapter), `1aaf672` (original navy shell), `75761fe` (text-only status), `6f22b7
 
 ### Tests
 
-- Frontend: 12 tests in 2 files, including OS default, saved preference precedence,
-  explicit selection, persistence, theme pre-paint reload, view/panel toggles and the
-  diagnostic loading/error/result states.
+- Frontend: 22 tests in 4 files, including OS default, saved preference precedence,
+  explicit selection, persistence, theme pre-paint reload, the pre-paint storage fallback
+  (executed from the real `index.html` script), the cardless CSS rule, view/panel toggles
+  and the diagnostic loading/error/result states.
 - Rust: 48 tests in the workspace (5 desktop boundary, 27 core library, 16 mock-HTTP
   integration), all deterministic and independent of live Ollama.
+
+## Scoped review follow-up
+
+Codex returned the slice to BUILD with two findings; both are fixed and covered by tests.
+
+- **M1-UI-01 (major) — cards removed.** `b14e4d1` makes readiness groups, diagnostic
+  content and settings sections plain typography. `.readiness-item`, `.panel` and
+  `.diagnostic-output` no longer set a border, radius, background or shadow. Only layout
+  separators (window chrome, stacked-section hairlines and list rows) remain.
+  `src/styles.test.ts` parses `src/styles.css` and fails if a frame declaration returns.
+- **M1-UI-02 (minor) — pre-paint fallback.** `ecf3f33` separates the storage read from the
+  OS lookup in `index.html`. A throwing `localStorage.getItem` now falls through to
+  `prefers-color-scheme: light`; `src/theme.test.ts` executes the real inline script with
+  saved choice, blocked storage and missing `matchMedia` cases.
+
+Both themes and all three viewport sizes were re-captured after the fixes. The verify JSON
+now records zero border width, radius, background and shadow on `.readiness-item` and
+`.panel` in every theme and size. Independent re-review is the next step.
 
 ## Verification evidence
 
 ### Quality gates
 
-All seven commands exited 0 on 2026-12-08. Full log:
-`D:\DevTools\Logs\M1-final-gates-20261208.txt`.
+All seven commands exited 0 on 2026-12-08 after the review fixes. Full log:
+`D:\DevTools\Logs\M1-review-fix-gates-20261208.txt`.
 
 | Command | Result |
 | --- | --- |
@@ -87,7 +108,7 @@ All seven commands exited 0 on 2026-12-08. Full log:
 | `cargo test --workspace` | PASS, 48 tests, 0 failed |
 | `npm run lint` | PASS, exit 0 |
 | `npm run typecheck` | PASS, exit 0 |
-| `npm test` | PASS, 2 files, 12 tests |
+| `npm test` | PASS, 4 files, 22 tests |
 | `npm run build` | PASS, Vite 7.3.8, 35 modules |
 
 `npm test` is additional to the six prescribed gates.
@@ -114,6 +135,8 @@ Measured in the running WebView and saved in `D:\DevTools\Logs\m1-theme-verify.j
 - Every checked label (`.badge`, `.status-pill`, `.eyebrow`, `.sidebar__label`) had
   `border-width: 0`, transparent background, zero padding, zero radius and no background
   image; measured contrast ratios were 7.89:1 or higher.
+- Every checked content element (`.readiness-item`, `.panel`) had zero border width, zero
+  radius, transparent background and no box shadow in both themes at all three sizes.
 - Selecting Light updated the document theme, stored `light` locally, and marked the Light
   button pressed.
 - After a full reload, the theme was already `light` at `DOMContentLoaded`, proving the

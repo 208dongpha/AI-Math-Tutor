@@ -1,8 +1,8 @@
 Module: M1
 State: BUILD
-Next actor: Developer and QA (DeepSeek), address M1-UI-01 and M1-UI-02 in docs/modules/M1/review.md
+Next actor: Architect and Reviewer (Codex), scoped re-review of the M1-UI-01 and M1-UI-02 fixes
 Branch: main (Owner-authorized M1 exception; see AGENTS.md section 5)
-Notes: T3 adapter (258819f), Tauri command wiring (71dd18a), English-only sweep (beb6038) and monochrome Dark/Light themes with bundled Inter/Source Serif 4 (5d2bf24) are implemented. The scoped review found two UI issues; address them before review resumes. T5 live performance, T6 CI and T7 walkthrough remain.
+Notes: M1-UI-01 is fixed in b14e4d1 (cardless readiness and sections, protected by a CSS regression test) and M1-UI-02 in ecf3f33 (pre-paint storage fallback uses the OS preference, protected by tests that execute the index.html script). Evidence and handoff are refreshed. T5 live performance, T6 CI and T7 walkthrough remain.
 
 Handoff:
 - Canonical spec: docs/spec/AI_TUTOR_SPEC.md, copied unchanged from the supplied root file.
@@ -17,8 +17,8 @@ Limitations:
 - The previous provider quota interruption led to a saved checkpoint. On 2026-12-08 the Owner revoked the wait instruction and assigned DeepSeek both development and QA execution. Codex remains independent Reviewer; no additional AI agent is assigned.
 - Ollama now runs with model storage confirmed on D; qwen3.5:4b is installed. No live inference or performance measurement has run.
 - The Owner superseded the navy identity with a fully monochrome black-white palette. The current contract is docs/modules/M1/ui-design.md; the scoped handoff is handoff-2026-12-08-theme.md.
-- Dark/Light themes, local persistence, OS default, pre-paint application, bundled Inter/Source Serif 4 fonts, frameless status/label text and real command data were verified in the native WebView at 720x480, 960x640 and 1440x900. Evidence is in docs/modules/M1/evidence/.
-- `cargo test --workspace` passed 48 tests and `npm test` passed 12 tests; all six gates plus the frontend test command exited 0 on 2026-12-08. Log: D:\DevTools\Logs\M1-final-gates-20261208.txt.
+- Dark/Light themes, local persistence, OS default, pre-paint application, bundled Inter/Source Serif 4 fonts, cardless content, frameless status/label text and real command data were verified in the native WebView at 720x480, 960x640 and 1440x900. Evidence is in docs/modules/M1/evidence/ and the verify log D:\DevTools\Logs\m1-theme-verify.json.
+- `cargo test --workspace` passed 48 tests and `npm test` passed 22 tests in 4 files; all six gates plus the frontend test command exited 0 on 2026-12-08. Log: D:\DevTools\Logs\M1-review-fix-gates-20261208.txt.
 - The screenshots show readiness only. No live model generation, tokens/second, first-content latency or sampled RAM has run.
 - Windows UIA exposed the WebView but not inner content; keyboard traversal, focus order and screen-reader content were not manually verified.
 - Live inference and performance evidence (T5), Windows PR CI (T6) and the English module walkthrough (T7) remain unfinished or NOT RUN.

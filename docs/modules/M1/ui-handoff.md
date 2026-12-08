@@ -85,9 +85,14 @@ Theme controls: [dark](evidence/ui-theme-settings-dark-960x640.png),
 The theme choice persists locally and is applied before first paint; with no saved choice
 the app follows the OS preference. The live verify log
 `D:\DevTools\Logs\m1-theme-verify.json` records both fonts loaded, no horizontal overflow
-at any size, frameless label text with contrast at or above 7.89:1, and
-`themeAtDomContentLoaded = light` after reload. Independent review of this follow-up is
-still required; the earlier shell verdict does not cover it.
+at any size, frameless label text with contrast at or above 7.89:1, cardless readiness and
+section content (no border, radius, background or shadow), and
+`themeAtDomContentLoaded = light` after reload.
+
+Review follow-up: `b14e4d1` removed the remaining readiness/panel card framing
+(M1-UI-01) and `ecf3f33` fixed the pre-paint storage fallback (M1-UI-02). The captures
+above were regenerated after both fixes and are the current evidence. Independent re-review
+of this follow-up is still required; the earlier shell verdict does not cover it.
 
 Known gap: Windows UIA exposes the WebView root but not its inner content, so the adaptive
 controls were exercised through the app's React handlers, not the accessibility tree.

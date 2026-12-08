@@ -17,7 +17,7 @@ handoff is [handoff-2026-12-08-theme.md](handoff-2026-12-08-theme.md).
 | T1 | Tauri 2 + React + TypeScript + Vite scaffold | Implemented; native shell launched | `6c87376` |
 | T2 | Local SQLite storage, migrations, constraints, WAL, FTS5 | Implemented; deterministic tests pass | `af163be` |
 | T3 | `LlmClient` and Ollama adapter | Implemented; mock HTTP and UTF-8 split tests pass | `258819f` |
-| T4 | Tauri commands, diagnostics UI, themes and fonts | Commands registered; mono themes and bundled fonts implemented | `1aaf672`, `71dd18a`, `5d2bf24` |
+| T4 | Tauri commands, diagnostics UI, themes and fonts | Commands registered; mono themes, bundled fonts and cardless layout implemented | `1aaf672`, `71dd18a`, `5d2bf24`, `b14e4d1`, `ecf3f33` |
 | T5 | Local inference performance measurement | Not started; NOT RUN | — |
 | T6 | Windows PR CI | Not started | — |
 | T7 | README, measurement record, English walkthrough | Pending | — |
@@ -102,8 +102,27 @@ bundled reading fonts`).
   pill, frame or background. Real controls keep affordances and keyboard focus.
 - Pending/error/result states, whitespace-preserving diagnostic output, measured metrics
   only, and unavailable fields labelled.
-- Frontend tests: 12 passed in 2 files, covering view/panel toggles, OS theme default, saved
-  preference, explicit selection, persistence, pre-paint reload and diagnostic states.
+- Frontend tests: 22 passed in 4 files, covering view/panel toggles, OS theme default, saved
+  preference, explicit selection, persistence, pre-paint reload, the pre-paint storage
+  fallback, the cardless CSS rule and diagnostic states.
+
+### Scoped review fixes
+
+Codex review `review.md` requested two changes; both are implemented and tested.
+
+- **M1-UI-01 (major, `b14e4d1`):** content cards removed. `.readiness-item` and `.panel`
+  no longer carry a border, radius, background or shadow; readiness is three plain text
+  groups and Settings sections use typography plus a layout separator only. The diagnostic
+  output `pre` is also frame-free. `src/styles.test.ts` reads `src/styles.css` and fails if
+  a frame declaration returns to those rules.
+- **M1-UI-02 (minor, `ecf3f33`):** the pre-paint script now isolates the storage read from
+  the OS lookup. If `localStorage.getItem` throws, it still checks
+  `prefers-color-scheme: light`. `src/theme.test.ts` executes the real inline `index.html`
+  script for saved-choice, blocked-storage and missing-`matchMedia` cases.
+
+Fresh screenshots in both themes were captured after the fixes; the WebView verify log
+`D:\DevTools\Logs\m1-theme-verify.json` records `border-width: 0`, transparent background,
+zero radius and no box shadow on the readiness and panel elements at every tested size.
 
 ## Native visual evidence
 
@@ -118,11 +137,12 @@ Theme controls: [dark](evidence/ui-theme-settings-dark-960x640.png),
 [light](evidence/ui-theme-settings-light-960x640.png).
 
 The captures show real command data: schema v1, WAL, FTS5, Ollama reachable and
-`qwen3.5:4b` installed. The three viewport sizes were emulated through the WebView2 DevTools
-protocol while the native window itself stayed at 960x640. Checks in
-`D:\DevTools\Logs\m1-theme-verify.json` confirmed both fonts loaded, no horizontal overflow,
-frameless label text with contrast at or above 7.89:1, saved-theme persistence and pre-paint
-application (`themeAtDomContentLoaded = light`).
+`qwen3.5:4b` installed, with readiness and sections rendered as plain text. The three
+viewport sizes were emulated through the WebView2 DevTools protocol while the native window
+itself stayed at 960x640. Checks in `D:\DevTools\Logs\m1-theme-verify.json` confirmed both
+fonts loaded, no horizontal overflow, frameless label text with contrast at or above 7.89:1,
+no card frame on readiness/panel elements, saved-theme persistence and pre-paint application
+(`themeAtDomContentLoaded = light`).
 
 The earlier `ui-720x480.png`, `ui-960x640.png` and `ui-1440x900.png` captures are historical
 Vietnamese-language renders from the original navy shell review. They are retained as
@@ -138,7 +158,8 @@ history and are not current English evidence.
 
 ## Quality gates actually run
 
-Command: `2026-12-08`. Full log: `D:\DevTools\Logs\M1-final-gates-20261208.txt`.
+Command: `2026-12-08` after the review fixes. Full log:
+`D:\DevTools\Logs\M1-review-fix-gates-20261208.txt`.
 
 | Command | Result | Actual summary |
 | --- | --- | --- |
@@ -147,7 +168,7 @@ Command: `2026-12-08`. Full log: `D:\DevTools\Logs\M1-final-gates-20261208.txt`.
 | `cargo test --workspace` | PASS | 48 tests, 0 failed |
 | `npm run lint` | PASS | exit 0 |
 | `npm run typecheck` | PASS | exit 0 |
-| `npm test` | PASS | 2 files, 12 tests |
+| `npm test` | PASS | 4 files, 22 tests |
 | `npm run build` | PASS | Vite 7.3.8, 35 modules |
 
 `npm test` is additional to the six prescribed gates.
