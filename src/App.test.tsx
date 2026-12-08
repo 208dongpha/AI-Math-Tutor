@@ -47,6 +47,24 @@ const successfulResult: GenerationResult = {
   },
 };
 
+function setOsPreference(prefersLight: boolean) {
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    writable: true,
+    value: (query: string) =>
+      ({
+        matches: prefersLight && query.includes("prefers-color-scheme: light"),
+        media: query,
+        onchange: null,
+        addListener: () => undefined,
+        removeListener: () => undefined,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+        dispatchEvent: () => false,
+      }) as unknown as MediaQueryList,
+  });
+}
+
 function mockFoundation(
   database: DatabaseHealth | Error = healthyDatabase,
   ollama: OllamaStatus | Error = readyOllama,
@@ -266,5 +284,74 @@ describe("App shell", () => {
     expect(
       screen.getByText(/not in the installed model list/),
     ).toBeInTheDocument();
+  });
+});
+
+describe("Theme", () => {
+  beforeEach(() => {
+    invokeMock.mockReset();
+    mockFoundation();
+    window.localStorage.clear();
+    delete document.documentElement.dataset.theme;
+  });
+
+  afterEach(() => {
+    cleanup();
+    Reflect.deleteProperty(window, "matchMedia");
+  });
+
+  it("follows the operating system light preference when nothing is stored", async () => {
+    setOsPreference(true);
+    render(<App />);
+
+    expect(await screen.findByText("Ready")).toBeInTheDocument();
+    expect(document.documentElement.dataset.theme).toBe("light");
+
+    const sidebar = screen.getByRole("complementary", { name: "Workspace" });
+    await userEvent
+      .setup()
+      .click(within(sidebar).getByRole("button", { name: "Settings" }));
+
+    const themeGroup = screen.getByRole("group", { name: "Theme" });
+    expect(
+      within(themeGroup).getByRole("button", { name: "Light" }),
+    ).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("uses the dark theme when the system preference is unavailable", async () => {
+    Reflect.deleteProperty(window, "matchMedia");
+    render(<App />);
+
+    expect(await screen.findByText("Ready")).toBeInTheDocument();
+    expect(document.documentElement.dataset.theme).toBe("dark");
+  });
+
+  it("prefers a saved choice over the operating system preference", async () => {
+    window.localStorage.setItem("ai-math-tutor.theme", "dark");
+    setOsPreference(true);
+    render(<App />);
+
+    expect(await screen.findByText("Ready")).toBeInTheDocument();
+    expect(document.documentElement.dataset.theme).toBe("dark");
+  });
+
+  it("applies and persists an explicit theme selection", async () => {
+    const user = userEvent.setup();
+    setOsPreference(false);
+    render(<App />);
+    expect(await screen.findByText("Ready")).toBeInTheDocument();
+    expect(document.documentElement.dataset.theme).toBe("dark");
+
+    const sidebar = screen.getByRole("complementary", { name: "Workspace" });
+    await user.click(within(sidebar).getByRole("button", { name: "Settings" }));
+
+    const themeGroup = screen.getByRole("group", { name: "Theme" });
+    await user.click(within(themeGroup).getByRole("button", { name: "Light" }));
+
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect(window.localStorage.getItem("ai-math-tutor.theme")).toBe("light");
+    expect(
+      within(themeGroup).getByRole("button", { name: "Light" }),
+    ).toHaveAttribute("aria-pressed", "true");
   });
 });

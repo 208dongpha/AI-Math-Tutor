@@ -27,6 +27,13 @@ import {
   formatNumber,
   formatRate,
 } from "./messages";
+import {
+  THEMES,
+  applyTheme,
+  persistTheme,
+  resolveInitialTheme,
+} from "./theme";
+import type { Theme } from "./theme";
 import type {
   ApiError,
   DatabaseHealth,
@@ -397,12 +404,48 @@ function ConnectionDetails({
   );
 }
 
+function ThemeControl({
+  theme,
+  onChange,
+}: {
+  theme: Theme;
+  onChange: (theme: Theme) => void;
+}) {
+  return (
+    <section className="panel" aria-labelledby="theme-settings-heading">
+      <div className="panel__header">
+        <h3 id="theme-settings-heading">Theme</h3>
+      </div>
+      <div className="segmented" role="group" aria-label="Theme">
+        {THEMES.map((option) => (
+          <button
+            key={option.id}
+            type="button"
+            aria-pressed={theme === option.id}
+            onClick={() => onChange(option.id)}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+      <p className="hint">
+        The saved choice stays on this machine. With no saved choice, the app
+        follows the operating system.
+      </p>
+    </section>
+  );
+}
+
 function SettingsView({
   selectedModel,
   onChangeModel,
+  theme,
+  onChangeTheme,
 }: {
   selectedModel: SupportedModel;
   onChangeModel: (model: SupportedModel) => void;
+  theme: Theme;
+  onChangeTheme: (theme: Theme) => void;
 }) {
   return (
     <section className="view" aria-labelledby="settings-heading">
@@ -449,11 +492,13 @@ function SettingsView({
         </p>
       </section>
 
+      <ThemeControl theme={theme} onChange={onChangeTheme} />
+
       <section className="panel" aria-labelledby="local-data-heading">
         <div className="panel__header">
           <h3 id="local-data-heading">Local data</h3>
         </div>
-        <p>
+        <p className="prose">
           The database lives in the operating system's local application data
           directory or at the path named by <code>TUTOR_DB_PATH</code>. No
           request sends learning content to a cloud service.
@@ -505,6 +550,16 @@ export default function App() {
   });
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [theme, setTheme] = useState<Theme>(resolveInitialTheme);
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
+
+  const chooseTheme = (next: Theme) => {
+    setTheme(next);
+    persistTheme(next);
+  };
 
   const refresh = useCallback(async () => {
     setDatabase({ status: "loading" });
@@ -811,6 +866,8 @@ export default function App() {
             <SettingsView
               selectedModel={selectedModel}
               onChangeModel={selectModel}
+              theme={theme}
+              onChangeTheme={chooseTheme}
             />
           )}
         </main>

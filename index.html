@@ -4,6 +4,26 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>AI Math Tutor</title>
+    <script>
+      // Apply the saved or operating-system theme before the first paint.
+      (function () {
+        var theme = "dark";
+        try {
+          var stored = window.localStorage.getItem("ai-math-tutor.theme");
+          if (stored === "dark" || stored === "light") {
+            theme = stored;
+          } else if (
+            typeof window.matchMedia === "function" &&
+            window.matchMedia("(prefers-color-scheme: light)").matches
+          ) {
+            theme = "light";
+          }
+        } catch (error) {
+          theme = "dark";
+        }
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

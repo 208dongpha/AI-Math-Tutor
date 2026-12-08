@@ -5,29 +5,116 @@ Approved by: Owner, 2026-12-08.
 Saved by: DeepSeek, Developer and QA executor.
 Scope: M1 T4 visual direction. Diagnostics only; no later-module tutoring functionality.
 
-The Owner chose the Cursor-like dark desktop direction with multiple tool panels. This
-contract is recorded faithfully from the approved handoff before implementation.
+This revision records the Owner's decisions through 2026-12-08. The earlier six-point
+charcoal/Cursor-like contract, the later all-Cascadia body font and the earlier Vietnamese
+copy requirement are **superseded**. They remain in git history for provenance and must not
+be reintroduced as active requirements. This English text is the current contract; quoted
+Owner decisions are translated where the original was not English.
 
-## Contract
+## 1. Identity and layout
 
-1. Responsive dark app shell: 48px activity rail, ~220px workspace sidebar, flexible central work area, ~280px right inspector, compact top header and bottom status bar; keep native OS window chrome. At 960px default hide/collapse right inspector into a real toggle; at 720px collapse sidebar while main remains usable, no horizontal overflow; test 720x480, 960x640, 1440x900.
+- Original **AI Math Tutor** identity with a small mathematical line mark. Do not imitate
+  Cursor branding, add a fake editor/file tree, gradients or a giant hero.
+- Responsive shell: 48px activity rail, ~220px workspace sidebar, flexible central work
+  area, ~280px right inspector, compact top header and bottom status bar. Keep native OS
+  window chrome.
+- At 960px the right inspector collapses behind a real toggle; at 720px the sidebar
+  collapses while the central view stays usable. No horizontal overflow. Test 720x480,
+  960x640 and 1440x900.
+- Views: **Overview / Connection check / Settings**. English labels, clearly named icon
+  controls, approved qwen3.5 model selection.
+- Central view focuses on model readiness and the diagnostic result. The inspector shows
+  model/database connection details and measured metrics when present.
+- No invented study sessions, conversation history, learner scores, exercises, fake chat
+  responses or chat composer pretending later-module tutoring exists.
 
-2. Restrained charcoal tokens (#14161a/#1b1e24/#232731), readable off-white text, muted secondary text with sufficient contrast, restrained teal/blue accent, 1px borders, 4-8px corners, Segoe UI/system font. No gradients, giant rounded cards, fake file tree or developer/source-code explorer.
+## 2. Themes and color tokens
 
-3. Vietnamese user-facing copy, product identity AI Math Tutor. Left navigation has real local view switches Tổng quan / Kiểm tra kết nối / Cài đặt (proper Vietnamese accents), clearly named icon controls, model selection for approved qwen3.5 models. Central view focused on model readiness and diagnostic result, right inspector shows model/database connection details and measured metrics when present. No invented study sessions, conversation history, learner scores, exercises, or fake chat responses; no chat composer that pretends later-module tutoring works.
+Dark is the default black identity; Light is a clean white theme. The palette is fully
+monochrome black-white — the earlier navy/blue palette is superseded. The user can choose
+**Theme: Dark / Light**; an explicit choice persists locally. With no saved choice,
+initialize from the OS preference. Apply the saved choice before first paint to avoid a
+flash. Use semantic CSS variables, not a theme or i18n dependency.
 
-4. Connect via Tauri invoke only using approved M1 commands once they exist; before backend completion render neutral Chưa kiểm tra/Chưa sẵn sàng, never fake green readiness. Refresh, model selection, diagnostic action have real behavior; pending/error/empty/success states, safe Vietnamese guidance, diagnostic output plain text and whitespace preserved. Show measured metrics only; absent values labeled unavailable.
+| Token | Dark | Light |
+| --- | --- | --- |
+| app background | `#000000` | `#ffffff` |
+| sidebar | `#0a0a0a` | `#f7f7f7` |
+| panel | `#111111` | `#ffffff` |
+| elevated | `#1a1a1a` | `#eeeeee` |
+| border | `#2e2e2e` | `#767676` |
+| primary text | `#f5f5f5` | `#111111` |
+| secondary text | `#b3b3b3` | `#4d4d4d` |
+| accent and focus | `#ffffff` | `#000000` |
+| primary button | white background, black text | black background, white text |
+| success | `#f5f5f5` | `#111111` |
+| warning | `#d4d4d4` | `#333333` |
+| danger | `#ffffff` | `#111111` |
 
-5. Keyboard-visible focus, semantic buttons/nav/labels, selected state aria-current, collapsible panel aria-expanded, status live regions; no color-only meaning, no external fonts or new UI dependencies. Use small components only where it simplifies actual repeated structure.
+- Primary, secondary and status text must reach at least 4.5:1 contrast on its actual
+  background in both themes. Structural separators may be subtle; interactive control
+  boundaries must reach 3:1 against adjacent colors, which is why light-theme borders use
+  `#767676` rather than a pale gray.
+- Keep the palette hue-free: no blue, teal or warm tint in surfaces, text, focus rings or
+  buttons. Verify both themes rather than assuming symmetry.
+- Status meaning is carried by its English label and position; color is monochrome, so never
+  rely on color alone and never let a status label imply readiness it has not measured.
 
-6. Meaningful frontend tests for view/panel toggles and diagnostic loading/error/result behavior via mocked invoke; lint/typecheck/build and six gates before push. Capture actual rendered screenshots AND native desktop launch with Vite confirmed HTTP-ready before launch. Full T4 requires real backend boundary; shell can be an earlier focused UI commit with clearly honest not-yet-ready controls. Codex will independently review visuals/behavior; no self-approval. Report when first visible UI slice is ready via Herdr w3:p17.
+## 3. Typography
 
-## Owner refinement, 2026-12-08 (supersedes the charcoal palette in point 2)
+- **UI, navigation and controls:** bundled Inter variable (weights 100-900), base size 14px
+  or larger, comfortable line height, clear hierarchy and tidy spacing.
+- **AI diagnostic response and reading body:** bundled Source Serif 4 variable roman
+  (weights 200-900), 16-18px with a readable line length. This is the Claude-chat-like
+  reading feel, not an imitation of a proprietary font.
+- **Formulas, code and technical metrics:** Cascadia Code / Cascadia Mono / Consolas.
+- Self-host the WOFF2 files and licenses under the project. Use `font-display: swap` and
+  local URLs only. No runtime Google Fonts, CDN or other network request. Do not synthesize
+  excessive italic/weight variants; only the roman Source Serif 4 file is bundled.
+- Do not use opacity to create low-contrast secondary labels.
 
-- Must have its own visual identity; use deep navy blue, not a Cursor clone.
-- Font like Claude Code, interpreted as a terminal-style monospace stack. Use installed Cascadia Code / Cascadia Mono / Consolas with a readable Vietnamese fallback; no font download or dependency.
-- Suggested tokens: app `#080f1d`, sidebar `#0c1729`, panel `#102139`, elevated `#142b46`, border `#23415f`, primary text `#e7f0fa`, secondary `#a9bdd3`, restrained bright blue/cyan accent `#65baff`.
-- Ensure contrast and focus states. Keep the compact tool-panel structure but create an original Tutor identity with a small mathematical line icon/mark and clean typographic hierarchy. No imitation Cursor branding, fake editor/file tree, gradients or giant hero.
-- Owner wording also said "xanh dam and chat rieng"; recorded as deep navy plus a distinct Tutor identity. M1 still has no chat surface and must not add one.
+## 4. Label and surface rules
 
-All previous M1 behavior, honesty and accessibility requirements still apply.
+- Status text, eyebrow captions, M1 badges and other text labels are plain typography with
+  semantic color. No pill/chip outline, border, background or decorative dot around text.
+- Real buttons and inputs keep a clear affordance and keyboard-visible focus. Structural
+  panel boundaries and list separators are allowed; they are not text-label frames.
+- Keep the compact tool-panel structure, 1px structural borders and 4-8px corners.
+
+## 5. Behavior and honesty
+
+- Connect through Tauri invoke only, using the approved M1 commands. Before the backend is
+  ready, render neutral **Not checked / Not ready** states; never fake green readiness.
+- Refresh, theme choice, model selection and diagnostic action have real behavior with
+  pending/error/empty/success states. Guidance is safe English. Diagnostic output is plain
+  text with whitespace preserved.
+- Show measured metrics only. Label absent values as unavailable; never fabricate
+  performance numbers.
+- English is the only project language: UI copy, errors, tests, docs, specification and
+  this contract. Stable error codes and protocol identifiers stay unchanged.
+
+## 6. Accessibility and verification
+
+- Keyboard-visible focus, semantic buttons/nav/labels, `aria-current` for the selected view,
+  `aria-expanded` for collapsible panels, and live regions for status. No color-only meaning.
+  Do not add an external font/UI dependency beyond the bundled font assets.
+- Meaningful frontend tests cover view/panel toggles, theme toggle/persistence/OS default,
+  and diagnostic loading/error/result via mocked invoke. Lint, typecheck, build, frontend
+  tests and the six required gates pass before push.
+- Capture actual English renders in both themes at 720x480, 960x640 and 1440x900, plus a
+  native desktop launch after Vite reports HTTP-ready. Old Vietnamese captures are
+  historical evidence only and must not be labeled as current English renders.
+- Codex independently reviews visuals and behavior. No self-approval. Report the visible
+  slice through Herdr `w3:p17`.
+
+## 7. Historical notes
+
+- The original contract used a charcoal palette and a Cursor-like multi-panel reference;
+  the Owner then chose a navy identity, and on 2026-12-08 asked to change the blue back to
+  black. The monochrome palette above is the current requirement and supersedes both.
+- The Owner briefly requested Cascadia body text; the final direction is Inter UI plus
+  Source Serif 4 reading text, with mono only for technical content.
+- The project was originally Vietnamese-facing. The Owner's later English-only policy
+  supersedes every Vietnamese copy requirement in this repository.
+- Font bundle provenance and SHA-256 records belong with the font assets; the approved
+  sources are the official Inter and Adobe Source Serif repositories, self-hosted locally.
