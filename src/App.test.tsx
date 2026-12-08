@@ -36,7 +36,7 @@ const readyOllama: OllamaStatus = {
 };
 
 const successfulResult: GenerationResult = {
-  text: "Đạo hàm của x bình phương là 2x.",
+  text: "The derivative of x squared is 2x.",
   metrics: {
     outputTokens: 100,
     generationDurationNs: 2_000_000_000,
@@ -80,28 +80,28 @@ describe("App shell", () => {
     const user = userEvent.setup();
     render(<App />);
 
-    expect(await screen.findByText("Sẵn sàng")).toBeInTheDocument();
+    expect(await screen.findByText("Ready")).toBeInTheDocument();
 
     const sidebar = screen.getByRole("complementary", {
-      name: "Khu vực làm việc",
+      name: "Workspace",
     });
     const connectionButton = within(sidebar).getByRole("button", {
-      name: "Kiểm tra kết nối",
+      name: "Connection check",
     });
 
     await user.click(connectionButton);
 
     expect(
-      screen.getByRole("heading", { name: "Kiểm tra kết nối" }),
+      screen.getByRole("heading", { name: "Connection check" }),
     ).toBeInTheDocument();
     expect(connectionButton).toHaveAttribute("aria-current", "page");
 
     await user.click(
-      within(sidebar).getByRole("button", { name: "Cài đặt" }),
+      within(sidebar).getByRole("button", { name: "Settings" }),
     );
 
     expect(
-      screen.getByRole("heading", { name: "Cài đặt" }),
+      screen.getByRole("heading", { name: "Settings" }),
     ).toBeInTheDocument();
   });
 
@@ -109,7 +109,7 @@ describe("App shell", () => {
     render(<App />);
 
     const status = await screen.findByRole("status");
-    expect(status).toHaveTextContent("Sẵn sàng");
+    expect(status).toHaveTextContent("Ready");
     expect(status.querySelector(".status-pill__dot")).toBeNull();
   });
 
@@ -118,14 +118,14 @@ describe("App shell", () => {
     render(<App />);
 
     const inspectorToggle = screen.getByRole("button", {
-      name: "Bảng thông tin",
+      name: "Information panel",
     });
     expect(inspectorToggle).toHaveAttribute("aria-expanded", "false");
 
     await user.click(inspectorToggle);
     expect(inspectorToggle).toHaveAttribute("aria-expanded", "true");
 
-    const menuToggle = screen.getByRole("button", { name: "Mở danh mục" });
+    const menuToggle = screen.getByRole("button", { name: "Open navigation" });
     expect(menuToggle).toHaveAttribute("aria-expanded", "false");
 
     await user.click(menuToggle);
@@ -151,34 +151,34 @@ describe("App shell", () => {
     });
 
     render(<App />);
-    expect(await screen.findByText("Sẵn sàng")).toBeInTheDocument();
+    expect(await screen.findByText("Ready")).toBeInTheDocument();
 
     const runButton = screen.getByRole("button", {
-      name: "Chạy chẩn đoán",
+      name: "Run diagnostic",
     });
     await user.click(runButton);
 
     expect(
-      screen.getByRole("button", { name: "Đang chạy chẩn đoán" }),
+      screen.getByRole("button", { name: "Running diagnostic" }),
     ).toBeDisabled();
-    expect(screen.getByText("Đang chờ Ollama trả lời…")).toBeInTheDocument();
+    expect(screen.getByText("Waiting for Ollama to respond…")).toBeInTheDocument();
 
     resolveDiagnostic(successfulResult);
 
     const output = await screen.findByText(
-      "Đạo hàm của x bình phương là 2x.",
+      "The derivative of x squared is 2x.",
     );
     const result = output.closest(".diagnostic-result");
     if (!(result instanceof HTMLElement)) {
       throw new Error("diagnostic result container is missing");
     }
 
-    expect(within(result).getByText("50 token/giây")).toBeInTheDocument();
+    expect(within(result).getByText("50 tokens/second")).toBeInTheDocument();
     expect(within(result).getByText("0 ms")).toBeInTheDocument();
-    expect(within(result).getByText("1.200 ms")).toBeInTheDocument();
+    expect(within(result).getByText("1,200 ms")).toBeInTheDocument();
   });
 
-  it("maps a diagnostic error to safe Vietnamese guidance", async () => {
+  it("maps a diagnostic error to safe English guidance", async () => {
     const user = userEvent.setup();
     invokeMock.mockImplementation((command: string) => {
       if (command === "get_database_health") {
@@ -197,14 +197,14 @@ describe("App shell", () => {
     });
 
     render(<App />);
-    expect(await screen.findByText("Sẵn sàng")).toBeInTheDocument();
+    expect(await screen.findByText("Ready")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Chạy chẩn đoán" }));
+    await user.click(screen.getByRole("button", { name: "Run diagnostic" }));
 
     expect(
-      await screen.findByText(/Chưa kết nối được Ollama/),
+      await screen.findByText(/Ollama is not reachable/),
     ).toBeInTheDocument();
-    expect(screen.getByText("Mã: OLLAMA_UNAVAILABLE")).toBeInTheDocument();
+    expect(screen.getByText("Code: OLLAMA_UNAVAILABLE")).toBeInTheDocument();
     expect(
       screen.queryByText("raw upstream body that must not be displayed"),
     ).not.toBeInTheDocument();
@@ -219,23 +219,21 @@ describe("App shell", () => {
     render(<App />);
 
     expect(
-      (await screen.findAllByText("Chưa sẵn sàng")).length,
+      (await screen.findAllByText("Not ready")).length,
     ).toBeGreaterThanOrEqual(3);
-    expect(screen.queryByText("Có lỗi")).not.toBeInTheDocument();
-    expect(screen.queryByText("Chưa kết nối")).not.toBeInTheDocument();
+    expect(screen.queryByText("Error")).not.toBeInTheDocument();
+    expect(screen.queryByText("Not connected")).not.toBeInTheDocument();
 
     const sidebar = screen.getByRole("complementary", {
-      name: "Khu vực làm việc",
+      name: "Workspace",
     });
     await user.click(
-      within(sidebar).getByRole("button", { name: "Kiểm tra kết nối" }),
+      within(sidebar).getByRole("button", { name: "Connection check" }),
     );
 
+    expect(await screen.findAllByText("Core is not ready")).toHaveLength(2);
     expect(
-      await screen.findAllByText("Lớp lõi chưa sẵn sàng"),
-    ).toHaveLength(2);
-    expect(
-      screen.getAllByText(/Đây không phải lỗi cơ sở dữ liệu hay Ollama/),
+      screen.getAllByText(/This is not a database or Ollama failure/),
     ).toHaveLength(2);
   });
 
@@ -263,8 +261,10 @@ describe("App shell", () => {
 
     render(<App />);
     expect(
-      await screen.findByRole("button", { name: "Chạy chẩn đoán" }),
+      await screen.findByRole("button", { name: "Run diagnostic" }),
     ).toBeDisabled();
-    expect(screen.getByText(/chưa có trong danh sách đã cài/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/not in the installed model list/),
+    ).toBeInTheDocument();
   });
 });

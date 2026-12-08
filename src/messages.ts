@@ -2,41 +2,41 @@ import type { ApiError } from "./types";
 
 const ERROR_GUIDANCE: Record<string, string> = {
   INVALID_CONFIG:
-    "Cấu hình cục bộ không hợp lệ. Kiểm tra biến TUTOR_DB_PATH rồi khởi động lại ứng dụng.",
+    "The local configuration is invalid. Check TUTOR_DB_PATH and restart the app.",
   INVALID_INPUT:
-    "Dữ liệu gửi tới lớp lõi không hợp lệ. Hãy chọn lại model và thử lại.",
+    "The request to the core is invalid. Select the model again and retry.",
   DB_OPEN_FAILED:
-    "Không mở được cơ sở dữ liệu cục bộ. Kiểm tra quyền ghi thư mục dữ liệu rồi thử lại.",
+    "The local database could not be opened. Check write permission for the data directory and retry.",
   DB_CORRUPT:
-    "Tệp cơ sở dữ liệu bị hỏng. Ứng dụng không tự xóa hay thay thế tệp; hãy sao lưu và xử lý thủ công.",
+    "The database file is corrupt. The app does not delete or replace it; back it up and handle it manually.",
   DB_BUSY:
-    "Cơ sở dữ liệu đang bận. Đóng tiến trình khác đang dùng cùng tệp rồi thử lại.",
+    "The database is busy. Close another process using the same file and retry.",
   DB_SCHEMA_UNSUPPORTED:
-    "Cơ sở dữ liệu được tạo bởi phiên bản mới hơn. Hãy dùng đúng phiên bản ứng dụng hoặc sao lưu tệp trước khi xử lý.",
+    "The database was created by a newer version. Use the matching app version or back up the file before acting.",
   OLLAMA_UNAVAILABLE:
-    "Chưa kết nối được Ollama tại 127.0.0.1:11434. Hãy mở Ollama rồi bấm Kiểm tra lại.",
+    "Ollama is not reachable at 127.0.0.1:11434. Start Ollama, then select Check again.",
   MODEL_MISSING:
-    "Model đã chọn chưa được cài. Chủ máy cần tự chạy lệnh tải model rồi kiểm tra lại.",
+    "The selected model is not installed. The machine owner must pull it, then check again.",
   LLM_TIMEOUT:
-    "Ollama phản hồi quá thời gian cho phép. Hãy thử lại khi máy bớt tải.",
+    "Ollama exceeded the response deadline. Retry when the machine is less busy.",
   LLM_PROTOCOL_ERROR:
-    "Phản hồi từ Ollama không đúng định dạng mong đợi. Kiểm tra phiên bản Ollama rồi thử lại.",
+    "Ollama returned an unexpected response. Check the Ollama version and retry.",
   LLM_REQUEST_FAILED:
-    "Yêu cầu tới Ollama thất bại. Kiểm tra Ollama đang chạy rồi thử lại.",
+    "The request to Ollama failed. Confirm Ollama is running and retry.",
   CORE_UNAVAILABLE:
-    "Lớp lõi chưa sẵn sàng. Hãy thử lại sau khi ứng dụng desktop hoàn tất khởi động.",
+    "The core is not ready. Retry after the desktop app finishes starting.",
   FRONTEND_ERROR:
-    "Lớp lõi chưa sẵn sàng. Hãy thử lại sau khi ứng dụng desktop hoàn tất khởi động.",
+    "The core is not ready. Retry after the desktop app finishes starting.",
 };
 
 const FALLBACK_GUIDANCE =
-  "Không nhận được phản hồi hợp lệ từ lớp lõi. Hãy kiểm tra lại sau.";
+  "The core returned no valid response. Check again later.";
 
 export function describeError(error: ApiError): string {
   return ERROR_GUIDANCE[error.code] ?? FALLBACK_GUIDANCE;
 }
 
-const numberFormat = new Intl.NumberFormat("vi-VN", {
+const numberFormat = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 2,
 });
 
@@ -45,7 +45,7 @@ export function formatNumber(value: number): string {
 }
 
 export function formatRate(value: number | null): string {
-  return value === null ? "Không có" : `${formatNumber(value)} token/giây`;
+  return value === null ? "Unavailable" : `${formatNumber(value)} tokens/second`;
 }
 
 export function formatDurationMs(value: number): string {

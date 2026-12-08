@@ -45,9 +45,9 @@ type LoadState<T> =
 type Tone = "neutral" | "pending" | "ok" | "warn";
 
 const VIEWS: ReadonlyArray<{ id: ViewId; label: string }> = [
-  { id: "overview", label: "Tổng quan" },
-  { id: "connection", label: "Kiểm tra kết nối" },
-  { id: "settings", label: "Cài đặt" },
+  { id: "overview", label: "Overview" },
+  { id: "connection", label: "Connection check" },
+  { id: "settings", label: "Settings" },
 ];
 
 function toLoadState<T>(result: PromiseSettledResult<T>): LoadState<T> {
@@ -78,7 +78,7 @@ function overallStatus(
   selectedInstalled: boolean,
 ): { label: string; tone: Tone } {
   if (database.status === "loading" || ollama.status === "loading") {
-    return { label: "Đang kiểm tra", tone: "pending" };
+    return { label: "Checking", tone: "pending" };
   }
 
   const databaseCore = isCoreUnavailable(database);
@@ -87,13 +87,13 @@ function overallStatus(
   const realOllamaError = ollama.status === "error" && !ollamaCore;
 
   if (realDatabaseError || realOllamaError) {
-    return { label: "Cần chú ý", tone: "warn" };
+    return { label: "Needs attention", tone: "warn" };
   }
   if (databaseCore || ollamaCore) {
-    return { label: "Chưa sẵn sàng", tone: "neutral" };
+    return { label: "Not ready", tone: "neutral" };
   }
   if (database.status === "idle" && ollama.status === "idle") {
-    return { label: "Chưa kiểm tra", tone: "neutral" };
+    return { label: "Not checked", tone: "neutral" };
   }
   if (
     database.status === "ready" &&
@@ -101,9 +101,9 @@ function overallStatus(
     ollama.data.reachable &&
     selectedInstalled
   ) {
-    return { label: "Sẵn sàng", tone: "ok" };
+    return { label: "Ready", tone: "ok" };
   }
-  return { label: "Chưa sẵn sàng", tone: "warn" };
+  return { label: "Not ready", tone: "warn" };
 }
 
 function ViewIcon({ id }: { id: ViewId }) {
@@ -131,9 +131,9 @@ function StatusPill({ label, tone }: { label: string; tone: Tone }) {
 function ErrorNotice({ error }: { error: ApiError }) {
   return (
     <div className="notice notice--error" role="alert">
-      <strong>Không thể hoàn tất</strong>
+      <strong>Could not complete</strong>
       <p>{describeError(error)}</p>
-      <span className="notice__code">Mã: {error.code}</span>
+      <span className="notice__code">Code: {error.code}</span>
     </div>
   );
 }
@@ -141,10 +141,10 @@ function ErrorNotice({ error }: { error: ApiError }) {
 function CoreNotice() {
   return (
     <div className="notice notice--neutral" role="status">
-      <strong>Lớp lõi chưa sẵn sàng</strong>
+      <strong>Core is not ready</strong>
       <p>
-        Các lệnh nền tảng của M1 chưa được nối. Đây không phải lỗi cơ sở dữ
-        liệu hay Ollama.
+        The M1 foundation commands are not connected yet. This is not a database
+        or Ollama failure.
       </p>
     </div>
   );
@@ -165,39 +165,39 @@ function DiagnosticResult({ result }: { result: GenerationResult }) {
       <pre className="diagnostic-output">
         {result.text.length > 0
           ? result.text
-          : "(Model trả về nội dung rỗng.)"}
+          : "(The model returned an empty response.)"}
       </pre>
-      <dl className="metrics" aria-label="Số đo lần chạy gần nhất">
+      <dl className="metrics" aria-label="Latest run metrics">
         <MetricRow
-          label="Token đầu ra"
+          label="Output tokens"
           value={
             result.metrics.outputTokens === null
-              ? "Không có"
+              ? "Unavailable"
               : formatNumber(result.metrics.outputTokens)
           }
         />
         <MetricRow
-          label="Thời gian sinh"
+          label="Generation time"
           value={
             result.metrics.generationDurationNs === null
-              ? "Không có"
+              ? "Unavailable"
               : `${formatNumber(result.metrics.generationDurationNs / 1_000_000)} ms`
           }
         />
         <MetricRow
-          label="Tốc độ"
+          label="Rate"
           value={formatRate(result.metrics.tokensPerSecond)}
         />
         <MetricRow
-          label="Chữ đầu tiên"
+          label="First text"
           value={formatFirstText(result.metrics.firstTextMs)}
         />
         <MetricRow
-          label="Tổng thời gian"
+          label="Total time"
           value={formatDurationMs(result.metrics.totalMs)}
         />
         <MetricRow
-          label="Số lần thử"
+          label="Attempts"
           value={formatNumber(result.metrics.attempts)}
         />
       </dl>
@@ -226,15 +226,15 @@ function DiagnosticPanel({
     <section className="panel" aria-labelledby="diagnostic-heading">
       <div className="panel__header">
         <div>
-          <p className="eyebrow">Một yêu cầu cục bộ</p>
-          <h3 id="diagnostic-heading">Chẩn đoán model</h3>
+          <p className="eyebrow">One local request</p>
+          <h3 id="diagnostic-heading">Model diagnostic</h3>
         </div>
         <span className="badge">M1</span>
       </div>
 
       <div className="diagnostic-controls">
         <div className="field">
-          <label htmlFor="overview-model">Model đã duyệt</label>
+          <label htmlFor="overview-model">Approved model</label>
           <select
             id="overview-model"
             value={selectedModel}
@@ -262,27 +262,27 @@ function DiagnosticPanel({
           disabled={busy || !selectedInstalled}
         >
           <PlayIcon />
-          {busy ? "Đang chạy chẩn đoán" : "Chạy chẩn đoán"}
+          {busy ? "Running diagnostic" : "Run diagnostic"}
         </button>
       </div>
 
       {!selectedInstalled && ollama.status === "ready" && (
         <p className="hint">
-          Model {selectedModel} chưa có trong danh sách đã cài. Chủ máy cần tự
-          tải model rồi bấm Kiểm tra lại.
+          {selectedModel} is not in the installed model list. The machine owner
+          must pull it, then select Check again.
         </p>
       )}
 
       {diagnostic.status === "idle" && (
         <p className="empty">
-          Chưa chạy chẩn đoán. Nút này gửi một yêu cầu ngắn, cố định tới Ollama
-          trên máy và không gửi dữ liệu ra ngoài.
+          No diagnostic has run. This button sends one short, fixed request to
+          local Ollama and sends no data off the machine.
         </p>
       )}
       {diagnostic.status === "loading" && (
         <p className="loading-line" role="status" aria-live="polite">
           <span className="spinner" aria-hidden="true" />
-          Đang chờ Ollama trả lời…
+          Waiting for Ollama to respond…
         </p>
       )}
       {diagnostic.status === "error" && <ErrorNotice error={diagnostic.error} />}
@@ -308,16 +308,16 @@ function ConnectionDetails({
     <div className="detail-grid">
       <section className="panel" aria-labelledby="database-heading">
         <div className="panel__header">
-          <h3 id="database-heading">Cơ sở dữ liệu cục bộ</h3>
+          <h3 id="database-heading">Local database</h3>
           <span className="badge">SQLite</span>
         </div>
         {database.status === "idle" && (
-          <p className="empty">Chưa kiểm tra cơ sở dữ liệu.</p>
+          <p className="empty">The database has not been checked.</p>
         )}
         {database.status === "loading" && (
           <p className="loading-line" role="status">
             <span className="spinner" aria-hidden="true" />
-            Đang mở cơ sở dữ liệu…
+            Opening the database…
           </p>
         )}
         {database.status === "error" &&
@@ -329,13 +329,13 @@ function ConnectionDetails({
         {database.status === "ready" && (
           <dl className="detail-list">
             <MetricRow
-              label="Phiên bản lược đồ"
+              label="Schema version"
               value={formatNumber(database.data.schemaVersion)}
             />
             <MetricRow label="Journal mode" value={database.data.journalMode} />
             <MetricRow
               label="FTS5"
-              value={database.data.fts5 ? "Khả dụng" : "Không khả dụng"}
+              value={database.data.fts5 ? "Available" : "Unavailable"}
             />
           </dl>
         )}
@@ -343,14 +343,16 @@ function ConnectionDetails({
 
       <section className="panel" aria-labelledby="ollama-heading">
         <div className="panel__header">
-          <h3 id="ollama-heading">Ollama trên máy</h3>
+          <h3 id="ollama-heading">Local Ollama</h3>
           <span className="badge">127.0.0.1:11434</span>
         </div>
-        {ollama.status === "idle" && <p className="empty">Chưa kiểm tra Ollama.</p>}
+        {ollama.status === "idle" && (
+          <p className="empty">Ollama has not been checked.</p>
+        )}
         {ollama.status === "loading" && (
           <p className="loading-line" role="status">
             <span className="spinner" aria-hidden="true" />
-            Đang kết nối Ollama…
+            Connecting to Ollama…
           </p>
         )}
         {ollama.status === "error" &&
@@ -363,21 +365,21 @@ function ConnectionDetails({
           <>
             <dl className="detail-list">
               <MetricRow
-                label="Kết nối"
-                value={ollama.data.reachable ? "Thành công" : "Thất bại"}
+                label="Connection"
+                value={ollama.data.reachable ? "Connected" : "Failed"}
               />
-              <MetricRow label="Model đang chọn" value={selectedModel} />
+              <MetricRow label="Selected model" value={selectedModel} />
               <MetricRow
-                label="Trạng thái model"
-                value={selectedInstalled ? "Đã cài" : "Chưa cài"}
+                label="Model status"
+                value={selectedInstalled ? "Installed" : "Not installed"}
               />
               <MetricRow
-                label="Số model đã cài"
+                label="Installed models"
                 value={formatNumber(ollama.data.installedModels.length)}
               />
             </dl>
             {ollama.data.installedModels.length > 0 ? (
-              <ul className="model-list" aria-label="Model đã cài trên máy">
+              <ul className="model-list" aria-label="Installed models on this machine">
                 {ollama.data.installedModels.map((model) => (
                   <li key={`${model.name}-${model.digest}`}>
                     <span className="model-list__name">{model.name}</span>
@@ -386,7 +388,7 @@ function ConnectionDetails({
                 ))}
               </ul>
             ) : (
-              <p className="empty">Chưa có model nào được cài.</p>
+              <p className="empty">No models are installed.</p>
             )}
           </>
         )}
@@ -406,22 +408,22 @@ function SettingsView({
     <section className="view" aria-labelledby="settings-heading">
       <header className="view__header">
         <div>
-          <p className="eyebrow">Cấu hình M1</p>
-          <h2 id="settings-heading">Cài đặt</h2>
+          <p className="eyebrow">M1 configuration</p>
+          <h2 id="settings-heading">Settings</h2>
           <p className="lede">
-            M1 chỉ kiểm tra nền tảng cục bộ. Các phần luyện tập và trò chuyện
-            thuộc module sau, nên giao diện này chưa giả lập chúng.
+            M1 checks the local foundation only. Practice and chat belong to
+            later modules, so this interface does not simulate them.
           </p>
         </div>
       </header>
 
       <section className="panel" aria-labelledby="model-settings-heading">
         <div className="panel__header">
-          <h3 id="model-settings-heading">Model được duyệt</h3>
+          <h3 id="model-settings-heading">Approved models</h3>
           <span className="badge">qwen3.5</span>
         </div>
         <div className="field field--narrow">
-          <label htmlFor="settings-model">Chọn model cho phiên làm việc</label>
+          <label htmlFor="settings-model">Model for this session</label>
           <select
             id="settings-model"
             value={selectedModel}
@@ -442,46 +444,46 @@ function SettingsView({
           </select>
         </div>
         <p className="hint">
-          Ứng dụng không tự tải hoặc thay model. Chủ máy tự chạy lệnh tải model
-          và chịu trách nhiệm về dung lượng đĩa.
+          The app does not download or replace models. The machine owner runs
+          the pull command and is responsible for disk usage.
         </p>
       </section>
 
       <section className="panel" aria-labelledby="local-data-heading">
         <div className="panel__header">
-          <h3 id="local-data-heading">Dữ liệu cục bộ</h3>
+          <h3 id="local-data-heading">Local data</h3>
         </div>
         <p>
-          Cơ sở dữ liệu nằm trong thư mục dữ liệu ứng dụng của hệ điều hành,
-          hoặc tại đường dẫn do biến <code>TUTOR_DB_PATH</code> chỉ định. Không
-          có yêu cầu nào gửi nội dung học tập ra dịch vụ đám mây.
+          The database lives in the operating system's local application data
+          directory or at the path named by <code>TUTOR_DB_PATH</code>. No
+          request sends learning content to a cloud service.
         </p>
         <p className="hint">
-          Giá trị <code>TUTOR_DB_PATH</code> rỗng là lỗi cấu hình, không phải
-          yêu cầu dùng đường dẫn mặc định.
+          An empty <code>TUTOR_DB_PATH</code> value is a configuration error,
+          not a request to use the default path.
         </p>
       </section>
 
       <section className="panel" aria-labelledby="commands-heading">
         <div className="panel__header">
-          <h3 id="commands-heading">Lệnh do chủ máy tự chạy</h3>
+          <h3 id="commands-heading">Commands the machine owner runs</h3>
         </div>
         <ul className="command-list">
           <li>
             <code>ollama serve</code>
-            <span>Mở dịch vụ Ollama cục bộ.</span>
+            <span>Start the local Ollama service.</span>
           </li>
           <li>
             <code>ollama pull qwen3.5:4b</code>
-            <span>Tải model mặc định nếu chưa có.</span>
+            <span>Pull the default model if it is missing.</span>
           </li>
           <li>
             <code>ollama pull qwen3.5:9b</code>
-            <span>Tải model tùy chọn nếu máy đủ tài nguyên.</span>
+            <span>Pull the optional model if the machine has enough resources.</span>
           </li>
         </ul>
         <p className="hint">
-          Ứng dụng chỉ hiển thị lệnh; không tự chạy lệnh và không tự tải model.
+          The app only shows commands; it does not run them or download models.
         </p>
       </section>
     </section>
@@ -564,31 +566,31 @@ export default function App() {
 
   const databaseLabel =
     database.status === "ready"
-      ? `Lược đồ v${database.data.schemaVersion}`
+      ? `Schema v${database.data.schemaVersion}`
       : database.status === "loading"
-        ? "Đang kiểm tra"
+        ? "Checking"
         : database.status === "error"
           ? databaseCore
-            ? "Chưa sẵn sàng"
-            : "Có lỗi"
-          : "Chưa kiểm tra";
+            ? "Not ready"
+            : "Error"
+          : "Not checked";
 
   const ollamaLabel =
     ollama.status === "ready" && ollama.data.reachable
-      ? "Đang chạy"
+      ? "Running"
       : ollama.status === "loading"
-        ? "Đang kiểm tra"
+        ? "Checking"
         : ollama.status === "error"
           ? ollamaCore
-            ? "Chưa sẵn sàng"
-            : "Chưa kết nối"
-          : "Chưa kiểm tra";
+            ? "Not ready"
+            : "Not connected"
+          : "Not checked";
 
   const modelLabel = selectedInstalled
-    ? "Đã cài"
+    ? "Installed"
     : ollama.status === "ready"
-      ? "Chưa cài"
-      : "Chưa kiểm tra";
+      ? "Not installed"
+      : "Not checked";
 
   return (
     <div
@@ -600,7 +602,7 @@ export default function App() {
         <button
           type="button"
           className="icon-button menu-toggle"
-          aria-label="Mở danh mục"
+          aria-label="Open navigation"
           aria-expanded={sidebarOpen}
           aria-controls="workspace-sidebar"
           onClick={() => setSidebarOpen((open) => !open)}
@@ -613,7 +615,7 @@ export default function App() {
           </span>
           <span className="brand__text">
             <strong>AI Math Tutor</strong>
-            <span>Nền tảng cục bộ</span>
+            <span>Local foundation</span>
           </span>
         </div>
         <div className="topbar__spacer" />
@@ -621,7 +623,7 @@ export default function App() {
         <button
           type="button"
           className="icon-button inspector-toggle"
-          aria-label="Bảng thông tin"
+          aria-label="Information panel"
           aria-expanded={inspectorOpen}
           aria-controls="right-inspector"
           onClick={() => setInspectorOpen((open) => !open)}
@@ -631,7 +633,7 @@ export default function App() {
       </header>
 
       <div className="app__body">
-        <nav className="rail" aria-label="Điều hướng nhanh">
+        <nav className="rail" aria-label="Quick navigation">
           {VIEWS.map((item) => (
             <button
               key={item.id}
@@ -649,19 +651,19 @@ export default function App() {
           <button
             type="button"
             className="rail__button"
-            aria-label="Mở bảng thông tin"
+            aria-label="Open information panel"
             aria-expanded={inspectorOpen}
             aria-controls="right-inspector"
-            title="Bảng thông tin"
+            title="Information panel"
             onClick={() => setInspectorOpen((open) => !open)}
           >
             <InspectorIcon />
           </button>
         </nav>
 
-        <aside className="sidebar" id="workspace-sidebar" aria-label="Khu vực làm việc">
-          <p className="sidebar__label">Chế độ xem</p>
-          <nav aria-label="Chế độ xem nền tảng">
+        <aside className="sidebar" id="workspace-sidebar" aria-label="Workspace">
+          <p className="sidebar__label">Views</p>
+          <nav aria-label="Foundation views">
             <ul className="nav-list">
               {VIEWS.map((item) => (
                 <li key={item.id}>
@@ -707,7 +709,7 @@ export default function App() {
           <button
             type="button"
             className="backdrop backdrop--sidebar"
-            aria-label="Đóng danh mục"
+            aria-label="Close navigation"
             tabIndex={-1}
             onClick={() => setSidebarOpen(false)}
           />
@@ -716,7 +718,7 @@ export default function App() {
           <button
             type="button"
             className="backdrop backdrop--inspector"
-            aria-label="Đóng bảng thông tin"
+            aria-label="Close information panel"
             tabIndex={-1}
             onClick={() => setInspectorOpen(false)}
           />
@@ -727,11 +729,11 @@ export default function App() {
             <section className="view" aria-labelledby="overview-heading">
               <header className="view__header">
                 <div>
-                  <p className="eyebrow">Chẩn đoán nền tảng</p>
-                  <h2 id="overview-heading">Tổng quan</h2>
+                  <p className="eyebrow">Foundation diagnostics</p>
+                  <h2 id="overview-heading">Overview</h2>
                   <p className="lede">
-                    Kiểm tra cơ sở dữ liệu cục bộ, Ollama và model đã cài trước
-                    khi dùng các module sau.
+                    Check the local database, Ollama, and installed models
+                    before using later modules.
                   </p>
                 </div>
                 <button
@@ -741,7 +743,7 @@ export default function App() {
                   disabled={database.status === "loading" || ollama.status === "loading"}
                 >
                   <RefreshIcon />
-                  Kiểm tra lại
+                  Check again
                 </button>
               </header>
 
@@ -752,14 +754,14 @@ export default function App() {
                   <span className="readiness-card__meta">{modelLabel}</span>
                 </article>
                 <article className="readiness-card">
-                  <span className="readiness-card__label">Cơ sở dữ liệu</span>
+                  <span className="readiness-card__label">Database</span>
                   <strong>{databaseLabel}</strong>
-                  <span className="readiness-card__meta">SQLite cục bộ</span>
+                  <span className="readiness-card__meta">Local SQLite</span>
                 </article>
                 <article className="readiness-card">
                   <span className="readiness-card__label">Ollama</span>
                   <strong>{ollamaLabel}</strong>
-                  <span className="readiness-card__meta">Không dùng đám mây</span>
+                  <span className="readiness-card__meta">No cloud connection</span>
                 </article>
               </div>
 
@@ -779,11 +781,11 @@ export default function App() {
             <section className="view" aria-labelledby="connection-heading">
               <header className="view__header">
                 <div>
-                  <p className="eyebrow">Trạng thái thật từ lớp lõi</p>
-                  <h2 id="connection-heading">Kiểm tra kết nối</h2>
+                  <p className="eyebrow">Real state from the core</p>
+                  <h2 id="connection-heading">Connection check</h2>
                   <p className="lede">
-                    Chỉ hiển thị dữ liệu nhận được từ lệnh Tauri. Trạng thái
-                    trống nghĩa là chưa kiểm tra, không phải đã sẵn sàng.
+                    Only data returned by Tauri commands is shown. An empty
+                    state means not checked, not ready.
                   </p>
                 </div>
                 <button
@@ -793,7 +795,7 @@ export default function App() {
                   disabled={database.status === "loading" || ollama.status === "loading"}
                 >
                   <RefreshIcon />
-                  Kiểm tra lại
+                  Check again
                 </button>
               </header>
               <ConnectionDetails
@@ -816,14 +818,14 @@ export default function App() {
         <aside
           className="inspector"
           id="right-inspector"
-          aria-label="Bảng thông tin"
+          aria-label="Information panel"
         >
           <div className="inspector__header">
-            <h2>Thông tin</h2>
+            <h2>Information</h2>
             <button
               type="button"
               className="icon-button inspector__close"
-              aria-label="Đóng bảng thông tin"
+              aria-label="Close information panel"
               onClick={() => setInspectorOpen(false)}
             >
               ×
@@ -833,17 +835,17 @@ export default function App() {
           <section className="inspector__section" aria-labelledby="inspector-model">
             <h3 id="inspector-model">Model</h3>
             <dl className="detail-list">
-              <MetricRow label="Đang chọn" value={selectedModel} />
-              <MetricRow label="Trạng thái" value={modelLabel} />
+              <MetricRow label="Selected" value={selectedModel} />
+              <MetricRow label="Status" value={modelLabel} />
             </dl>
           </section>
 
           <section className="inspector__section" aria-labelledby="inspector-db">
-            <h3 id="inspector-db">Cơ sở dữ liệu</h3>
+            <h3 id="inspector-db">Database</h3>
             {database.status === "ready" ? (
               <dl className="detail-list">
                 <MetricRow
-                  label="Lược đồ"
+                  label="Schema"
                   value={formatNumber(database.data.schemaVersion)}
                 />
                 <MetricRow
@@ -852,17 +854,17 @@ export default function App() {
                 />
                 <MetricRow
                   label="FTS5"
-                  value={database.data.fts5 ? "Có" : "Không"}
+                  value={database.data.fts5 ? "Yes" : "No"}
                 />
               </dl>
             ) : database.status === "error" ? (
               <p className="inspector__muted">
                 {databaseCore
-                  ? "Lớp lõi chưa sẵn sàng."
-                  : "Có lỗi khi mở cơ sở dữ liệu."}
+                  ? "Core is not ready."
+                  : "The database could not be opened."}
               </p>
             ) : (
-              <p className="inspector__muted">Chưa có dữ liệu.</p>
+              <p className="inspector__muted">No data yet.</p>
             )}
           </section>
 
@@ -871,56 +873,56 @@ export default function App() {
             {ollama.status === "ready" ? (
               <dl className="detail-list">
                 <MetricRow
-                  label="Kết nối"
-                  value={ollama.data.reachable ? "Thành công" : "Thất bại"}
+                  label="Connection"
+                  value={ollama.data.reachable ? "Connected" : "Failed"}
                 />
                 <MetricRow
-                  label="Đã cài"
+                  label="Installed"
                   value={formatNumber(ollama.data.installedModels.length)}
                 />
               </dl>
             ) : ollama.status === "error" ? (
               <p className="inspector__muted">
                 {ollamaCore
-                  ? "Lớp lõi chưa sẵn sàng."
-                  : "Chưa kết nối được Ollama."}
+                  ? "Core is not ready."
+                  : "Ollama is not connected."}
               </p>
             ) : (
-              <p className="inspector__muted">Chưa có dữ liệu.</p>
+              <p className="inspector__muted">No data yet.</p>
             )}
           </section>
 
           <section className="inspector__section" aria-labelledby="inspector-metrics">
-            <h3 id="inspector-metrics">Số đo gần nhất</h3>
+            <h3 id="inspector-metrics">Latest metrics</h3>
             {diagnostic.status === "ready" ? (
               <dl className="detail-list">
                 <MetricRow
-                  label="Tốc độ"
+                  label="Rate"
                   value={formatRate(diagnostic.data.metrics.tokensPerSecond)}
                 />
                 <MetricRow
-                  label="Chữ đầu"
+                  label="First text"
                   value={formatFirstText(diagnostic.data.metrics.firstTextMs)}
                 />
                 <MetricRow
-                  label="Tổng"
+                  label="Total"
                   value={formatDurationMs(diagnostic.data.metrics.totalMs)}
                 />
                 <MetricRow
-                  label="Số lần thử"
+                  label="Attempts"
                   value={formatNumber(diagnostic.data.metrics.attempts)}
                 />
               </dl>
             ) : (
-              <p className="inspector__muted">Chưa có số đo.</p>
+              <p className="inspector__muted">No measurements yet.</p>
             )}
           </section>
         </aside>
       </div>
 
       <footer className="statusbar">
-        <span>Dữ liệu cục bộ · Không gửi dữ liệu ra ngoài</span>
-        <span>M1 · Chẩn đoán nền tảng</span>
+        <span>Local data · Nothing leaves this machine</span>
+        <span>M1 · Foundation diagnostics</span>
       </footer>
     </div>
   );
