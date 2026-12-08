@@ -1,8 +1,8 @@
 Module: M1
 State: BUILD
-Next actor: Developer (DeepSeek), coordinated by Codex
+Next actor: Developer and QA (DeepSeek), coordinated by Codex
 Branch: main (Owner-authorized M1 exception; see AGENTS.md section 5)
-Notes: Owner resumed M1 on 2026-12-07, authorized working directly on main and approved the qwen3.5:4b download. MSVC is complete and a probe compile succeeded. Deterministic T1-T7 implementation is in progress.
+Notes: Owner resumed M1 on 2026-12-08 with Codex and DeepSeek only. Save the checkpoint, restore incomplete T2 from docs/modules/M1/incomplete-t2.patch, then continue T2-T7 with tests and independent Codex review.
 
 Handoff:
 - Canonical spec: docs/spec/AI_TUTOR_SPEC.md, copied unchanged from the supplied root file.
@@ -13,7 +13,10 @@ Handoff:
 Limitations:
 - Claude Opus 5.5 access failure no longer blocks BUILD: the Owner supplied Tech Lead approval directly.
 - Rust/Cargo execute from D; Ollama is installed on D. vswhere reports Build Tools complete, QA confirmed cl.exe/SDK/no reboot, and a probe rustc compile succeeded.
-- The frontend scaffold was incomplete; Rust workspace members are being implemented. M1 quality checks, desktop startup and live performance remain NOT RUN until actually executed.
-- Ollama was reachable but had no models installed at the last Developer check. Codex owns restarting Ollama on the D storage path and the approved qwen3.5:4b pull.
+- The Tauri/React scaffold is committed at 6c87376; generated Tauri schemas were untracked at 408ca63. Checkpoint validation is recorded in checkpoint-verification.md. These checks do not establish complete M1 acceptance.
+- The previous provider quota interruption led to a saved checkpoint. On 2026-12-08 the Owner revoked the wait instruction and assigned DeepSeek both development and QA execution. Codex remains independent Reviewer; no additional AI agent is assigned.
+- Ollama now runs with model storage confirmed on D; qwen3.5:4b is installed. No live inference or performance measurement has run.
+- T2 failed formatting and test compilation before shelving. Its source, tests and lockfile changes are preserved in the committed patch and a verified local archive. Apply the patch only when resuming development; see checkpoint-handoff.md.
+- Native desktop verification, LlmClient/Ollama adapter, diagnostic UI, benchmark, CI and Vietnamese module walkthrough remain unfinished or NOT RUN.
 - Tools/caches/models belong on D; the Owner permits mandatory Windows shared Build Tools/SDK components on C.
 - Independent QA, independent review and Owner final acceptance are still required. main does not make M1 DONE.

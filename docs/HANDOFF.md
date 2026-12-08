@@ -1,5 +1,7 @@
 # Bàn giao AI Math Tutor — M1 chưa hoàn thành
 
+> **Bản lưu lịch sử của lần dừng trước.** Owner đã cho tiếp tục, chuyển công việc sang `main`, sau đó yêu cầu chờ reset hạn mức OpenCode Go và commit phần đang có. Đọc [handoff checkpoint mới](modules/M1/checkpoint-handoff.md) và [STATUS.md](STATUS.md) để tiếp tục đúng trạng thái hiện tại.
+
 Ngày: 07/12/2026.
 Người nhận: Owner/Tech Lead và nhân viên tiếp nhận.
 Lý do bàn giao: Owner yêu cầu dừng triển khai để nhân viên làm tiếp.

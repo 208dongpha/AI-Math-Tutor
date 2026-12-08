@@ -18,17 +18,19 @@ State your role at the start of a session. Act only within that role.
 
 | Role | Agent | Owns | Must not |
 |---|---|---|---|
-| Tech Lead | Claude | Scope, task breakdown, disputes, module sign-off | Be bypassed on scope changes |
 | Architect and Reviewer | Codex | Module design, interfaces, code review | Review code it wrote |
-| Developer | DeepSeek | Implementation, unit tests, commits, module docs | Approve its own work |
-| QA | Antigravity | Test plan from the spec, integration tests, bug reports | Edit product code or weaken a test |
-| Owner | Kai | Relaying handoffs, manual check, merging | Merge without a passing gate |
+| Developer and QA | DeepSeek | Implementation, unit and integration tests, spec-driven test plans, test reports, bug reports, commits, module docs | Approve its own work or weaken tests |
+| Owner and Tech Lead | Kai | Scope, task breakdown, disputes, module sign-off, manual acceptance, merging | Merge without a passing gate |
 
-Agents do not talk to each other directly. **All handoffs are files in the repository.** The Tech Lead only sees what the Owner shares.
+Only two AI agents work on this project: Codex and DeepSeek. They coordinate through Herdr and keep durable handoffs and evidence in repository files. DeepSeek executes tests but cannot independently approve its own implementation; Codex reviews the code and test evidence. Final sign-off belongs to the Owner.
 
 ### Active M1 assignment
 
-The Owner is acting as Tech Lead and approved the M1 design at commit `0031280` on 2026-12-07. That explicit instruction supersedes the Claude Tech Lead assignment for M1. DeepSeek V4.1 Flash 1017 runs through OpenCode as Developer; Gemini 4 Argon runs through the available OpenCode connection as QA. Codex coordinates the work and remains Architect and Reviewer. Keep durable handoffs and evidence in repository files; no agent may approve its own implementation. Design approval is recorded in `docs/modules/M1/design-approval.md`; final sign-off and merge still belong to the Owner.
+The Owner is acting as Tech Lead and approved the M1 design at commit `0031280` on 2026-12-07. On 2026-12-08 the Owner confirmed the two-agent arrangement: DeepSeek V4.1 Flash 1017 through OpenCode owns development and QA execution; Codex retains architecture, coordination and independent review. No other AI agent is assigned. Design approval is recorded in `docs/modules/M1/design-approval.md`; final sign-off and merge still belong to the Owner.
+
+### M1 checkpoint and resumption
+
+The Owner requested a checkpoint after a provider quota interruption on 2026-12-07, then explicitly resumed development on 2026-12-08 with Codex and DeepSeek only. See `docs/modules/M1/checkpoint-handoff.md` for the scaffold baseline and recoverable T2 draft. Historical documents may name earlier agents; those assignments are superseded by this agreement. This checkpoint is not M1 sign-off.
 
 ### Development storage
 
@@ -70,8 +72,8 @@ One module at a time. Do not start the next module until the current one is `DON
 | 1 | `DESIGN` | Architect | `design.md` | Interfaces, data, errors, task list, risks |
 | 2 | `DESIGN_APPROVAL` | Tech Lead | Approve or request changes | Approved |
 | 3 | `BUILD` | Developer | Code, unit tests, Vietnamese doc | Quality checks pass, branch pushed |
-| 3b | `BUILD` | QA (parallel) | `test-plan.md` | Written from the spec, not from the code |
-| 4 | `TEST` | QA | `test-report.md` | All acceptance criteria pass |
+| 3b | `BUILD` | DeepSeek as QA | `test-plan.md` | Written from the spec, not from the code |
+| 4 | `TEST` | DeepSeek as QA | `test-report.md` | All acceptance criteria pass; independent review still required |
 | 5 | `REVIEW` | Architect | `review.md` | No open `blocker` or `major` |
 | 6 | `SIGNOFF` | Tech Lead | `signoff.md` | Approved |
 | 7 | `DONE` | Owner | Merge to `main`, tag `m1` | `main` builds |

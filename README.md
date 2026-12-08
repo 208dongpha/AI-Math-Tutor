@@ -2,7 +2,7 @@
 
 A local-first adaptive math tutor with verified grading. When a student gets stuck, it looks for the **missing prerequisite** and reteaches it using the student's own study material.
 
-> **Status:** in development. This README describes the target design.
+> **Status:** in development. The M1 Tauri/React scaffold is committed; storage and Ollama integration are unfinished. See the [current checkpoint handoff](docs/modules/M1/checkpoint-handoff.md). The features below describe the target design.
 
 ## Overview
 

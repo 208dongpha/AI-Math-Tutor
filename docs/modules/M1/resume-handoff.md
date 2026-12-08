@@ -13,6 +13,10 @@ The Owner also explicitly approved downloading `qwen3.5:4b` into `D:\DevTools\Ol
 
 Independent QA, independent review and Owner final acceptance remain mandatory. Working on `main` does not make M1 DONE.
 
+## Latest checkpoint
+
+The Owner subsequently requested a checkpoint during a provider quota interruption, then explicitly resumed M1 on 2026-12-08 with Codex and DeepSeek only. DeepSeek now owns development and QA execution; Codex remains independent Reviewer. Read [checkpoint-handoff.md](checkpoint-handoff.md) for the T1 baseline, shelved T2 patch, failed draft checks and remaining tasks. Current AGENTS.md and STATUS.md supersede historical assignments below.
+
 ## Roles and ownership
 
 - Codex: coordinator, Architect and independent Reviewer; current Herdr pane `w3:p17`.

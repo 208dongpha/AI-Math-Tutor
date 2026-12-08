@@ -1,5 +1,7 @@
 # M1 build environment handoff
 
+> Current checkpoint: Build Tools installation is complete and the scaffold builds. Ollama was restarted with model storage confirmed at `D:\DevTools\OllamaModels`; `qwen3.5:4b` is installed. See [checkpoint-handoff.md](checkpoint-handoff.md) for actual evidence and the 2026-12-08 resumption. Earlier setup/stop observations below are historical.
+
 The Owner approved keeping mandatory Microsoft C++ Build Tools / Windows SDK shared system components on C while tools, dependency caches and model storage remain on D.
 
 ## Paths
