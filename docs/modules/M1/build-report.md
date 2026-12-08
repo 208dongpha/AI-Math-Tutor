@@ -77,8 +77,8 @@ Implemented:
   no external font or UI dependency.
 - Local view switching for Tổng quan / Kiểm tra kết nối / Cài đặt with `aria-current`.
 - Real sidebar and inspector toggles with `aria-expanded`; at small widths closed drawers
-  use `visibility: hidden` and are translated fully off-screen, so they neither overlay
-  the rail nor remain keyboard-focusable.
+  are translated fully off-screen with `visibility: hidden`, so they do not overlay the
+  rail. No automated Tab-order or focus-movement test exists.
 - Approved `qwen3.5:4b` / `qwen3.5:9b` model selection and exact installed-name matching.
 - Typed invoke wrappers for `get_database_health`, `get_ollama_status` and
   `run_llm_diagnostic`.
@@ -110,8 +110,10 @@ The first startup state is neutral "Chưa sẵn sàng" because the backend comma
 registered.
 
 Limitations: the Windows UIA tree exposed the WebView but not its inner content, so inner
-accessibility content was not manually verified. This is why the shell verdict is scoped
-and not an M1 completion claim.
+accessibility content was not manually verified. Automated tests cover view/panel
+switching and status/result/error states, not Tab order or focus movement. Focus CSS was
+reviewed, but full keyboard traversal and screen-reader content were NOT manually
+verified. This is why the shell verdict is scoped and not an M1 completion claim.
 
 ## Quality gates actually run
 

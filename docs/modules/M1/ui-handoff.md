@@ -47,8 +47,10 @@ Seven commands returned exit status 0 in the Developer's actual output:
 - The UI shell shows neutral `CORE_UNAVAILABLE` guidance; it does not prove a working
   Ollama diagnostic, database command, or measured inference.
 - The Windows UIA tree exposed the WebView but not its inner content, so inner
-  accessibility content was not manually verified. Keyboard/focus behavior is covered
-  by frontend tests and CSS review, not a manual UIA walkthrough.
+  accessibility content was not manually verified. Automated tests cover view/panel
+  switching and status/result/error states; they do not assert Tab order or focus
+  movement. Focus CSS was reviewed, but full keyboard traversal and screen-reader
+  content were NOT manually verified.
 - Live model generation, tokens/second, first-content latency and RAM sampling remain
   NOT RUN at this point.
 
