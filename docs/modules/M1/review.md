@@ -4,7 +4,23 @@ Date: 2026-12-08
 Reviewer: Codex, Architect and Reviewer
 Scope: `71dd18a`, `9ec739b`, `beb6038`, `5d2bf24`
 Fixed point: `e65ba8bbbdd0c7016848fcb70973c4ecbd35e7d5`
-Current verdict: **The scoped UI fixes pass re-review.** M1 remains in BUILD; this is not M1 sign-off.
+Current verdict: **Changes requested for the integrated title bar and navigation.** M1-UI-01 and M1-UI-02 remain closed.
+
+## Integrated window and navigation review, 2026-12-12
+
+Reviewed `e618962` and the evidence in `5116aab` against `63bbd80`. The native capture shows one integrated header. The submitted light and dark captures show unboxed navigation at rest. The Developer reports working minimize, maximize, restore and close. I inspected the gate log (48 Rust and 27 frontend tests passed) without rerunning the suite or physically dragging the window.
+
+### M1-UI-03 — Major — browser preview crashes during render
+
+Open the Vite URL outside Tauri. In `src/App.tsx:145` and `src/App.tsx:603`, the controls and resize effect call `getCurrentWindow()` unconditionally. The installed `@tauri-apps/api/window.js:110` reads `window.__TAURI_INTERNALS__.metadata` synchronously. A regular browser lacks that object, so render throws before the shell can show its unavailable state. The window mock always succeeds. Guard both paths with the runtime check, hide native actions outside Tauri and cover a browser render without the bridge. This finding follows from source inspection.
+
+### M1-UI-04 — Minor — hover restores navigation boxes
+
+Hover Settings or its rail icon after selecting it. In `src/styles.css:283` and `src/styles.css:329`, hover still paints a border and fill on the rail and a fill on the row. Use an unboxed hover cue in both themes and preserve keyboard focus. The existing selector test only checks the current-page rule.
+
+### M1-UI-05 — Minor — compact rail selection relies on color
+
+At 720px with the sidebar closed, compare the selected icon with the other rail icons. The weight in `src/styles.css:289` has no effect on the outline SVGs with fixed stroke width in `src/components/Icons.tsx`. Only color changes visually. Increase the selected icon stroke or use another visible cue without a frame, retaining aria-current. Verify the compact view against section 6 of the UI contract.
 
 ## Standards
 
