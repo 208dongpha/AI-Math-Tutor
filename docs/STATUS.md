@@ -1,8 +1,8 @@
 Module: M1
 State: BUILD
-Next actor: Developer and QA (DeepSeek), address M1-UI-03 through M1-UI-05 in docs/modules/M1/review.md and return for scoped review
+Next actor: Owner to resume. Codex coordinates DeepSeek through Herdr after the Owner returns.
 Branch: main (Owner-authorized M1 exception; see AGENTS.md section 5)
-Notes: The Owner requested an integrated frameless top edge and boxless selected navigation. Commit e618962 implements both with real native window controls, tests and fresh captures; handoff-2026-12-08-frameless.md records the evidence. M1 remains in BUILD: T5 live performance, T6 CI, T7 walkthrough and remaining failure-path QA are outstanding.
+Notes: PAUSED by the Owner on 2026-12-12 for memory cleanup. Read [the pause handoff](modules/M1/pause-2026-12-12.md) before restarting any work.
 
 Handoff:
 - Canonical spec: docs/spec/AI_TUTOR_SPEC.md, copied unchanged from the supplied root file.
