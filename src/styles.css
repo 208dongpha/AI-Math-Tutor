@@ -129,6 +129,7 @@ ul {
   padding: 0 12px;
   border-bottom: 1px solid var(--border);
   background: var(--sidebar);
+  user-select: none;
 }
 
 .topbar__spacer {
@@ -199,6 +200,31 @@ ul {
   display: none;
 }
 
+.window-controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 2px;
+}
+
+.window-control {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+}
+
+.window-control:hover {
+  border-color: var(--border);
+  background: var(--elevated);
+  color: var(--text);
+}
+
 .status-pill {
   display: inline-flex;
   align-items: center;
@@ -261,10 +287,8 @@ ul {
 }
 
 .rail__button[aria-current="page"] {
-  border-color: var(--border);
-  background: var(--panel);
   color: var(--accent);
-  box-shadow: inset 2px 0 0 var(--accent);
+  font-weight: 600;
 }
 
 .sidebar {
@@ -308,10 +332,8 @@ ul {
 }
 
 .nav-button[aria-current="page"] {
-  border-color: var(--border);
-  background: var(--elevated);
   color: var(--text);
-  box-shadow: inset 2px 0 0 var(--accent);
+  font-weight: 600;
 }
 
 .sidebar__bottom {

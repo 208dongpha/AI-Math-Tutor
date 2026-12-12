@@ -13,25 +13,32 @@ function declarationsFor(selector: string): string {
   return match[1];
 }
 
+const frameProperties = [
+  "border",
+  "border-top",
+  "border-right",
+  "border-bottom",
+  "border-left",
+  "border-radius",
+  "background",
+  "box-shadow",
+];
+
+function expectNoFrame(selector: string) {
+  const declarations = declarationsFor(selector);
+  for (const property of frameProperties) {
+    expect(declarations).not.toMatch(new RegExp(`(^|;)\\s*${property}\\s*:`));
+  }
+}
+
 describe("cardless content layout", () => {
   it.each([".readiness-item", ".panel", ".diagnostic-output"])(
     "%s has no card frame",
-    (selector) => {
-      const declarations = declarationsFor(selector);
-      for (const property of [
-        "border",
-        "border-top",
-        "border-right",
-        "border-bottom",
-        "border-left",
-        "border-radius",
-        "background",
-        "box-shadow",
-      ]) {
-        expect(declarations).not.toMatch(
-          new RegExp(`(^|;)\\s*${property}\\s*:`),
-        );
-      }
-    },
+    expectNoFrame,
   );
+
+  it.each([
+    '.nav-button[aria-current="page"]',
+    '.rail__button[aria-current="page"]',
+  ])("%s marks selection without a box", expectNoFrame);
 });

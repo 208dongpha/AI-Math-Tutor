@@ -1,3 +1,4 @@
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useCallback, useEffect, useState } from "react";
 
 import {
@@ -11,12 +12,16 @@ import {
 import type { SupportedModel } from "./api";
 import {
   BrandMark,
+  CloseWindowIcon,
   ConnectionIcon,
   InspectorIcon,
+  MaximizeWindowIcon,
   MenuIcon,
+  MinimizeWindowIcon,
   OverviewIcon,
   PlayIcon,
   RefreshIcon,
+  RestoreWindowIcon,
   SettingsIcon,
 } from "./components/Icons";
 import {
@@ -129,9 +134,46 @@ function StatusPill({ label, tone }: { label: string; tone: Tone }) {
       className={`status-pill status-pill--${tone}`}
       role="status"
       aria-live="polite"
+      data-tauri-drag-region=""
     >
       {label}
     </span>
+  );
+}
+
+function WindowControls({ maximized }: { maximized: boolean }) {
+  const appWindow = getCurrentWindow();
+
+  return (
+    <div className="window-controls">
+      <button
+        type="button"
+        className="window-control"
+        aria-label="Minimize window"
+        title="Minimize"
+        onClick={() => void appWindow.minimize()}
+      >
+        <MinimizeWindowIcon />
+      </button>
+      <button
+        type="button"
+        className="window-control"
+        aria-label={maximized ? "Restore window" : "Maximize window"}
+        title={maximized ? "Restore" : "Maximize"}
+        onClick={() => void appWindow.toggleMaximize()}
+      >
+        {maximized ? <RestoreWindowIcon /> : <MaximizeWindowIcon />}
+      </button>
+      <button
+        type="button"
+        className="window-control window-control--close"
+        aria-label="Close window"
+        title="Close"
+        onClick={() => void appWindow.close()}
+      >
+        <CloseWindowIcon />
+      </button>
+    </div>
   );
 }
 
@@ -551,10 +593,45 @@ export default function App() {
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [theme, setTheme] = useState<Theme>(resolveInitialTheme);
+  const [maximized, setMaximized] = useState(false);
 
   useEffect(() => {
     applyTheme(theme);
   }, [theme]);
+
+  useEffect(() => {
+    const appWindow = getCurrentWindow();
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+
+    const sync = () => {
+      void appWindow
+        .isMaximized()
+        .then((value) => {
+          if (!disposed) {
+            setMaximized(value);
+          }
+        })
+        .catch(() => undefined);
+    };
+
+    sync();
+    void appWindow
+      .onResized(sync)
+      .then((stop) => {
+        if (disposed) {
+          stop();
+        } else {
+          unlisten = stop;
+        }
+      })
+      .catch(() => undefined);
+
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, []);
 
   const chooseTheme = (next: Theme) => {
     setTheme(next);
@@ -653,7 +730,7 @@ export default function App() {
       data-inspector={inspectorOpen ? "open" : "closed"}
       data-sidebar={sidebarOpen ? "open" : "closed"}
     >
-      <header className="topbar">
+      <header className="topbar" data-tauri-drag-region="">
         <button
           type="button"
           className="icon-button menu-toggle"
@@ -664,16 +741,16 @@ export default function App() {
         >
           <MenuIcon />
         </button>
-        <div className="brand">
-          <span className="brand__mark" aria-hidden="true">
+        <div className="brand" data-tauri-drag-region="">
+          <span className="brand__mark" aria-hidden="true" data-tauri-drag-region="">
             <BrandMark />
           </span>
-          <span className="brand__text">
-            <strong>AI Math Tutor</strong>
-            <span>Local foundation</span>
+          <span className="brand__text" data-tauri-drag-region="">
+            <strong data-tauri-drag-region="">AI Math Tutor</strong>
+            <span data-tauri-drag-region="">Local foundation</span>
           </span>
         </div>
-        <div className="topbar__spacer" />
+        <div className="topbar__spacer" data-tauri-drag-region="" />
         <StatusPill label={status.label} tone={status.tone} />
         <button
           type="button"
@@ -685,6 +762,7 @@ export default function App() {
         >
           <InspectorIcon />
         </button>
+        <WindowControls maximized={maximized} />
       </header>
 
       <div className="app__body">

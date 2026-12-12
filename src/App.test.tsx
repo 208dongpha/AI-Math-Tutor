@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,7 +15,28 @@ vi.mock("@tauri-apps/api/core", () => ({
   invoke: vi.fn(),
 }));
 
+vi.mock("@tauri-apps/api/window", () => {
+  const api = {
+    minimize: vi.fn(() => Promise.resolve()),
+    toggleMaximize: vi.fn(() => Promise.resolve()),
+    close: vi.fn(() => Promise.resolve()),
+    isMaximized: vi.fn(() => Promise.resolve(false)),
+    onResized: vi.fn(() => Promise.resolve(() => undefined)),
+  };
+  return { getCurrentWindow: () => api };
+});
+
 const invokeMock = vi.mocked(invoke);
+const windowApi = getCurrentWindow();
+
+beforeEach(() => {
+  vi.mocked(windowApi.minimize).mockClear();
+  vi.mocked(windowApi.toggleMaximize).mockClear();
+  vi.mocked(windowApi.close).mockClear();
+  vi.mocked(windowApi.onResized).mockClear();
+  vi.mocked(windowApi.isMaximized).mockReset();
+  vi.mocked(windowApi.isMaximized).mockResolvedValue(false);
+});
 
 const healthyDatabase: DatabaseHealth = {
   schemaVersion: 1,
@@ -284,6 +306,49 @@ describe("App shell", () => {
     expect(
       screen.getByText(/not in the installed model list/),
     ).toBeInTheDocument();
+  });
+
+  it("wires the integrated titlebar controls to the native window", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    const minimize = screen.getByRole("button", { name: "Minimize window" });
+    const maximize = screen.getByRole("button", { name: "Maximize window" });
+    const close = screen.getByRole("button", { name: "Close window" });
+
+    await user.click(minimize);
+    expect(windowApi.minimize).toHaveBeenCalledTimes(1);
+
+    await user.click(maximize);
+    expect(windowApi.toggleMaximize).toHaveBeenCalledTimes(1);
+
+    await user.click(close);
+    expect(windowApi.close).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows a restore control while the window is maximized", async () => {
+    const user = userEvent.setup();
+    vi.mocked(windowApi.isMaximized).mockResolvedValue(true);
+
+    render(<App />);
+
+    const restore = await screen.findByRole("button", {
+      name: "Restore window",
+    });
+    await user.click(restore);
+
+    expect(windowApi.toggleMaximize).toHaveBeenCalledTimes(1);
+  });
+
+  it("makes the topbar a drag region", async () => {
+    render(<App />);
+    const topbar = document.querySelector(".topbar");
+    expect(topbar?.getAttribute("data-tauri-drag-region")).toBe("");
+    expect(
+      screen
+        .getByRole("button", { name: "Close window" })
+        .hasAttribute("data-tauri-drag-region"),
+    ).toBe(false);
   });
 });
 

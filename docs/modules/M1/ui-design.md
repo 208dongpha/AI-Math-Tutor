@@ -15,9 +15,14 @@ Owner decisions are translated where the original was not English.
 
 - Original **AI Math Tutor** identity with a small mathematical line mark. Do not imitate
   Cursor branding, add a fake editor/file tree, gradients or a giant hero.
+- Integrated frameless window: no separate Windows title bar. The compact top header is
+  the draggable title region and the app surface reaches the window edge. Real minimize,
+  maximize/restore and close controls sit at the right of that header and call the native
+  window API. Keep native resize, focus and keyboard behavior. This supersedes the earlier
+  native-chrome allowance; do not claim visual parity with any reference app beyond this
+  integrated chrome.
 - Responsive shell: 48px activity rail, ~220px workspace sidebar, flexible central work
-  area, ~280px right inspector, compact top header and bottom status bar. Keep native OS
-  window chrome.
+  area, ~280px right inspector, compact top header and bottom status bar.
 - At 960px the right inspector collapses behind a real toggle; at 720px the sidebar
   collapses while the central view stays usable. No horizontal overflow. Test 720x480,
   960x640 and 1440x900.
@@ -81,6 +86,9 @@ flash. Use semantic CSS variables, not a theme or i18n dependency.
   background or shadow around those groups.
 - Status text, eyebrow captions, M1 badges and other text labels are plain typography with
   semantic color. No pill/chip outline, border, background or decorative dot around text.
+- The selected workspace navigation item is marked typographically: no fill, border,
+  radius or shadow around the row. Use text weight/color and keep `aria-current="page"`;
+  hover and focus-visible affordances remain.
 - Real buttons and inputs keep a clear affordance and keyboard-visible focus. Layout
   separators between stacked sections, window chrome and row separators inside lists remain
   allowed; they are not content cards or label frames.
@@ -108,8 +116,9 @@ flash. Use semantic CSS variables, not a theme or i18n dependency.
   mocked invoke. Lint, typecheck, build, frontend tests and the six required gates pass
   before push.
 - Capture actual English renders in both themes at 720x480, 960x640 and 1440x900, plus a
-  native desktop launch after Vite reports HTTP-ready. Old Vietnamese captures are
-  historical evidence only and must not be labeled as current English renders.
+  native desktop launch after Vite reports HTTP-ready. Verify the frameless window natively:
+  no OS title bar, working drag region, minimize, maximize/restore and close. Old Vietnamese
+  captures are historical evidence only and must not be labeled as current English renders.
 - Codex independently reviews visuals and behavior. No self-approval. Report the visible
   slice through Herdr `w3:p17`.
 
@@ -121,6 +130,9 @@ flash. Use semantic CSS variables, not a theme or i18n dependency.
 - On 2026-12-08 the Owner also asked to remove content cards and keep simple text. That
   supersedes the earlier allowance for structural panel borders; only layout separators
   and real control affordances remain.
+- Later the Owner asked for a seamless integrated top edge instead of a separate Windows
+  title bar, and for the selected navigation row to lose its box. Both supersede the
+  earlier native-chrome and selected-box allowances.
 - The Owner briefly requested Cascadia body text; the final direction is Inter UI plus
   Source Serif 4 reading text, with mono only for technical content.
 - The project was originally Vietnamese-facing. The Owner's later English-only policy

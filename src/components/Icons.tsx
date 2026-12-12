@@ -94,3 +94,50 @@ export function PlayIcon({ className }: IconProps) {
     </svg>
   );
 }
+
+const windowControlProps = {
+  "aria-hidden": true,
+  focusable: "false" as const,
+  width: 10,
+  height: 10,
+  viewBox: "0 0 10 10",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 1.2,
+  strokeLinecap: "round" as const,
+  strokeLinejoin: "round" as const,
+};
+
+export function MinimizeWindowIcon({ className }: IconProps) {
+  return (
+    <svg {...windowControlProps} className={className}>
+      <path d="M2 7.5h6" />
+    </svg>
+  );
+}
+
+export function MaximizeWindowIcon({ className }: IconProps) {
+  return (
+    <svg {...windowControlProps} className={className}>
+      <rect x="2" y="2" width="6" height="6" />
+    </svg>
+  );
+}
+
+export function RestoreWindowIcon({ className }: IconProps) {
+  return (
+    <svg {...windowControlProps} className={className}>
+      <path d="M3 3h4v4" />
+      <path d="M2.5 6.5h4v4h-4z" />
+    </svg>
+  );
+}
+
+export function CloseWindowIcon({ className }: IconProps) {
+  return (
+    <svg {...windowControlProps} className={className}>
+      <path d="M2.5 2.5l5 5" />
+      <path d="M7.5 2.5l-5 5" />
+    </svg>
+  );
+}
