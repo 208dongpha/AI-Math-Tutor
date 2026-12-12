@@ -91,8 +91,14 @@ section content (no border, radius, background or shadow), and
 
 Review follow-up: `b14e4d1` removed the remaining readiness/panel card framing
 (M1-UI-01) and `ecf3f33` fixed the pre-paint storage fallback (M1-UI-02). The captures
-above were regenerated after both fixes and are the current evidence. Independent re-review
-of this follow-up is still required; the earlier shell verdict does not cover it.
+above were regenerated after both fixes and are the current evidence.
+
+Frameless follow-up: `e618962` removes the native Windows title bar, makes the top header
+the draggable title region with real minimize, maximize/restore and close controls, and
+marks the selected workspace row with typography only. Native checks confirmed the
+frameless window, control behavior and a 960x640 client area; see
+[handoff-2026-12-08-frameless.md](handoff-2026-12-08-frameless.md). Independent review of
+this change is still required; the earlier shell verdict does not cover it.
 
 Known gap: Windows UIA exposes the WebView root but not its inner content, so the adaptive
 controls were exercised through the app's React handlers, not the accessibility tree.

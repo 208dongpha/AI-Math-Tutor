@@ -1,8 +1,8 @@
 Module: M1
 State: BUILD
-Next actor: Developer and QA (DeepSeek), continue remaining M1 tasks after scoped UI re-review passed
+Next actor: Architect and Reviewer (Codex), scoped review of the frameless titlebar and navigation-selection change in e618962
 Branch: main (Owner-authorized M1 exception; see AGENTS.md section 5)
-Notes: Scoped re-review accepts M1-UI-01 and M1-UI-02 fixes in b14e4d1 and ecf3f33. M1 remains in BUILD: T5 live performance, T6 CI, T7 walkthrough and remaining failure-path QA are outstanding.
+Notes: The Owner requested an integrated frameless top edge and boxless selected navigation. Commit e618962 implements both with real native window controls, tests and fresh captures; handoff-2026-12-08-frameless.md records the evidence. M1 remains in BUILD: T5 live performance, T6 CI, T7 walkthrough and remaining failure-path QA are outstanding.
 
 Handoff:
 - Canonical spec: docs/spec/AI_TUTOR_SPEC.md, copied unchanged from the supplied root file.
