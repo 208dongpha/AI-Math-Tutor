@@ -17,7 +17,7 @@ handoff is [handoff-2026-12-08-theme.md](handoff-2026-12-08-theme.md).
 | T1 | Tauri 2 + React + TypeScript + Vite scaffold | Implemented; native shell launched | `6c87376` |
 | T2 | Local SQLite storage, migrations, constraints, WAL, FTS5 | Implemented; deterministic tests pass | `af163be` |
 | T3 | `LlmClient` and Ollama adapter | Implemented; mock HTTP and UTF-8 split tests pass | `258819f` |
-| T4 | Tauri commands, diagnostics UI, themes, fonts and integrated chrome | Commands registered; mono themes, bundled fonts, cardless layout and frameless titlebar implemented | `1aaf672`, `71dd18a`, `5d2bf24`, `b14e4d1`, `ecf3f33`, `e618962` |
+| T4 | Tauri commands, diagnostics UI, themes, fonts and integrated chrome | Commands registered; mono themes, bundled fonts, cardless layout, frameless titlebar and review fixes implemented | `1aaf672`, `71dd18a`, `5d2bf24`, `b14e4d1`, `ecf3f33`, `e618962`, `51db1da` |
 | T5 | Local inference performance measurement | Not started; NOT RUN | — |
 | T6 | Windows PR CI | Not started | — |
 | T7 | README, measurement record, English walkthrough | Pending | — |
@@ -102,10 +102,11 @@ bundled reading fonts`).
   pill, frame or background. Real controls keep affordances and keyboard focus.
 - Pending/error/result states, whitespace-preserving diagnostic output, measured metrics
   only, and unavailable fields labelled.
-- Frontend tests: 27 passed in 4 files, covering view/panel toggles, OS theme default, saved
+- Frontend tests: 31 passed in 4 files, covering view/panel toggles, OS theme default, saved
   preference, explicit selection, persistence, pre-paint reload, the pre-paint storage
-  fallback, the cardless CSS rule, the boxless selected-navigation rule, the native window
-  controls and diagnostic states.
+  fallback, the cardless CSS rule, the boxless selected-navigation and hover rules, the
+  non-color rail cue, the browser-without-bridge render, the native window controls and
+  diagnostic states.
 - Commit `e618962` removes the native title bar (`decorations: false`), makes the top header
   the draggable title region with real minimize, maximize/restore and close controls, and
   marks workspace selection with typography only. The scoped handoff is
@@ -140,7 +141,9 @@ Fresh English captures from the running Tauri WebView, 2026-12-08:
 
 Theme controls: [dark](evidence/ui-theme-settings-dark-960x640.png),
 [light](evidence/ui-theme-settings-light-960x640.png). Native frameless capture:
-[ui-frameless-native-960x640.png](evidence/ui-frameless-native-960x640.png).
+[ui-frameless-native-960x640.png](evidence/ui-frameless-native-960x640.png). Browser
+preview without the Tauri bridge:
+[ui-browser-preview-960x640.png](evidence/ui-browser-preview-960x640.png).
 
 The captures show real command data: schema v1, WAL, FTS5, Ollama reachable and
 `qwen3.5:4b` installed, with readiness and sections rendered as plain text. The three
@@ -164,8 +167,8 @@ history and are not current English evidence.
 
 ## Quality gates actually run
 
-Command: `2026-12-08` after the frameless-titlebar change. Full log:
-`D:\DevTools\Logs\M1-chrome-gates-20261208.txt`.
+Command: `2026-12-14` after the M1-UI-03 to M1-UI-05 fixes. Full log:
+`D:\DevTools\Logs\M1-ui0305-gates-20261214.txt`.
 
 | Command | Result | Actual summary |
 | --- | --- | --- |
@@ -174,7 +177,7 @@ Command: `2026-12-08` after the frameless-titlebar change. Full log:
 | `cargo test --workspace` | PASS | 48 tests, 0 failed |
 | `npm run lint` | PASS | exit 0 |
 | `npm run typecheck` | PASS | exit 0 |
-| `npm test` | PASS | 4 files, 27 tests |
+| `npm test` | PASS | 4 files, 31 tests |
 | `npm run build` | PASS | Vite 7.3.8, 35 modules |
 
 `npm test` is additional to the six prescribed gates.
