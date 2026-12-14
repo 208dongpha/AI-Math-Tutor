@@ -124,7 +124,27 @@ flash. Use semantic CSS variables, not a theme or i18n dependency.
 - Codex independently reviews visuals and behavior. No self-approval. Report the visible
   slice through Herdr `w3:p17`.
 
-## 7. Historical notes
+## 7. Mathematical typography (Owner addition)
+
+- Render mathematical content in the diagnostic response with the spec-chosen **KaTeX**
+  (`0.19.1`, official `renderToString` API), not custom Unicode substitutions and not a
+  hand-written algebra parser.
+- Support explicit inline and display delimiters: `\(...\)` and `\[...\]` as the preferred
+  form, plus the existing `$...$` and `$$...$$` output. Preserve surrounding English prose.
+- Treat model output as untrusted. Use `trust: false`, no raw HTML, no external links and no
+  automatic execution. Malformed, incomplete, unsupported or oversized formulas fall back
+  to readable literal text.
+- Bound the work: input length, formula length, formula count, `maxExpand` and `maxSize`.
+  Long or hostile input must not hang the interface.
+- Emit accessible MathML alongside visual rendering (`output: "htmlAndMathml"`).
+- Keep the monochrome themes and narrow layouts: inline formulas stay in the text flow;
+  display formulas may scroll horizontally but must not be clipped.
+- The diagnostic prompt asks the model for the preferred delimiters. The transported prompt
+  is covered by the adapter test. Historical T5 measurements used the earlier prompt and
+  remain recorded as measured.
+- Rendering does not verify mathematical correctness.
+
+## 8. Historical notes
 
 - The original contract used a charcoal palette and a Cursor-like multi-panel reference;
   the Owner then chose a navy identity, and on 2026-12-08 asked to change the blue back to

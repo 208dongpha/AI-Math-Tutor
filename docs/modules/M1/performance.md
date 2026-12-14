@@ -4,6 +4,11 @@ Date: 2026-12-14 (UTC timestamps below).
 Executor: DeepSeek V4.1 Flash 1017, Developer and QA.
 Status: measured on the host actually used. This is not M1 sign-off.
 
+These figures were measured with the pre-math diagnostic prompt recorded below. The later
+KaTeX feature changes the prompt to request LaTeX delimiters; these historical raw results
+and figures are preserved unchanged and must not be presented as output from the new
+prompt.
+
 ## Host and runtime
 
 | Field | Value |
