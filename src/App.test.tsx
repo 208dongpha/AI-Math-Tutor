@@ -1,5 +1,4 @@
 import { invoke } from "@tauri-apps/api/core";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -15,27 +14,38 @@ vi.mock("@tauri-apps/api/core", () => ({
   invoke: vi.fn(),
 }));
 
-vi.mock("@tauri-apps/api/window", () => {
-  const api = {
-    minimize: vi.fn(() => Promise.resolve()),
-    toggleMaximize: vi.fn(() => Promise.resolve()),
-    close: vi.fn(() => Promise.resolve()),
-    isMaximized: vi.fn(() => Promise.resolve(false)),
-    onResized: vi.fn(() => Promise.resolve(() => undefined)),
-  };
-  return { getCurrentWindow: () => api };
-});
+const windowMock = vi.hoisted(() => ({
+  minimize: vi.fn(() => Promise.resolve()),
+  toggleMaximize: vi.fn(() => Promise.resolve()),
+  close: vi.fn(() => Promise.resolve()),
+  isMaximized: vi.fn(() => Promise.resolve(false)),
+  onResized: vi.fn(() => Promise.resolve(() => undefined)),
+}));
+
+vi.mock("@tauri-apps/api/window", () => ({
+  getCurrentWindow: () => {
+    if (!("__TAURI_INTERNALS__" in window)) {
+      throw new Error(
+        "Tauri window API is unavailable outside the desktop bridge",
+      );
+    }
+    return windowMock;
+  },
+}));
 
 const invokeMock = vi.mocked(invoke);
-const windowApi = getCurrentWindow();
 
 beforeEach(() => {
-  vi.mocked(windowApi.minimize).mockClear();
-  vi.mocked(windowApi.toggleMaximize).mockClear();
-  vi.mocked(windowApi.close).mockClear();
-  vi.mocked(windowApi.onResized).mockClear();
-  vi.mocked(windowApi.isMaximized).mockReset();
-  vi.mocked(windowApi.isMaximized).mockResolvedValue(false);
+  Object.defineProperty(window, "__TAURI_INTERNALS__", {
+    configurable: true,
+    value: {},
+  });
+  windowMock.minimize.mockClear();
+  windowMock.toggleMaximize.mockClear();
+  windowMock.close.mockClear();
+  windowMock.onResized.mockClear();
+  windowMock.isMaximized.mockReset();
+  windowMock.isMaximized.mockResolvedValue(false);
 });
 
 const healthyDatabase: DatabaseHealth = {
@@ -317,18 +327,18 @@ describe("App shell", () => {
     const close = screen.getByRole("button", { name: "Close window" });
 
     await user.click(minimize);
-    expect(windowApi.minimize).toHaveBeenCalledTimes(1);
+    expect(windowMock.minimize).toHaveBeenCalledTimes(1);
 
     await user.click(maximize);
-    expect(windowApi.toggleMaximize).toHaveBeenCalledTimes(1);
+    expect(windowMock.toggleMaximize).toHaveBeenCalledTimes(1);
 
     await user.click(close);
-    expect(windowApi.close).toHaveBeenCalledTimes(1);
+    expect(windowMock.close).toHaveBeenCalledTimes(1);
   });
 
   it("shows a restore control while the window is maximized", async () => {
     const user = userEvent.setup();
-    vi.mocked(windowApi.isMaximized).mockResolvedValue(true);
+    windowMock.isMaximized.mockResolvedValue(true);
 
     render(<App />);
 
@@ -337,7 +347,7 @@ describe("App shell", () => {
     });
     await user.click(restore);
 
-    expect(windowApi.toggleMaximize).toHaveBeenCalledTimes(1);
+    expect(windowMock.toggleMaximize).toHaveBeenCalledTimes(1);
   });
 
   it("makes the topbar a drag region", async () => {
@@ -349,6 +359,19 @@ describe("App shell", () => {
         .getByRole("button", { name: "Close window" })
         .hasAttribute("data-tauri-drag-region"),
     ).toBe(false);
+  });
+
+  it("renders without the Tauri bridge and hides native window actions", async () => {
+    Reflect.deleteProperty(window, "__TAURI_INTERNALS__");
+    render(<App />);
+
+    expect(
+      await screen.findByRole("heading", { name: "Overview" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Minimize window" }),
+    ).toBeNull();
+    expect(windowMock.isMaximized).not.toHaveBeenCalled();
   });
 });
 

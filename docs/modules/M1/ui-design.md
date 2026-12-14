@@ -87,8 +87,10 @@ flash. Use semantic CSS variables, not a theme or i18n dependency.
 - Status text, eyebrow captions, M1 badges and other text labels are plain typography with
   semantic color. No pill/chip outline, border, background or decorative dot around text.
 - The selected workspace navigation item is marked typographically: no fill, border,
-  radius or shadow around the row. Use text weight/color and keep `aria-current="page"`;
-  hover and focus-visible affordances remain.
+  radius or shadow around the row at rest or on hover. Use text weight/color and keep
+  `aria-current="page"`; hover and focus-visible affordances remain.
+- The compact rail cannot show text, so its selected icon must add a non-color cue: a
+  heavier stroke (and `aria-current="page"`), not color alone. Rail hover is unboxed too.
 - Real buttons and inputs keep a clear affordance and keyboard-visible focus. Layout
   separators between stacked sections, window chrome and row separators inside lists remain
   allowed; they are not content cards or label frames.

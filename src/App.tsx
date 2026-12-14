@@ -32,6 +32,7 @@ import {
   formatNumber,
   formatRate,
 } from "./messages";
+import { hasTauriBridge } from "./runtime";
 import {
   THEMES,
   applyTheme,
@@ -142,6 +143,10 @@ function StatusPill({ label, tone }: { label: string; tone: Tone }) {
 }
 
 function WindowControls({ maximized }: { maximized: boolean }) {
+  if (!hasTauriBridge()) {
+    return null;
+  }
+
   const appWindow = getCurrentWindow();
 
   return (
@@ -600,6 +605,10 @@ export default function App() {
   }, [theme]);
 
   useEffect(() => {
+    if (!hasTauriBridge()) {
+      return;
+    }
+
     const appWindow = getCurrentWindow();
     let disposed = false;
     let unlisten: (() => void) | undefined;

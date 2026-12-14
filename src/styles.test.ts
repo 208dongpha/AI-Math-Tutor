@@ -41,4 +41,16 @@ describe("cardless content layout", () => {
     '.nav-button[aria-current="page"]',
     '.rail__button[aria-current="page"]',
   ])("%s marks selection without a box", expectNoFrame);
+
+  it.each([".nav-button:hover", ".rail__button:hover"])(
+    "%s keeps hover unboxed",
+    expectNoFrame,
+  );
+
+  it("gives the compact rail selection a non-color cue", () => {
+    const declarations = declarationsFor(
+      '.rail__button[aria-current="page"] svg',
+    );
+    expect(declarations).toMatch(/stroke-width\s*:/);
+  });
 });
