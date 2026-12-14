@@ -86,7 +86,7 @@ M1 needs a bounded diagnostic prompt and a complete text response. Parse the ups
 ## 5. Ollama protocol and performance
 
 1. `GET /api/tags` checks connectivity and installed model names/digests. Distinguish an unreachable service from a reachable service missing the selected model.
-2. `POST /api/chat` sends messages with `stream: true`. Use a fixed, non-sensitive diagnostic prompt and fixed seed/settings; record them. Check model support before changing thinking options.
+2. `POST /api/chat` sends messages with `stream: true`. Use a fixed, non-sensitive diagnostic prompt and fixed seed/settings; record them. Check model support before changing thinking options. The approved qwen3.5 models default thinking on; the adapter sends `think: false` after confirming the model advertises that level, so the bounded token budget produces visible content.
 3. Decode newline-delimited JSON across arbitrary byte boundaries, including split UTF-8. The first nonempty `message.content` frame determines first-content latency at the Rust boundary. This measures receipt, not browser paint time. Headers, thinking-only output and empty frames do not.
 4. Require terminal `done: true`. An upstream error object, including one on HTTP 200, is an error. EOF without completion is a protocol failure.
 5. From the final frame calculate tokens/second as `eval_count * 1_000_000_000 / eval_duration`. Missing counters or zero duration produce an absent value. Measure elapsed times with a monotonic clock.

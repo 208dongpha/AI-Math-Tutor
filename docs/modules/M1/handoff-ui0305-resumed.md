@@ -90,7 +90,12 @@ Settings row:
 | Theme | Nav hover border | Hover background | Hover shadow | Rail selected stroke | Other rail stroke |
 | --- | --- | --- | --- | --- | --- |
 | Dark | 0px | transparent | none | 3px | 1.8px |
-| Light | 0px | transparent | none | 3px | 1.8px |
+| Light | 0px | transparent | none | 2.6px | 1.8px |
+
+The light sample was captured before the style settled at the final value; the submitted
+light log records 2.6px, which is still above the 1.8px unselected stroke and supports the
+required non-color cue. A later recapture measured 3px in both themes. This is an evidence
+note, not a product change.
 
 Logs: `D:\DevTools\Logs\m1-hover-rail-dark.json`,
 `D:\DevTools\Logs\m1-hover-rail-light.json`. The selected rail item has

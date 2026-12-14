@@ -1,8 +1,8 @@
 Module: M1
 State: BUILD
-Next actor: Owner / Tech Lead, scoped review complete; remaining M1 work awaits resumption
+Next actor: Architect and Reviewer (Codex), scoped review of T5 commits e4f1bac and b273bbd
 Branch: main (Owner-authorized M1 exception; see AGENTS.md section 5)
-Notes: Codex accepted M1-UI-03 through M1-UI-05 at 51db1da/f5b9125 on 2026-12-14. Review records a minor light-theme measurement discrepancy. T5/T6/T7 remain stopped under the current scoped instruction; M1 is not DONE.
+Notes: T5 is measured through the real Rust/Tauri path with the installed qwen3.5:4b and simultaneous RAM sampling; handoff-t5.md and performance.md record the evidence. After review: math typography feature (KaTeX), then T6 CI, T7 walkthrough and failure-path QA. M1 is not DONE.
 
 Handoff:
 - Canonical spec: docs/spec/AI_TUTOR_SPEC.md, copied unchanged from the supplied root file.
@@ -15,13 +15,13 @@ Limitations:
 - Rust/Cargo execute from D; Ollama is installed on D. vswhere reports Build Tools complete, QA confirmed cl.exe/SDK/no reboot, and a probe rustc compile succeeded.
 - The Tauri/React scaffold is committed at 6c87376; generated Tauri schemas were untracked at 408ca63. Checkpoint validation is recorded in checkpoint-verification.md. These checks do not establish complete M1 acceptance.
 - The previous provider quota interruption led to a saved checkpoint. On 2026-12-08 the Owner revoked the wait instruction and assigned DeepSeek both development and QA execution. Codex remains independent Reviewer; no additional AI agent is assigned.
-- Ollama now runs with model storage confirmed on D; qwen3.5:4b is installed. No live inference or performance measurement has run.
+- Ollama runs with model storage on D; qwen3.5:4b is installed. Live inference was measured on 2026-12-14 through the real Tauri command path; see performance.md and handoff-t5.md.
 - The Owner superseded the navy identity with a fully monochrome black-white palette. The current contract is docs/modules/M1/ui-design.md; the scoped handoff is handoff-2026-12-08-theme.md.
 - Dark/Light themes, local persistence, OS default, pre-paint application, bundled Inter/Source Serif 4 fonts, cardless content, frameless status/label text and real command data were verified in the native WebView at 720x480, 960x640 and 1440x900. Evidence is in docs/modules/M1/evidence/ and the verify log D:\DevTools\Logs\m1-theme-verify.json.
-- `cargo test --workspace` passed 48 tests and `npm test` passed 31 tests in 4 files; all six gates plus the frontend test command exited 0 on 2026-12-14. Log: D:\DevTools\Logs\M1-ui0305-gates-20261214.txt.
-- Browser preview without the Tauri bridge renders the neutral shell and hides native window actions; evidence is docs/modules/M1/evidence/ui-browser-preview-960x640.png. Both themes show unboxed nav hover and a 3px selected rail stroke (1.8px otherwise).
-- The screenshots show readiness only. No live model generation, tokens/second, first-content latency or sampled RAM has run.
+- `cargo test --workspace` passed 49 tests and `npm test` passed 31 tests in 4 files; all six gates plus the frontend test command exited 0 on 2026-12-14. Log: D:\DevTools\Logs\M1-t5-gates-20261214.txt.
+- Browser preview without the Tauri bridge renders the neutral shell and hides native window actions; evidence is docs/modules/M1/evidence/ui-browser-preview-960x640.png. Both themes show unboxed nav hover; the selected rail stroke measured 3px dark and 2.6px light against 1.8px unselected (later recapture: 3px in both).
+- The live result capture shows a real qwen3.5:4b response and measured metrics; raw output is recorded in D:\DevTools\Logs\m1-t5-live-run.json.
 - Windows UIA exposed the WebView but not inner content; keyboard traversal, focus order and screen-reader content were not manually verified.
-- Live inference and performance evidence (T5), Windows PR CI (T6) and the English module walkthrough (T7) remain unfinished or NOT RUN.
+- Math typography (KaTeX) is the next authorized UI feature after T5 review. Windows PR CI (T6), the English walkthrough (T7) and remaining failure-path QA are unfinished or NOT RUN.
 - Tools/caches/models belong on D; the Owner permits mandatory Windows shared Build Tools/SDK components on C.
 - Independent QA, independent review and Owner final acceptance are still required. main does not make M1 DONE.
