@@ -5,6 +5,7 @@ Developer and QA executor: DeepSeek V4.1 Flash 1017.
 Coordinator and independent reviewer: Codex.
 Branch: `main` (Owner-authorized M1 exception).
 Feature commit: `992b5d6` (`feat(ui): render bounded katex math in diagnostics`).
+Delimiter fix: `6b460f7` (`fix(math): scan delimiters with escape parity`).
 State: BUILD. Scoped handoff for independent review; not M1 sign-off.
 
 ## Owner requirement implemented
@@ -39,9 +40,36 @@ math checker, a general Markdown framework or a custom algebra parser.
   includes both delimiters and the personal-data instruction. Historical T5 measurements
   used the earlier prompt and remain recorded unchanged.
 
+## MATH-R01 correction
+
+Codex reproduced a splitter bug: `Cost $\text{Price \$5}$ after.` closed at the escaped
+`\$` and truncated the formula. `6b460f7` replaces the raw `indexOf` closing lookup with a
+bounded escape-aware scan:
+
+- A closing delimiter must not be escaped (odd backslash parity). The first character of
+  `\)`, `\]`, `$` or `$$` carries the parity.
+- Opening delimiters use the same parity check, so `\\(` and `\\[` in prose stay literal.
+- A rejected matched span (empty or oversized) is skipped whole, so delimiters inside it
+  are not reparsed; a later valid formula still renders.
+- The scanner remains a delimiter scanner, not a TeX or algebra parser.
+
+Regression tests cover escaped dollars inside inline and display dollar math, escaped
+backslash delimiters in prose, an oversized rejected span followed by a valid formula, and
+an empty rejected span followed by a valid formula. The actual splitter now returns one
+math segment with value `\text{Price \$5}` for the reviewer's reproduction.
+
+### Long inline formula at narrow width
+
+A direct WebView probe at 720x480 inserted a long inline KaTeX formula
+(`x_1 + ... + x_20 = \frac{...}{...}`). It wrapped onto two line boxes: bounding width
+588 px, height 47 px, output width 614/614 px, page horizontal overflow false. No CSS
+change was needed. Evidence:
+[ui-math-long-inline-720x480.png](evidence/ui-math-long-inline-720x480.png), probe record
+`D:\DevTools\Logs\m1-long-inline.json`.
+
 ## Behavioral tests
 
-Frontend: 52 tests in 6 files (was 31 in 4).
+Frontend: 58 tests in 6 files (was 31 in 4).
 
 - `src/math.test.ts` covers mixed prose, `\(...\)`, `$...$`, `\[...\]`, `$$...$$`,
   unmatched and empty delimiters, escaped dollars, oversized formulas, oversized input and
@@ -70,13 +98,15 @@ Captures:
 - [ui-math-dark-960x640.png](evidence/ui-math-dark-960x640.png)
 - [ui-math-light-960x640.png](evidence/ui-math-light-960x640.png)
 - [ui-math-narrow-720x480.png](evidence/ui-math-narrow-720x480.png)
+- [ui-math-long-inline-720x480.png](evidence/ui-math-long-inline-720x480.png)
 
 Raw capture record: `D:\DevTools\Logs\m1-math-capture.json`.
 
 ## Quality gates
 
-All six AGENTS gates plus `npm test` exited 0 on 2026-12-14. Log:
-`D:\DevTools\Logs\M1-math-gates-20261214.txt`.
+All six AGENTS gates plus `npm test` exited 0 on 2026-12-14 after the delimiter correction.
+Logs: `D:\DevTools\Logs\M1-math-fix-gates-20261214.txt` (final) and
+`D:\DevTools\Logs\M1-math-gates-20261214.txt` (first feature pass).
 
 | Command | Result |
 | --- | --- |
@@ -85,7 +115,7 @@ All six AGENTS gates plus `npm test` exited 0 on 2026-12-14. Log:
 | `cargo test --workspace` | PASS, 49 tests, 0 failed |
 | `npm run lint` | PASS |
 | `npm run typecheck` | PASS |
-| `npm test` | PASS, 6 files, 52 tests |
+| `npm test` | PASS, 6 files, 58 tests |
 | `npm run build` | PASS, KaTeX fonts bundled locally |
 
 ## Limitations
