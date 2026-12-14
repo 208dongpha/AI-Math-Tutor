@@ -2,13 +2,63 @@
 
 A local-first adaptive math tutor with verified grading. When a student gets stuck, it looks for the **missing prerequisite** and reteaches it using the student's own study material.
 
-> **Status:** M1 foundation work is in progress. The Tauri/React shell, SQLite storage, local Ollama adapter and desktop commands are implemented; live inference and performance evidence, CI, the English walkthrough and independent review remain unfinished. See the [active handoff](docs/modules/M1/active-handoff.md). The features below describe the target design.
+> **Status:** M1 foundation is implemented and awaiting final review/sign-off. The
+> Tauri/React shell, SQLite storage, local Ollama adapter, live diagnostic, performance
+> record, KaTeX presentation and Windows CI are in place. The features below describe the
+> target product; math grading, practice, learner modelling, retrieval and MCP belong to
+> later modules and are **not** implemented in M1. See the
+> [M1 walkthrough](docs/modules/M1/walkthrough.md),
+> [performance record](docs/modules/M1/performance.md) and
+> [test report](docs/modules/M1/test-report.md).
 
 ## Overview
 
 The first chapter is **single-variable derivatives**. A student who keeps failing chain-rule exercises may actually be struggling with the power rule. The tutor tests that hypothesis by walking a prerequisite graph.
 
-## Features
+## Run the M1 foundation
+
+Requirements: Windows 10/11 with WebView2, Node 24, stable Rust with `rustfmt` and
+`clippy`, and Ollama 0.40 or newer with `qwen3.5:4b` pulled.
+
+```powershell
+npm ci
+npm run tauri -- dev
+```
+
+Useful commands:
+
+```powershell
+cargo fmt --all -- --check
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo test --locked --workspace
+npm run lint
+npm run typecheck
+npm test
+npm run build
+powershell -ExecutionPolicy Bypass -File scripts\measure-m1-ram.ps1 -SelfTest
+```
+
+Environment and local services:
+
+- `TUTOR_DB_PATH` overrides the SQLite file. A relative path resolves from the working
+  directory. An empty value is a configuration error, not a request for the default path.
+  Without it the database is created at
+  `%LOCALAPPDATA%\ai-math-tutor\tutor.sqlite3`.
+- The Ollama endpoint is fixed at `http://127.0.0.1:11434`. The app never starts,
+  downloads or replaces a model and never sends data to a cloud service.
+- Live diagnostic: start Ollama, `ollama pull qwen3.5:4b`, open the app, then select
+  **Run diagnostic** in Overview. Measured tokens/second, time to first text and sampled
+  RAM are recorded in [performance.md](docs/modules/M1/performance.md).
+- Memory sampling helper: `scripts\measure-m1-ram.ps1` while a diagnostic is running.
+
+Stable error codes returned at the Tauri boundary include `INVALID_CONFIG`, `INVALID_INPUT`,
+`DB_OPEN_FAILED`, `DB_CORRUPT`, `DB_BUSY`, `DB_SCHEMA_UNSUPPORTED`, `OLLAMA_UNAVAILABLE`,
+`MODEL_MISSING`, `LLM_TIMEOUT`, `LLM_PROTOCOL_ERROR` and `LLM_REQUEST_FAILED`. The interface
+maps them to English guidance; raw upstream bodies and stack traces are never displayed.
+
+## Target design (later modules)
+
+These are planned capabilities, not part of the M1 foundation:
 
 - **Verified grading:** math code, not the LLM, decides whether an answer is right
 - **Guided input:** product, quotient and chain rule parts are checked one by one
@@ -112,12 +162,13 @@ flowchart LR
 
 ```
 ai-tutor/
-├── crates/
-│   ├── tutor-core/     # math, diagnosis, student model, retrieval, storage
-│   └── tutor-cli/      # JSON command-line interface
-├── mcp/server.py       # FastMCP server
-├── src-tauri/          # Tauri commands
-├── src/                # React frontend
-├── content/            # concept graph and exercises
-└── eval/               # evaluation data and scripts
+├── crates/tutor-core/  # M1 storage, config, Ollama adapter and metrics
+├── src-tauri/          # Tauri shell, managed state and thin commands
+├── src/                # React interface, themes and KaTeX presentation
+├── docs/               # specification and module evidence
+├── scripts/            # local RAM sampling helper
+└── .github/workflows/  # Windows CI
 ```
+
+Planned later-module directories such as `tutor-cli/`, `mcp/`, `content/` and `eval/` are
+not present yet.
