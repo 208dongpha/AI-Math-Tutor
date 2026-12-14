@@ -145,6 +145,9 @@ impl OllamaClient {
         let client = reqwest::Client::builder()
             .connect_timeout(config.connect_timeout)
             .redirect(reqwest::redirect::Policy::none())
+            // Never inherit a system proxy: the local-only guarantee must not
+            // depend on proxy environment/registry configuration.
+            .no_proxy()
             .build()
             .map_err(|_| LlmError::RequestFailed)?;
 
@@ -429,7 +432,14 @@ fn validate_base_url(base_url: &str) -> Result<(), LlmError> {
     }
 
     let host = url.host_str().unwrap_or_default();
-    let loopback = host == "localhost" || host == "::1" || host.starts_with("127.");
+    let host = host
+        .strip_prefix('[')
+        .and_then(|value| value.strip_suffix(']'))
+        .unwrap_or(host);
+    let loopback = host.eq_ignore_ascii_case("localhost")
+        || host
+            .parse::<std::net::IpAddr>()
+            .is_ok_and(|address| address.is_loopback());
     if !loopback {
         return Err(LlmError::InvalidInput(
             "the Ollama endpoint must be loopback only".to_owned(),

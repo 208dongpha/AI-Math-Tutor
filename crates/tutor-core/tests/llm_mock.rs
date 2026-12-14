@@ -172,6 +172,25 @@ async fn transient_500_is_retried_once_and_uses_only_the_successful_attempt() {
 }
 
 #[tokio::test]
+async fn invalid_json_frame_is_protocol_error_without_retry() {
+    let body = format!("{}{}", support::content_frame("partial"), "{\"broken\":\n");
+    let server = support::MockServer::start(vec![support::MockResponse::json(200, body)]);
+    let client = support::test_client(&server, Duration::from_secs(5));
+
+    let error = client
+        .generate(GenerationRequest {
+            model: "qwen3.5:4b".to_owned(),
+            prompt: "diagnostic".to_owned(),
+        })
+        .await
+        .expect_err("invalid JSON frame must fail");
+
+    assert_eq!(error, LlmError::Protocol);
+    assert_eq!(error.code(), "LLM_PROTOCOL_ERROR");
+    assert_eq!(server.requests(), 1, "protocol errors must not retry");
+}
+
+#[tokio::test]
 async fn retry_ceiling_stops_after_two_server_errors() {
     let server = support::MockServer::start(vec![
         support::MockResponse::json(500, "{\"error\":\"first\"}\n"),
@@ -289,15 +308,59 @@ async fn timeout_discards_partial_output_and_retries_once() {
     assert_eq!(server.requests(), 2);
 }
 
-#[tokio::test]
-async fn non_loopback_endpoint_is_rejected() {
-    let error = OllamaClient::with_config(OllamaConfig {
-        base_url: "http://example.com:11434".to_owned(),
+fn constructor_result(base_url: &str) -> Result<OllamaClient, LlmError> {
+    OllamaClient::with_config(OllamaConfig {
+        base_url: base_url.to_owned(),
         connect_timeout: Duration::from_secs(1),
         request_deadline: Duration::from_secs(1),
     })
-    .expect_err("remote endpoint must be rejected");
+}
 
+#[test]
+fn loopback_constructor_accepts_numeric_loopback_and_exact_localhost() {
+    for url in [
+        "http://127.0.0.1:11434",
+        "http://[::1]:11434",
+        "http://localhost:11434",
+    ] {
+        assert!(
+            constructor_result(url).is_ok(),
+            "loopback URL must be accepted: {url}"
+        );
+    }
+}
+
+#[test]
+fn loopback_constructor_rejects_prefixed_and_external_hosts() {
+    for url in [
+        "http://127.attacker.example:11434",
+        "http://127.0.0.1.evil:11434",
+        "http://example.com:11434",
+        "http://10.0.0.1:11434",
+        "http://0.0.0.0:11434",
+        "http://[2001:db8::1]:11434",
+    ] {
+        let error = constructor_result(url).expect_err("external host must be rejected");
+        assert_eq!(error.code(), "INVALID_INPUT", "{url}");
+    }
+}
+
+#[test]
+fn loopback_constructor_rejects_credentials_and_disallowed_schemes() {
+    for url in [
+        "http://user:pass@127.0.0.1:11434",
+        "http://user@127.0.0.1:11434",
+        "https://127.0.0.1:11434",
+        "ftp://127.0.0.1:11434",
+    ] {
+        let error = constructor_result(url).expect_err("unsafe URL must be rejected");
+        assert_eq!(error.code(), "INVALID_INPUT", "{url}");
+    }
+}
+
+#[tokio::test]
+async fn non_loopback_endpoint_is_rejected() {
+    let error = constructor_result("http://example.com:11434").expect_err("remote endpoint");
     assert_eq!(error.code(), "INVALID_INPUT");
     assert_eq!(OLLAMA_BASE_URL, "http://127.0.0.1:11434");
 }
