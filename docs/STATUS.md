@@ -1,8 +1,8 @@
 Module: M1
 State: BUILD
-Next actor: Architect and Reviewer (Codex), scoped review of T6 Windows CI at 9dd300b
+Next actor: Developer and QA (DeepSeek), T7 walkthrough and final M1 verification report
 Branch: main (Owner-authorized M1 exception; see AGENTS.md section 5)
-Notes: The Windows workflow ran successfully for SHA 9dd300b (run 49224451392) with all six gates, frontend tests and the RAM sampler self-test. handoff-t6.md records the run. After review: T7 walkthrough and remaining failure-path QA. CPU-only validation remains NOT RUN; M1 is not DONE.
+Notes: Codex accepted T6 after independently checking run 49224451392 and every successful step for SHA 9dd300b. Continue T7 English walkthrough, README verification and per-criterion/failure-path QA, then independent final review. M1 is not DONE.
 
 Handoff:
 - Canonical spec: docs/spec/AI_TUTOR_SPEC.md, copied unchanged from the supplied root file.
