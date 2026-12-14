@@ -1,8 +1,8 @@
 Module: M1
 State: BUILD
-Next actor: Developer and QA (DeepSeek), T6 Windows continuous integration
+Next actor: Architect and Reviewer (Codex), scoped review of T6 Windows CI at 9dd300b
 Branch: main (Owner-authorized M1 exception; see AGENTS.md section 5)
-Notes: Codex accepted MATH-R01 at 6b460f7/d5fe961 and independently reran 58 frontend tests. Continue T6 Windows CI, followed by T7 walkthrough and remaining failure-path QA. CPU-only validation remains NOT RUN; M1 is not DONE.
+Notes: The Windows workflow ran successfully for SHA 9dd300b (run 49224451392) with all six gates, frontend tests and the RAM sampler self-test. handoff-t6.md records the run. After review: T7 walkthrough and remaining failure-path QA. CPU-only validation remains NOT RUN; M1 is not DONE.
 
 Handoff:
 - Canonical spec: docs/spec/AI_TUTOR_SPEC.md, copied unchanged from the supplied root file.
@@ -24,6 +24,6 @@ Limitations:
 - Browser preview without the Tauri bridge renders the neutral shell and hides native window actions; evidence is docs/modules/M1/evidence/ui-browser-preview-960x640.png. Both themes show unboxed nav hover; the selected rail stroke measured 3px dark and 2.6px light against 1.8px unselected (later recapture: 3px in both).
 - The live result capture shows a real qwen3.5:4b response and measured metrics; raw output is recorded in D:\DevTools\Logs\m1-t5-live-run.json.
 - Windows UIA exposed the WebView but not inner content; keyboard traversal, focus order and screen-reader content were not manually verified.
-- KaTeX typography is implemented and awaiting review. Windows PR CI (T6), the English walkthrough (T7) and remaining failure-path QA are unfinished or NOT RUN. Historical T5 measurements used the earlier prompt and remain unchanged.
+- KaTeX typography is accepted. Windows CI (T6) passed on GitHub Actions for 9dd300b: https://github.com/208dongpha/AI-Math-Tutor/actions/runs/49224451392. The English walkthrough (T7) and remaining failure-path QA are unfinished or NOT RUN. Historical T5 measurements used the earlier prompt and remain unchanged.
 - Tools/caches/models belong on D; the Owner permits mandatory Windows shared Build Tools/SDK components on C.
 - Independent QA, independent review and Owner final acceptance are still required. main does not make M1 DONE.
