@@ -1,5 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -226,6 +232,37 @@ describe("App shell", () => {
     expect(within(result).getByText("50 tokens/second")).toBeInTheDocument();
     expect(within(result).getByText("0 ms")).toBeInTheDocument();
     expect(within(result).getByText("1,200 ms")).toBeInTheDocument();
+  });
+
+  it("renders diagnostic math through KaTeX with MathML", async () => {
+    const user = userEvent.setup();
+    invokeMock.mockImplementation((command: string) => {
+      if (command === "get_database_health") {
+        return Promise.resolve(healthyDatabase);
+      }
+      if (command === "get_ollama_status") {
+        return Promise.resolve(readyOllama);
+      }
+      if (command === "run_llm_diagnostic") {
+        return Promise.resolve({
+          ...successfulResult,
+          text: "The derivative \\(x^2\\) is \\(2x\\).",
+        });
+      }
+      return Promise.reject(new Error(`unexpected command: ${command}`));
+    });
+
+    render(<App />);
+    expect(await screen.findByText("Ready")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Run diagnostic" }));
+
+    await waitFor(() => {
+      const output = document.querySelector(".diagnostic-output");
+      expect(output?.querySelector(".katex")).not.toBeNull();
+      expect(output?.querySelector("math")).not.toBeNull();
+      expect(output?.textContent).toContain("The derivative");
+    });
   });
 
   it("maps a diagnostic error to safe English guidance", async () => {

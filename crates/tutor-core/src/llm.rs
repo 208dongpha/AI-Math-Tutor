@@ -23,8 +23,7 @@ pub const SUPPORTED_MODELS: [&str; 2] = ["qwen3.5:4b", "qwen3.5:9b"];
 /// Fixed loopback endpoint used by the desktop application.
 pub const OLLAMA_BASE_URL: &str = "http://127.0.0.1:11434";
 /// Fixed, non-sensitive diagnostic prompt.
-pub const DIAGNOSTIC_PROMPT: &str =
-    "Explain in two short sentences why the derivative of x^2 is 2x. Do not include personal data.";
+pub const DIAGNOSTIC_PROMPT: &str = "Explain in two short sentences why the derivative of x^2 is 2x. Use LaTeX delimiters: \\(...\\) for inline math and \\[...\\] for one display equation. Do not include personal data.";
 
 /// Connection timeout for the HTTP client.
 pub const DEFAULT_CONNECT_TIMEOUT: Duration = Duration::from_secs(3);

@@ -659,6 +659,35 @@ select:hover {
   overflow-wrap: anywhere;
 }
 
+.math-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.math-inline .katex {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  color: inherit;
+  font-size: 1.05em;
+}
+
+.math-block {
+  max-width: 100%;
+  margin: 10px 0;
+  padding-bottom: 2px;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.math-block .katex-display {
+  margin: 0;
+}
+
+.math-block .katex {
+  color: inherit;
+}
+
 .metrics {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));

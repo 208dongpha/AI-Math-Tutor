@@ -10,6 +10,7 @@ import {
   toApiError,
 } from "./api";
 import type { SupportedModel } from "./api";
+import { MathText } from "./components/MathText";
 import {
   BrandMark,
   CloseWindowIcon,
@@ -216,11 +217,15 @@ function MetricRow({ label, value }: { label: string; value: string }) {
 function DiagnosticResult({ result }: { result: GenerationResult }) {
   return (
     <div className="diagnostic-result" aria-live="polite">
-      <pre className="diagnostic-output">
-        {result.text.length > 0
-          ? result.text
-          : "(The model returned an empty response.)"}
-      </pre>
+      <div className="diagnostic-output">
+        <MathText
+          text={
+            result.text.length > 0
+              ? result.text
+              : "(The model returned an empty response.)"
+          }
+        />
+      </div>
       <dl className="metrics" aria-label="Latest run metrics">
         <MetricRow
           label="Output tokens"

@@ -99,6 +99,9 @@ async fn chat_request_disables_thinking_and_keeps_fixed_options() {
     assert_eq!(request["options"]["temperature"], 0.0);
     assert_eq!(request["options"]["num_predict"], 256);
     assert_eq!(request["messages"][0]["content"], DIAGNOSTIC_PROMPT);
+    assert!(DIAGNOSTIC_PROMPT.contains("\\("));
+    assert!(DIAGNOSTIC_PROMPT.contains("\\["));
+    assert!(DIAGNOSTIC_PROMPT.contains("Do not include personal data."));
 }
 
 #[tokio::test]
