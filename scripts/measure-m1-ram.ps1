@@ -17,7 +17,8 @@ param(
     [string]$AppProcessName = "ai-math-tutor-desktop",
     [string]$OutputPath,
     [ValidateRange(1, 600000)][int]$IntervalMs = 200,
-    [ValidateRange(1, 3600)][int]$DurationSeconds = 120
+    [ValidateRange(1, 3600)][int]$DurationSeconds = 120,
+    [switch]$SelfTest
 )
 
 $ErrorActionPreference = "Stop"
@@ -93,6 +94,49 @@ function Convert-ToMb {
     return [math]::Round($Bytes / 1MB, 1)
 }
 
+if ($SelfTest) {
+    function Assert-Equal {
+        param($Actual, $Expected, $Message)
+        if ($Actual -ne $Expected) {
+            throw "self-test failed: $Message (expected $Expected, got $Actual)"
+        }
+    }
+
+    $snapshot = @(
+        [pscustomobject]@{ ProcessId = 10; ParentProcessId = 1; Name = "ai-math-tutor-desktop.exe"; WorkingSetSize = 100 }
+        [pscustomobject]@{ ProcessId = 11; ParentProcessId = 10; Name = "msedgewebview2.exe"; WorkingSetSize = 50 }
+        [pscustomobject]@{ ProcessId = 12; ParentProcessId = 11; Name = "msedgewebview2.exe"; WorkingSetSize = 25 }
+        [pscustomobject]@{ ProcessId = 20; ParentProcessId = 1; Name = "ollama.exe"; WorkingSetSize = 40 }
+        [pscustomobject]@{ ProcessId = 21; ParentProcessId = 20; Name = "llama-server.exe"; WorkingSetSize = 2000 }
+        [pscustomobject]@{ ProcessId = 22; ParentProcessId = 20; Name = "conhost.exe"; WorkingSetSize = 10 }
+        [pscustomobject]@{ ProcessId = 30; ParentProcessId = 1; Name = "ollama app.exe"; WorkingSetSize = 30 }
+    )
+
+    $nested = @(Expand-ProcessTree -RootIds @(10, 11) -Snapshot $snapshot)
+    Assert-Equal $nested.Count 3 "nested roots must be counted once"
+    Assert-Equal (Get-SumBytes -Processes $nested) 175 "nested working set must be summed once"
+
+    $ollamaTree = @(
+        Expand-ProcessTree -RootIds @(20) -Snapshot $snapshot |
+            Where-Object { $_.Name -ieq "ollama.exe" -or $_.Name -like "llama-server*" }
+    )
+    Assert-Equal $ollamaTree.Count 2 "runner must be included and conhost/tray excluded"
+    Assert-Equal (Get-SumBytes -Processes $ollamaTree) 2040 "runner working set must be included"
+
+    $names = New-Object System.Collections.Generic.HashSet[string]
+    foreach ($process in @($snapshot | Where-Object { $_.Name -ieq "ollama.exe" })) {
+        [void]$names.Add($process.Name)
+    }
+    foreach ($process in $ollamaTree) {
+        [void]$names.Add($process.Name)
+    }
+    Assert-Equal ($names.Contains("llama-server.exe")) $true "runner name must accumulate after baseline"
+    Assert-Equal ($names.Contains("ollama.exe")) $true "server name must remain"
+
+    Write-Output "RAM sampler self-test passed: nested deduplication, runner inclusion, post-baseline name accumulation."
+    return
+}
+
 $appRoots = @()
 $appNames = New-Object System.Collections.Generic.HashSet[string]
 $ollamaNames = New-Object System.Collections.Generic.HashSet[string]
@@ -156,6 +200,7 @@ $averageIntervalMs = if ($samples -gt 0) {
 $record = [ordered]@{
     capturedAt = $startedAt.ToUniversalTime().ToString("o")
     appProcessName = $AppProcessName
+    unit = "MiB (1,048,576 bytes); legacy Mb field names use this unit"
     metric = "WorkingSetSize sum over each process tree; shared pages are counted twice"
     intervalMs = $IntervalMs
     durationSeconds = $DurationSeconds
