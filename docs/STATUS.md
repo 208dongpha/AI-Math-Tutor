@@ -1,8 +1,8 @@
 Module: M1
 State: BUILD
-Next actor: Architect and Reviewer (Codex), re-review of MATH-R01 correction in 6b460f7
+Next actor: Developer and QA (DeepSeek), T6 Windows continuous integration
 Branch: main (Owner-authorized M1 exception; see AGENTS.md section 5)
-Notes: Escape-aware delimiter scanning fixes escaped dollars inside dollar math and preserves rejected spans; a long inline formula was verified at 720x480 without CSS changes. handoff-math-typography.md records the evidence. After review: T6 CI, T7 walkthrough and remaining failure-path QA. CPU-only validation remains NOT RUN; M1 is not DONE.
+Notes: Codex accepted MATH-R01 at 6b460f7/d5fe961 and independently reran 58 frontend tests. Continue T6 Windows CI, followed by T7 walkthrough and remaining failure-path QA. CPU-only validation remains NOT RUN; M1 is not DONE.
 
 Handoff:
 - Canonical spec: docs/spec/AI_TUTOR_SPEC.md, copied unchanged from the supplied root file.

@@ -3,7 +3,17 @@
 Date: 2026-12-14.
 Reviewer: Codex.
 Scope: `992b5d6`, documentation `23a279c`, against `db802a3`.
-Verdict: changes requested for delimiter handling. No module sign-off.
+Current verdict: **Accepted after correction at `6b460f7` / `d5fe961`; MATH-R01 closed.** Historical findings remain below. No module sign-off.
+
+## Correction re-review, 2026-12-14
+
+- The closing scan now rejects escaped candidates using backslash parity; openings use the same parity check. Rejected matched spans are skipped whole and the formula-count cap leaves the remainder literal. Source remains a bounded delimiter scanner.
+- The reviewer reran the original `Cost $\text{Price \$5}$ after.` reproduction directly against `splitMathText`: it returns the intact `\text{Price \$5}` formula. The rendered-component regression now verifies KaTeX output for that input.
+- The reviewer reran `npm test` at `d5fe961`: 58 passed in six files. Reviewed the added inline/display escape, prose delimiter and rejected-span cases. `git diff --check 23a279c..d5fe961` passed.
+- Reviewed the long-inline screenshot and `D:\DevTools\Logs\m1-long-inline.json`: the supplied 720px probe shows two line boxes, 588px bounding width, output client/scroll width both 614px and no page overflow. This supports leaving CSS unchanged for the reported case; it is not a claim that every TeX expression has been tested.
+- Full Rust/frontend gate results are supplied in the Developer handoff. The reviewer did not repeat the entire gate or a new native inference run during this re-review. Historical T5 evidence remains separate.
+
+No blocker or major remains in this typography slice. KaTeX display is not mathematical correctness verification, and manual screen-reader traversal remains unverified. Next: T6 Windows CI, then T7 walkthrough and remaining module QA.
 
 ## Accepted aspects and verification
 
