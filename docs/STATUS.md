@@ -1,8 +1,8 @@
 Module: M1
-State: BUILD
-Next actor: Developer and QA (DeepSeek), T7 walkthrough and final M1 verification report
+State: REVIEW
+Next actor: Architect and Reviewer (Codex), final M1 module review of T7 and accumulated evidence
 Branch: main (Owner-authorized M1 exception; see AGENTS.md section 5)
-Notes: Codex accepted T6 after independently checking run 49224451392 and every successful step for SHA 9dd300b. Continue T7 English walkthrough, README verification and per-criterion/failure-path QA, then independent final review. M1 is not DONE.
+Notes: T7 walkthrough, README, test report and QA evidence are complete. T7 docs CI run 49226802499 passed for 4ec9347; the code CI run 49224451392 passed for 9dd300b. handoff-t7.md records evidence and explicit NOT RUN items. M1 is not DONE; no M2 before final review.
 
 Handoff:
 - Canonical spec: docs/spec/AI_TUTOR_SPEC.md, copied unchanged from the supplied root file.
@@ -24,6 +24,6 @@ Limitations:
 - Browser preview without the Tauri bridge renders the neutral shell and hides native window actions; evidence is docs/modules/M1/evidence/ui-browser-preview-960x640.png. Both themes show unboxed nav hover; the selected rail stroke measured 3px dark and 2.6px light against 1.8px unselected (later recapture: 3px in both).
 - The live result capture shows a real qwen3.5:4b response and measured metrics; raw output is recorded in D:\DevTools\Logs\m1-t5-live-run.json.
 - Windows UIA exposed the WebView but not inner content; keyboard traversal, focus order and screen-reader content were not manually verified.
-- KaTeX typography is accepted. Windows CI (T6) passed on GitHub Actions for 9dd300b: https://github.com/208dongpha/AI-Math-Tutor/actions/runs/49224451392. The English walkthrough (T7) and remaining failure-path QA are unfinished or NOT RUN. Historical T5 measurements used the earlier prompt and remain unchanged.
+- KaTeX typography is accepted. Windows CI passed for code 9dd300b (run 49224451392) and T7 docs 4ec9347 (run 49226802499). The English walkthrough, README, test report and failure-path QA are complete; CPU-only validation, full screen-reader traversal and Owner sign-off remain NOT RUN/outstanding. Historical T5 measurements used the earlier prompt and remain unchanged.
 - Tools/caches/models belong on D; the Owner permits mandatory Windows shared Build Tools/SDK components on C.
 - Independent QA, independent review and Owner final acceptance are still required. main does not make M1 DONE.
