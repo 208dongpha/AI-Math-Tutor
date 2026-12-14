@@ -4,7 +4,25 @@ Date: 2026-12-08
 Reviewer: Codex, Architect and Reviewer
 Scope: `71dd18a`, `9ec739b`, `beb6038`, `5d2bf24`
 Fixed point: `e65ba8bbbdd0c7016848fcb70973c4ecbd35e7d5`
-Current verdict: **Changes requested for the integrated title bar and navigation.** M1-UI-01 and M1-UI-02 remain closed.
+Current verdict: **Scoped UI fixes accepted at `51db1da`, documented in `f5b9125`.** M1-UI-01 through M1-UI-05 are closed. One minor evidence discrepancy is recorded below. This is not module sign-off.
+
+## Scoped re-review, 2026-12-14
+
+Reviewer: Codex. Fixed point: `9c0b7ea`; implementation: `51db1da`; handoff: `f5b9125`.
+
+- **M1-UI-03 — PASS:** Both `getCurrentWindow()` call sites are behind `hasTauriBridge()`. Browser rendering hides native controls and skips the window effect. The window mock now throws without the bridge, so the regression test exercises the original failure condition. Native minimize/maximize/restore/close tests remain. No unnecessary synchronous catch was added.
+- **M1-UI-04 — PASS:** Both navigation hover rules change color without painting a border or background. Base controls have zero borders and transparent backgrounds; the global focus-visible outline remains. The scoped CSS tests cover both hover selectors.
+- **M1-UI-05 — PASS:** The selected rail SVG has a CSS stroke-width of 3, while base icons use 1.8; aria-current remains on the controls. This supplies a non-color selection cue without a frame.
+- **Minor evidence discrepancy:** The submitted handoff says both theme logs show 3px. The actual `m1-hover-rail-dark.json` shows 3px, while `m1-hover-rail-light.json` shows 2.6px. Both exceed the unselected 1.8px, supporting the required non-color cue, but the light log does not establish an observed settled 3px. Correct the measurement table or recapture after styles settle before reusing that exact numerical claim. This does not require a product-code change or reopen M1-UI-05.
+
+Verification performed by this reviewer:
+
+- Inspected the complete scoped implementation/test diff, runtime helper, icon definitions and surrounding focus/selection rules.
+- Inspected browser-preview and compact-dark screenshots. Browser preview renders without native window buttons; compact navigation remains unboxed.
+- Read the Developer's gate log and both computed-style JSON records. The Developer reports all six gates plus npm test passed; the reviewer independently reran npm test on `f5b9125`: 31 tests passed in four files. The reviewer also ran the six gates on the pre-commit working tree earlier in this resumed session, but does not represent those earlier runs as a new execution against this committed SHA.
+- `git diff --check 9c0b7ea..f5b9125` passed.
+
+No blocker or major remains in this scoped change. No native mouse drag, keyboard traversal, screen-reader verification or live inference/performance measurement was performed by this reviewer. Native control results in the handoff are Developer-supplied evidence. T5/T6/T7 remain stopped as requested; module QA, final review and Owner acceptance remain pending. Separate README/CI/script drafts and Owner files were not modified.
 
 ## Integrated window and navigation review, 2026-12-12
 

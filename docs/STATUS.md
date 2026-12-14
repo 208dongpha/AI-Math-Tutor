@@ -1,8 +1,8 @@
 Module: M1
 State: BUILD
-Next actor: Architect and Reviewer (Codex), scoped review of the M1-UI-03 to M1-UI-05 fixes in 51db1da
+Next actor: Owner / Tech Lead, scoped review complete; remaining M1 work awaits resumption
 Branch: main (Owner-authorized M1 exception; see AGENTS.md section 5)
-Notes: Owner resumed on 2026-12-14. Commit 51db1da guards the browser runtime, removes nav hover frames and adds a non-color rail selection cue; handoff-ui0305-resumed.md records the tests and evidence. Stop for independent review before T5/T6/T7.
+Notes: Codex accepted M1-UI-03 through M1-UI-05 at 51db1da/f5b9125 on 2026-12-14. Review records a minor light-theme measurement discrepancy. T5/T6/T7 remain stopped under the current scoped instruction; M1 is not DONE.
 
 Handoff:
 - Canonical spec: docs/spec/AI_TUTOR_SPEC.md, copied unchanged from the supplied root file.
