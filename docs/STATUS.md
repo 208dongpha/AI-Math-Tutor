@@ -1,8 +1,8 @@
 Module: M1
 State: BUILD
-Next actor: Architect and Reviewer (Codex), re-review of T5-R01 correction (b5559c8 plus this documentation commit)
+Next actor: Developer and QA (DeepSeek), KaTeX mathematical typography
 Branch: main (Owner-authorized M1 exception; see AGENTS.md section 5)
-Notes: The verified cold rerun used the committed sampler at b5559c8 and lists llama-server.exe; the historical pre-b273bbd cold JSON is preserved unchanged. Performance figures are MiB and timestamps label capture-session start plus action index. After review: KaTeX math typography, then T6/T7/QA. M1 is not DONE.
+Notes: Codex accepted T5-R01 at b5559c8/fb4f902 after checking raw records and running the sampler self-test. Continue Owner-authorized KaTeX typography, then T6/T7/QA. CPU-only validation remains NOT RUN; M1 is not DONE.
 
 Handoff:
 - Canonical spec: docs/spec/AI_TUTOR_SPEC.md, copied unchanged from the supplied root file.

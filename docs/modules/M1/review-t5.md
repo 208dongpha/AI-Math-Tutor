@@ -3,7 +3,17 @@
 Date: 2026-12-14.
 Reviewer: Codex.
 Scope: `e4f1bac`, `b273bbd`, `410f4ad`, against `b5e51cf`.
-Verdict: changes requested for cold-memory evidence; protocol fix and warm evidence accepted within the limits below. Not module sign-off.
+Current verdict: **Accepted after correction at `b5559c8` / `fb4f902`. T5-R01 is closed.** Historical findings and their evidence remain below. Not module sign-off.
+
+## Re-review of T5-R01, 2026-12-14
+
+The reviewer inspected the correction diff and the new raw `m1-ram-t5-cold-rerun.json` and `m1-t5-cold-rerun-live.json` records. The RAM record names both the server and `llama-server.exe`; its 120.01-second window starting at 05:24:37.451Z contains the complete 05:24:44.178Z–05:25:36.938Z diagnostic capture session. Recorded byte values agree with the reported MiB values. The cold response reports 74 tokens, 35,233ms first content, 42,180ms total and 10.70 tokens/second. These are supplied live-run evidence, not a live run independently repeated by the reviewer.
+
+The reviewer ran `scripts/measure-m1-ram.ps1 -SelfTest`: passed nested-root deduplication, runner inclusion and post-baseline name accumulation. The reviewer inspected these cases in the script and ran `git diff --check 410f4ad..fb4f902`: passed. The correction gate log reports the full gate; the reviewer did not repeat all six commands during this re-review.
+
+The original cold record is retained as historical evidence and no longer used to establish runner coverage. Tables correctly identify capture-session start/action index and MiB; mixed CPU/GPU execution remains explicit, with CPU-only validation NOT RUN. No blocker or major remains in this T5 slice. Preserve these measurement records unchanged when the next feature changes the diagnostic prompt.
+
+Next authorized task: KaTeX mathematical typography, followed by T6/T7 and remaining module QA. This scoped acceptance does not mark M1 DONE or provide Owner sign-off.
 
 ## Accepted
 
