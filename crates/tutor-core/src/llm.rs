@@ -261,6 +261,10 @@ impl OllamaClient {
                 content: &request.prompt,
             }],
             stream: true,
+            // The approved qwen3.5 models default to thinking output, which can
+            // consume the bounded token budget before any visible content. Both
+            // supported models advertise a disabled thinking level.
+            think: false,
             options: ChatOptions {
                 seed: 42,
                 temperature: 0.0,
@@ -581,6 +585,7 @@ struct ChatRequest<'a> {
     model: &'a str,
     messages: Vec<ChatMessage<'a>>,
     stream: bool,
+    think: bool,
     options: ChatOptions,
 }
 

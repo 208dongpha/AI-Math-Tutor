@@ -58,6 +58,7 @@ impl MockResponse {
 pub struct MockServer {
     addr: SocketAddr,
     requests: Arc<AtomicUsize>,
+    bodies: Arc<Mutex<Vec<Vec<u8>>>>,
 }
 
 impl MockServer {
@@ -68,6 +69,8 @@ impl MockServer {
         let total = queue.lock().expect("mock queue").len();
         let requests = Arc::new(AtomicUsize::new(0));
         let counter = Arc::clone(&requests);
+        let bodies = Arc::new(Mutex::new(Vec::new()));
+        let body_log = Arc::clone(&bodies);
 
         thread::spawn(move || {
             for _ in 0..total {
@@ -79,11 +82,16 @@ impl MockServer {
                     break;
                 };
                 counter.fetch_add(1, Ordering::SeqCst);
-                thread::spawn(move || serve(stream, response));
+                let body_log = Arc::clone(&body_log);
+                thread::spawn(move || serve(stream, response, body_log));
             }
         });
 
-        Self { addr, requests }
+        Self {
+            addr,
+            requests,
+            bodies,
+        }
     }
 
     pub fn base_url(&self) -> String {
@@ -92,6 +100,14 @@ impl MockServer {
 
     pub fn requests(&self) -> usize {
         self.requests.load(Ordering::SeqCst)
+    }
+
+    pub fn last_request_body(&self) -> Option<String> {
+        self.bodies
+            .lock()
+            .ok()?
+            .last()
+            .map(|body| String::from_utf8_lossy(body).into_owned())
     }
 }
 
@@ -146,22 +162,27 @@ pub fn done_frame(output_tokens: u64, duration_ns: u64) -> String {
     )
 }
 
-fn serve(mut stream: TcpStream, response: MockResponse) {
-    let Some(header_end) = read_request(&mut stream) else {
+fn serve(mut stream: TcpStream, response: MockResponse, bodies: Arc<Mutex<Vec<Vec<u8>>>>) {
+    let Some((initial, headers)) = read_request(&mut stream) else {
         return;
     };
 
-    let content_length = parse_content_length(&header_end.1).unwrap_or(0);
-    let mut body_read = header_end.0.saturating_sub(header_end.1.len());
+    let header_end =
+        find_bytes(&initial, b"\r\n\r\n").map_or(initial.len(), |position| position + 4);
+    let content_length = parse_content_length(&headers).unwrap_or(0);
+    let mut body = initial[header_end..].to_vec();
     let mut scratch = [0_u8; 1024];
-    while body_read < content_length {
+    while body.len() < content_length {
         let Ok(read) = stream.read(&mut scratch) else {
             return;
         };
         if read == 0 {
             break;
         }
-        body_read = body_read.saturating_add(read);
+        body.extend_from_slice(&scratch[..read]);
+    }
+    if let Ok(mut log) = bodies.lock() {
+        log.push(body);
     }
 
     let total: usize = response.chunks.iter().map(|chunk| chunk.data.len()).sum();
@@ -193,7 +214,7 @@ fn serve(mut stream: TcpStream, response: MockResponse) {
     }
 }
 
-fn read_request(stream: &mut TcpStream) -> Option<(usize, String)> {
+fn read_request(stream: &mut TcpStream) -> Option<(Vec<u8>, String)> {
     let mut request = Vec::new();
     let mut scratch = [0_u8; 1024];
 
@@ -207,7 +228,7 @@ fn read_request(stream: &mut TcpStream) -> Option<(usize, String)> {
         if let Some(position) = find_bytes(&request, b"\r\n\r\n") {
             let end = position + 4;
             let headers = String::from_utf8_lossy(&request[..end]).into_owned();
-            return Some((request.len(), headers));
+            return Some((request, headers));
         }
 
         if request.len() > 1_048_576 {

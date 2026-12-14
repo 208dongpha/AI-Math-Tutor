@@ -73,6 +73,35 @@ async fn stream_split_inside_utf8_still_decodes_and_measures_first_text() {
 }
 
 #[tokio::test]
+async fn chat_request_disables_thinking_and_keeps_fixed_options() {
+    let body = format!(
+        "{}{}",
+        support::content_frame("answer"),
+        support::done_frame(10, 1_000_000_000)
+    );
+    let server = support::MockServer::start(vec![support::MockResponse::json(200, body)]);
+    let client = support::test_client(&server, Duration::from_secs(5));
+
+    client
+        .generate(GenerationRequest {
+            model: "qwen3.5:4b".to_owned(),
+            prompt: DIAGNOSTIC_PROMPT.to_owned(),
+        })
+        .await
+        .expect("generation");
+
+    let request_body = server.last_request_body().expect("captured request body");
+    let request: serde_json::Value =
+        serde_json::from_str(&request_body).expect("request JSON body");
+    assert_eq!(request["think"], false);
+    assert_eq!(request["stream"], true);
+    assert_eq!(request["options"]["seed"], 42);
+    assert_eq!(request["options"]["temperature"], 0.0);
+    assert_eq!(request["options"]["num_predict"], 256);
+    assert_eq!(request["messages"][0]["content"], DIAGNOSTIC_PROMPT);
+}
+
+#[tokio::test]
 async fn eof_without_done_is_a_protocol_error_without_retry() {
     let server = support::MockServer::start(vec![support::MockResponse::json(
         200,
