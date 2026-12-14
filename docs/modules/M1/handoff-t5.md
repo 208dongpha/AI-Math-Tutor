@@ -4,7 +4,8 @@ Date: 2026-12-14.
 Developer and QA executor: DeepSeek V4.1 Flash 1017.
 Coordinator and independent reviewer: Codex.
 Branch: `main` (Owner-authorized M1 exception).
-Commits: `e4f1bac` (thinking fix), `b273bbd` (RAM sampler), plus this documentation commit.
+Commits: `e4f1bac` (thinking fix), `b273bbd` (RAM sampler), `b5559c8` (sampler
+self-test and MiB unit), plus this documentation commit.
 State: BUILD. Scoped T5 handoff for independent review; not M1 sign-off.
 
 ## T5 result
@@ -20,24 +21,30 @@ Summary:
 
 | Run | First text | Total | Output tokens | Tokens/second | Attempts |
 | --- | --- | --- | --- | --- | --- |
-| Cold (model unloaded) | 20,901 ms | 27,386 ms | 74 | 11.41 | 1 |
-| Warm repeat | 328 ms | 7,076 ms | 74 | 10.97 | 1 |
+| Cold, verified rerun | 35,233 ms | 42,180 ms | 74 | 10.70 | 1 |
+| Warm, same session | 434 ms | 7,153 ms | 74 | 11.01 | 1 |
+| Warm, earlier session | 328 ms | 7,076 ms | 74 | 10.97 | 1 |
 | Warm validation A | 344 ms | 6,381 ms | 74 | 12.26 | 1 |
 | Warm validation B | 286 ms | 6,683 ms | 74 | 11.57 | 1 |
 
-Sampled working set, cold window: app tree 373.9 -> 415.8 MB; Ollama tree
-48.4 -> 2476.9 MB (baseline before model load; peak includes `llama-server`). Warm window:
-app 420.3 -> 428.0 MB; Ollama 2456.7 MB steady. Requested 200 ms sampling averaged about
-405-410 ms because each sample takes a CIM snapshot and tree walk.
+Sampled working set, verified cold window: app tree 393.3 -> 451.4 MiB; Ollama tree
+49.1 -> 2452.6 MiB (baseline before model load; peak includes `llama-server`, whose name
+is present in the cold JSON). Warm window: app 420.3 -> 428.0 MiB; Ollama 2456.7 MiB
+steady. Requested 200 ms sampling averaged about 405-430 ms because each sample takes a
+CIM snapshot and tree walk.
 
 Evidence:
 
 - `docs/modules/M1/evidence/ui-live-result-960x640.png` (real result in the app).
-- `D:\DevTools\Logs\m1-t5-live-run.json`, `m1-t5-live-run-warm.json`.
-- `D:\DevTools\Logs\m1-ram-t5.json`, `m1-ram-t5-warm.json`.
-- `D:\DevTools\Logs\m1-t5-ollama-ps.log` (`50%/50% CPU/GPU`, context 4096, runner
+- `D:\DevTools\Logs\m1-t5-cold-rerun-live.json` (verified cold and warm session).
+- `D:\DevTools\Logs\m1-t5-live-run.json`, `m1-t5-live-run-warm.json` (earlier sessions).
+- `D:\DevTools\Logs\m1-ram-t5-cold-rerun.json` (verified cold, runner named).
+- `D:\DevTools\Logs\m1-ram-t5-warm.json`.
+- `D:\DevTools\Logs\m1-ram-t5.json` (historical cold capture; pre-`b273bbd` sampler,
+  preserved and not used for runner coverage).
+- `D:\DevTools\Logs\m1-t5-cold-rerun-ps.log` (`50%/50% CPU/GPU`, context 4096, runner
   `llamacpp`).
-- `D:\DevTools\Logs\M1-t5-gates-20261214.txt`.
+- `D:\DevTools\Logs\M1-t5-gates-20261214.txt` and the correction gate log.
 
 ## Failure found and fixed
 
@@ -54,6 +61,38 @@ mock server now captures request bodies, and
 direct probe with `think: false` returned visible text in 8,414 ms. The raw measured app
 output was not rewritten.
 
+## T5-R01 correction
+
+Codex review `review-t5.md` requested fresh cold-memory evidence. The original
+`m1-ram-t5.json` was captured by the pre-`b273bbd` sampler, which recorded process names
+only at the baseline sample; it lists only `ollama.exe` even though its peak includes the
+runner. It is preserved unchanged as historical evidence and is no longer used to claim
+runner coverage.
+
+The verified cold rerun used the committed sampler at `b5559c8` and the adapter at
+`e4f1bac`:
+
+| Field | Verified value |
+| --- | --- |
+| Sampler window | 2026-12-14T05:24:37.451Z to 05:26:37.46Z (120.01 s) |
+| Diagnostic session | 2026-12-14T05:24:44.178Z to 05:25:36.938Z, inside the window |
+| Cold first text / total | 35,233 ms / 42,180 ms |
+| Output tokens / rate | 74 / 10.70 tokens per second |
+| App working set | 393.3 -> 451.4 MiB |
+| Ollama working set | 49.1 -> 2452.6 MiB |
+| Ollama process names | `llama-server.exe`, `ollama.exe` |
+| Samples / actual cadence | 279 / 430.1 ms average (requested 200 ms) |
+
+The warm action in the same session measured 434 ms first text, 7,153 ms total and
+11.01 tokens per second. The sampler self-test
+(`scripts\measure-m1-ram.ps1 -SelfTest`) now covers nested-root deduplication,
+`llama-server` inclusion and names accumulated when the runner starts after baseline.
+
+Reporting clarifications applied: the timing table labels capture-session start plus
+action index instead of claiming per-action timestamps; memory figures are MiB because
+PowerShell `1MB` is 1,048,576 bytes; the measurement remains mixed 50%/50% CPU/GPU and
+CPU-only validation is NOT RUN.
+
 ## RAM sampler validation
 
 `b273bbd` completes the existing script:
@@ -69,8 +108,9 @@ output was not rewritten.
 
 ## Quality gates
 
-All six AGENTS gates plus `npm test` exited 0 on 2026-12-14. Log:
-`D:\DevTools\Logs\M1-t5-gates-20261214.txt`.
+All six AGENTS gates plus `npm test` exited 0 on 2026-12-14 after the T5-R01 correction.
+Logs: `D:\DevTools\Logs\M1-t5-correction-gates-20261214.txt` (final) and
+`D:\DevTools\Logs\M1-t5-gates-20261214.txt` (first T5 pass).
 
 | Command | Result |
 | --- | --- |

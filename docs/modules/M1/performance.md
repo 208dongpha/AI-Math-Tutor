@@ -52,16 +52,22 @@ This is a protocol fix, not a math-correctness claim.
 
 ## App diagnostic results
 
-| Run | Start (UTC) | First text | Total | Output tokens | Generation duration | Tokens/second | Attempts |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Cold (model unloaded with `ollama stop`) | 2026-12-14T05:13:48Z | 20,901 ms | 27,386 ms | 74 | 6,485.08 ms | 11.41 | 1 |
-| Warm, immediate repeat | 2026-12-14T05:13:48Z action 2 | 328 ms | 7,076 ms | 74 | 6,748.15 ms | 10.97 | 1 |
-| Warm, validation rerun A | 2026-12-14T05:17:09Z | 344 ms | 6,381 ms | 74 | 6,036.99 ms | 12.26 | 1 |
-| Warm, validation rerun B | 2026-12-14T05:17:09Z action 2 | 286 ms | 6,683 ms | 74 | 6,398.27 ms | 11.57 | 1 |
+The JSON records one start timestamp per two-action capture session, not a separate
+timestamp for each action. The table therefore labels the session start and the action
+index; no per-action timestamps are claimed.
+
+| Run | Capture-session start (UTC) | Action index | First text | Total | Output tokens | Generation duration | Tokens/second | Attempts |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Cold, verified rerun (model unloaded with `ollama stop`) | 2026-12-14T05:24:44.178Z | 1 | 35,233 ms | 42,180 ms | 74 | 6,918.27 ms | 10.70 | 1 |
+| Warm, same verified session | 2026-12-14T05:24:44.178Z | 2 | 434 ms | 7,153 ms | 74 | 6,718.61 ms | 11.01 | 1 |
+| Warm, earlier session | 2026-12-14T05:13:48.143Z | 2 | 328 ms | 7,076 ms | 74 | 6,748.15 ms | 10.97 | 1 |
+| Warm, validation rerun | 2026-12-14T05:17:09.858Z | 1 | 344 ms | 6,381 ms | 74 | 6,036.99 ms | 12.26 | 1 |
+| Warm, validation rerun | 2026-12-14T05:17:09.858Z | 2 | 286 ms | 6,683 ms | 74 | 6,398.27 ms | 11.57 | 1 |
 
 The cold first-text value includes loading the model. The response text was identical
-across the measured runs. Raw UI record:
-`D:\DevTools\Logs\m1-t5-live-run.json` (cold and warm) and
+across the measured runs. Raw UI records:
+`D:\DevTools\Logs\m1-t5-cold-rerun-live.json` (verified cold and warm session),
+`D:\DevTools\Logs\m1-t5-live-run.json` (earlier session) and
 `D:\DevTools\Logs\m1-t5-live-run-warm.json` (validation reruns). Screenshot of the result:
 [evidence/ui-live-result-960x640.png](evidence/ui-live-result-960x640.png).
 
@@ -78,17 +84,40 @@ must not be added as exact physical RAM.
 
 | Run | Window | Requested interval | Samples | Actual average interval | App baseline / peak | Ollama baseline / peak |
 | --- | --- | --- | --- | --- | --- | --- |
-| Cold load + generation | 150 s | 200 ms | 366 | 409.9 ms | 373.9 / 415.8 MB | 48.4 / 2476.9 MB |
-| Warm validation | 60 s | 200 ms | 149 | 404.3 ms | 420.3 / 428.0 MB | 2456.7 / 2456.7 MB |
+| Cold, verified rerun | 120 s | 200 ms | 279 | 430.1 ms | 393.3 / 451.4 MiB | 49.1 / 2452.6 MiB |
+| Warm validation | 60 s | 200 ms | 149 | 404.3 ms | 420.3 / 428.0 MiB | 2456.7 / 2456.7 MiB |
 
-Cold run: the Ollama baseline was sampled before the model was loaded, so its 48.4 MB
-baseline is the server without a runner; the 2476.9 MB peak includes the `llama-server`
-runner during load and generation. Warm run: the runner was already resident at
-2456.7 MB. The app tree stayed within 373.9-428.0 MB across both windows.
+Cold verified run: the sampler window was 2026-12-14T05:24:37.451Z to
+2026-12-14T05:26:37.46Z (120.01 s elapsed). The measured diagnostic session ran from
+05:24:44.178Z to 05:25:36.938Z, fully inside the sampler window, so the cold action
+overlapped the capture. `ollama.processNames` contains both `ollama.exe` and
+`llama-server.exe`. The 49.1 MiB baseline was sampled before the model loaded; the
+2452.6 MiB peak includes the `llama-server` runner during load and generation. The app
+tree stayed within 393.3-451.4 MiB.
+
+Warm validation: the runner was already resident at 2456.7 MiB; the app tree was
+420.3-428.0 MiB.
+
+Units: the script divides by PowerShell `1MB` (1,048,576 bytes), so these values are MiB.
+The JSON keeps legacy `baselineMb`/`peakMb` field names but records the unit explicitly.
 
 The requested 200 ms interval was not achieved: each sample takes a CIM snapshot and a
-tree walk, so the actual average was about 405-410 ms. The JSON records both values.
-Records: `D:\DevTools\Logs\m1-ram-t5.json`, `D:\DevTools\Logs\m1-ram-t5-warm.json`.
+tree walk, so the actual average was about 405-430 ms. The JSON records both values.
+Records: `D:\DevTools\Logs\m1-ram-t5-cold-rerun.json`,
+`D:\DevTools\Logs\m1-ram-t5-warm.json`.
+
+### Evidence provenance
+
+`D:\DevTools\Logs\m1-ram-t5.json` is the original cold capture from the earlier session.
+It was produced by the pre-`b273bbd` sampler revision, which recorded process names only
+at the baseline sample; it therefore lists only `ollama.exe` even though the peak includes
+the runner. It is preserved unchanged as historical evidence and is not used to claim
+runner coverage. The verified cold evidence above comes from the committed sampler at
+`b5559c8` and lists the runner explicitly.
+
+Tested source: adapter `e4f1bac`, sampler `b5559c8`. The sampler self-test
+(`scripts\measure-m1-ram.ps1 -SelfTest`) covers nested-root deduplication, runner
+inclusion and post-baseline name accumulation.
 
 ## Troubleshooting probe (not acceptance evidence)
 
@@ -108,6 +137,8 @@ concurrently with the app measurement.
 ## Limitations
 
 - One laptop, one model, one prompt and one seed. This is not a benchmark across hardware.
+- Ollama reported 50%/50% CPU/GPU. CPU-only target validation is NOT RUN; no CPU-only
+  claim is made.
 - No GPU utilization percentage or per-process RSS breakdown was captured.
 - Working-set sums double-count shared pages and are not exact physical RAM.
 - Sampling is slower than requested because of CIM overhead; the actual average is

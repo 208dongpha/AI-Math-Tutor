@@ -1,8 +1,8 @@
 Module: M1
 State: BUILD
-Next actor: Architect and Reviewer (Codex), scoped review of T5 commits e4f1bac and b273bbd
+Next actor: Architect and Reviewer (Codex), re-review of T5-R01 correction (b5559c8 plus this documentation commit)
 Branch: main (Owner-authorized M1 exception; see AGENTS.md section 5)
-Notes: T5 is measured through the real Rust/Tauri path with the installed qwen3.5:4b and simultaneous RAM sampling; handoff-t5.md and performance.md record the evidence. After review: math typography feature (KaTeX), then T6 CI, T7 walkthrough and failure-path QA. M1 is not DONE.
+Notes: The verified cold rerun used the committed sampler at b5559c8 and lists llama-server.exe; the historical pre-b273bbd cold JSON is preserved unchanged. Performance figures are MiB and timestamps label capture-session start plus action index. After review: KaTeX math typography, then T6/T7/QA. M1 is not DONE.
 
 Handoff:
 - Canonical spec: docs/spec/AI_TUTOR_SPEC.md, copied unchanged from the supplied root file.
@@ -18,7 +18,8 @@ Limitations:
 - Ollama runs with model storage on D; qwen3.5:4b is installed. Live inference was measured on 2026-12-14 through the real Tauri command path; see performance.md and handoff-t5.md.
 - The Owner superseded the navy identity with a fully monochrome black-white palette. The current contract is docs/modules/M1/ui-design.md; the scoped handoff is handoff-2026-12-08-theme.md.
 - Dark/Light themes, local persistence, OS default, pre-paint application, bundled Inter/Source Serif 4 fonts, cardless content, frameless status/label text and real command data were verified in the native WebView at 720x480, 960x640 and 1440x900. Evidence is in docs/modules/M1/evidence/ and the verify log D:\DevTools\Logs\m1-theme-verify.json.
-- `cargo test --workspace` passed 49 tests and `npm test` passed 31 tests in 4 files; all six gates plus the frontend test command exited 0 on 2026-12-14. Log: D:\DevTools\Logs\M1-t5-gates-20261214.txt.
+- `cargo test --workspace` passed 49 tests and `npm test` passed 31 tests in 4 files; all six gates plus the frontend test command exited 0 on 2026-12-14. Final log: D:\DevTools\Logs\M1-t5-correction-gates-20261214.txt.
+- Verified cold T5 rerun: sampler window 05:24:37.451Z-05:26:37.46Z, diagnostic 05:24:44.178Z-05:25:36.938Z; cold first text 35,233 ms, total 42,180 ms, 74 tokens, 10.70 tok/s, 1 attempt; app 393.3->451.4 MiB, Ollama 49.1->2452.6 MiB including llama-server.exe.
 - Browser preview without the Tauri bridge renders the neutral shell and hides native window actions; evidence is docs/modules/M1/evidence/ui-browser-preview-960x640.png. Both themes show unboxed nav hover; the selected rail stroke measured 3px dark and 2.6px light against 1.8px unselected (later recapture: 3px in both).
 - The live result capture shows a real qwen3.5:4b response and measured metrics; raw output is recorded in D:\DevTools\Logs\m1-t5-live-run.json.
 - Windows UIA exposed the WebView but not inner content; keyboard traversal, focus order and screen-reader content were not manually verified.
