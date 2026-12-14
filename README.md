@@ -27,14 +27,18 @@ npm run tauri -- dev
 
 Useful commands:
 
+On a clean checkout, install dependencies and build the frontend **before** the Rust
+gates: the Tauri build embeds `dist`, so `cargo test`/`clippy` need it to exist.
+
 ```powershell
+npm ci
+npm run build
 cargo fmt --all -- --check
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace
 npm run lint
 npm run typecheck
 npm test
-npm run build
 powershell -ExecutionPolicy Bypass -File scripts\measure-m1-ram.ps1 -SelfTest
 ```
 

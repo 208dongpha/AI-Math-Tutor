@@ -86,22 +86,24 @@ npm ci
 npm run tauri -- dev
 ```
 
-Run the deterministic gates:
+Run the deterministic gates. On a clean checkout, install dependencies and build the
+frontend first because the Tauri Rust build embeds `dist`:
 
 ```powershell
+npm ci
+npm run build
 cargo fmt --all -- --check
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace
 npm run lint
 npm run typecheck
 npm test
-npm run build
 powershell -ExecutionPolicy Bypass -File scripts\measure-m1-ram.ps1 -SelfTest
 ```
 
-Expected at the time of this walkthrough: 49 Rust tests, 58 frontend tests in 6 files, a
+Expected at the time of this walkthrough: 53 Rust tests, 58 frontend tests in 6 files, a
 successful Vite build and the sampler self-test message. The Windows workflow runs the
-same checks in CI.
+same checks in CI with the frontend build before Rust.
 
 Live diagnostic:
 
