@@ -32,6 +32,16 @@ describe("MathText", () => {
     expect(container.querySelectorAll(".math-block")).toHaveLength(1);
   });
 
+  it("renders a dollar formula containing an escaped dollar", () => {
+    const { container } = render(
+      <MathText text={"Cost $\\text{Price \\$5}$ after."} />,
+    );
+
+    expect(container.querySelector(".katex")).not.toBeNull();
+    expect(container.textContent).toContain("Cost");
+    expect(container.textContent).toContain("after.");
+  });
+
   it("falls back to readable literal text for malformed formulas", () => {
     const { container } = render(
       <MathText text={"Broken \\(\\frac{1}{\\) expression"} />,

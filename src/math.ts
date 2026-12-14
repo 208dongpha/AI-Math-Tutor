@@ -21,12 +21,43 @@ const DELIMITERS: ReadonlyArray<Delimiter> = [
   { open: "$", close: "$", display: false },
 ];
 
+function isEscaped(input: string, index: number): boolean {
+  let backslashes = 0;
+  for (let cursor = index - 1; cursor >= 0 && input[cursor] === "\\"; cursor -= 1) {
+    backslashes += 1;
+  }
+  return backslashes % 2 === 1;
+}
+
+function findClosingDelimiter(
+  input: string,
+  contentStart: number,
+  close: string,
+): number {
+  let searchFrom = contentStart;
+  while (searchFrom <= input.length - close.length) {
+    const found = input.indexOf(close, searchFrom);
+    if (found === -1) {
+      return -1;
+    }
+
+    // The first character carries the escape parity for both `\)`/`\]`
+    // and `$`/`$$`; the remaining characters are part of the same token.
+    if (!isEscaped(input, found)) {
+      return found;
+    }
+    searchFrom = found + 1;
+  }
+  return -1;
+}
+
 /**
  * Splits text into prose and math segments.
  *
  * Oversized input, unmatched delimiters, empty formulas, too many formulas and
- * escaped dollar signs stay readable literal text. The result never contains raw
- * HTML; rendering is a separate, trusted KaTeX call with `trust: false`.
+ * escaped delimiters stay readable literal text. A rejected matched span is kept
+ * whole, so its interior is not reparsed as independent math. The result never
+ * contains raw HTML; rendering is a separate, trusted KaTeX call with `trust: false`.
  */
 export function splitMathText(input: string): MathSegment[] {
   if (input.length > MAX_MATH_INPUT_LENGTH) {
@@ -45,13 +76,9 @@ export function splitMathText(input: string): MathSegment[] {
   };
 
   while (index < input.length) {
-    if (input[index] === "\\" && input[index + 1] === "$") {
-      index += 2;
-      continue;
-    }
-
-    const delimiter = DELIMITERS.find((candidate) =>
-      input.startsWith(candidate.open, index),
+    const delimiter = DELIMITERS.find(
+      (candidate) =>
+        input.startsWith(candidate.open, index) && !isEscaped(input, index),
     );
     if (delimiter === undefined) {
       index += 1;
@@ -59,7 +86,7 @@ export function splitMathText(input: string): MathSegment[] {
     }
 
     const contentStart = index + delimiter.open.length;
-    const closeIndex = input.indexOf(delimiter.close, contentStart);
+    const closeIndex = findClosingDelimiter(input, contentStart, delimiter.close);
     if (closeIndex === -1) {
       index = contentStart;
       continue;
@@ -67,11 +94,14 @@ export function splitMathText(input: string): MathSegment[] {
 
     const value = input.slice(contentStart, closeIndex);
     const raw = input.slice(index, closeIndex + delimiter.close.length);
-    const tooLong = value.length > MAX_FORMULA_LENGTH;
-    const tooMany = formulaCount >= MAX_FORMULAS;
 
-    if (value.trim() === "" || tooLong || tooMany) {
-      index = contentStart;
+    if (formulaCount >= MAX_FORMULAS) {
+      break;
+    }
+
+    if (value.trim() === "" || value.length > MAX_FORMULA_LENGTH) {
+      // Keep the rejected span whole; do not parse delimiters inside it.
+      index = closeIndex + delimiter.close.length;
       continue;
     }
 

@@ -69,6 +69,59 @@ describe("splitMathText", () => {
     ]);
   });
 
+  it("keeps escaped dollars inside inline dollar math", () => {
+    const segments = splitMathText("Cost $\\text{Price \\$5}$ after.");
+    expect(segments).toHaveLength(3);
+    expect(segments[0]).toEqual({ kind: "text", value: "Cost " });
+    expect(segments[1]).toMatchObject({
+      kind: "math",
+      display: false,
+      value: "\\text{Price \\$5}",
+    });
+    expect(segments[2]).toEqual({ kind: "text", value: " after." });
+  });
+
+  it("keeps escaped dollars inside display dollar math", () => {
+    const segments = splitMathText("Before $$\\text{Cost \\$5}$$ after.");
+    expect(segments).toHaveLength(3);
+    expect(segments[1]).toMatchObject({
+      kind: "math",
+      display: true,
+      value: "\\text{Cost \\$5}",
+    });
+  });
+
+  it("treats escaped backslash delimiters in prose as text", () => {
+    expect(splitMathText("Cost \\\\(x^2\\\\) and \\\\[x\\\\] stay text")).toEqual([
+      { kind: "text", value: "Cost \\\\(x^2\\\\) and \\\\[x\\\\] stay text" },
+    ]);
+  });
+
+  it("keeps a rejected span whole and still parses a following formula", () => {
+    const oversized = "x".repeat(MAX_FORMULA_LENGTH + 1);
+    const segments = splitMathText(
+      `Bad \\(${oversized}\\) then \\(x^2\\) after`,
+    );
+    const formulas = segments.filter((segment) => segment.kind === "math");
+    expect(formulas).toHaveLength(1);
+    expect(formulas[0]).toMatchObject({ value: "x^2" });
+    expect(segments[0]).toMatchObject({
+      kind: "text",
+      value: `Bad \\(${oversized}\\) then `,
+    });
+  });
+
+  it("does not reparse the interior of an empty rejected span", () => {
+    const segments = splitMathText("Empty $$ then \\(x^2\\) after");
+    const formulas = segments.filter((segment) => segment.kind === "math");
+    expect(formulas).toHaveLength(1);
+    expect(formulas[0]).toMatchObject({ value: "x^2" });
+    expect(segments[0]).toMatchObject({
+      kind: "text",
+      value: "Empty $$ then ",
+    });
+  });
+
   it("keeps oversized formulas literal", () => {
     const formula = "x".repeat(MAX_FORMULA_LENGTH + 1);
     const segments = splitMathText(`Before \\(${formula}\\) after`);
