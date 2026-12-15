@@ -1,8 +1,8 @@
 Module: M1
-State: REVIEW
-Next actor: Architect and Reviewer (Codex), re-review of M1-FINAL-01 and FP-03 corrections at f0ca60c
+State: SIGNOFF
+Next actor: Owner and Tech Lead (Kai), final M1 acceptance and sign-off
 Branch: main (Owner-authorized M1 exception; see AGENTS.md section 5)
-Notes: Loopback validation now uses parsed IP loopback/exact localhost, rejects prefixed/external hosts, credentials and non-HTTP schemes, and the client disables inherited system proxies. Invalid-JSON-frame coverage was added and clean-checkout order clarified. Fix CI run 49229348479 passed for f0ca60c; handoff-final-fixes.md records evidence. M1 is not DONE; no M2.
+Notes: Codex final re-review accepted at 6da2dde after the loopback/proxy, malformed-JSON QA, and clean-checkout documentation fixes. Product CI run 49229348479 and docs CI run 49230267647 passed. Owner sign-off remains outstanding; M1 is not DONE and no M2 has started.
 
 Handoff:
 - Canonical spec: docs/spec/AI_TUTOR_SPEC.md, copied unchanged from the supplied root file.

@@ -1,6 +1,6 @@
 # M1 final module review
 
-Date: 2026-12-14.
+Initial review: 2026-12-14.
 Reviewer: Codex.
 Reviewed head: `857892e`; product/workflow baseline `9dd300b`; T7 docs `4ec9347`.
 Verdict: **Changes requested. M1 is not DONE.**
@@ -42,3 +42,45 @@ The CI correctly builds frontend dist before Rust. README/walkthrough list Rust 
 ## Acceptance boundary
 
 T5, mathematical typography and T6 scoped reviews remain accepted. T7 documentation structure is acceptable subject to the verification-order clarification. Resolve M1-FINAL-01 and the concrete QA gap, run gates and CI, update test-report/head evidence, then return for re-review. CPU-only measurements and complete screen-reader/OS keyboard traversal remain NOT RUN; do not relabel them based on this source review. Owner acceptance/sign-off has not been recorded.
+
+## Re-review — 2026-12-15
+
+Reviewed product fix `f0ca60c` and final documentation/handoff head `6da2dde`.
+Verdict: **Accepted for technical review; advance to Owner sign-off. M1 is not DONE.**
+
+### M1-FINAL-01 — resolved
+
+`validate_base_url` now parses the host as `IpAddr` and checks `is_loopback()`, with an
+exact case-insensitive `localhost` allowance. It accepts bracketed IPv6 loopback and
+rejects prefixed names, external IPv4/IPv6, unspecified addresses, credentials and
+non-HTTP schemes. The constructor tests cover these cases without DNS or external network
+access. The client also calls reqwest `.no_proxy()` so a system proxy cannot redirect
+requests from this local-only client. The reported reqwest 0.13.5 API supports this
+builder method; the implementation matches that API.
+
+### QA and documentation — resolved
+
+The new invalid-JSON-frame test supplies partial content followed by malformed JSON and
+asserts `LLM_PROTOCOL_ERROR`, one upstream request and no successful result. The updated
+QA report records it under FP-03. README and walkthrough now build the frontend before
+the Rust gates on a clean checkout.
+
+### Verification reviewed
+
+- Inspected the `f0ca60c` product/test diff and the resulting README, walkthrough, test
+  report, handoff and status updates.
+- GitHub Actions run [49229348479](https://github.com/208dongpha/AI-Math-Tutor/actions/runs/49229348479)
+  completed successfully for product SHA `f0ca60ce3f9183b36ccb68910caf8b6729b7ddff`;
+  its `quality` job completed with success.
+- GitHub Actions run [49230267647](https://github.com/208dongpha/AI-Math-Tutor/actions/runs/49230267647)
+  completed successfully for documentation SHA `6da2ddec80891495a59ab9fb38665ef54eee29f8`.
+- DeepSeek's local gate report records 53 Rust tests, 58 frontend tests, six required
+  gates, `npm test`, and the RAM sampler self-test passing. I reviewed this evidence but
+  did not re-run the full suite during this source review.
+- The working tree contains only the Owner's untracked `1.ipynb` and `run.md`; both are
+  preserved.
+
+No blocker or major finding remains open in this review. CPU-only performance,
+full screen-reader/OS keyboard traversal, and Owner acceptance remain explicitly NOT RUN
+or outstanding. This review does not grant Owner sign-off, mark M1 DONE, or authorize
+starting M2.
