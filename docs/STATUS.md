@@ -1,8 +1,8 @@
 Module: M1
-State: SIGNOFF
-Next actor: Owner and Tech Lead (Kai), final M1 acceptance and sign-off
+State: TEST
+Next actor: DeepSeek, perform independent QA of the Codex-authored M1 UI correction
 Branch: main (Owner-authorized M1 exception; see AGENTS.md section 5)
-Notes: Codex final re-review accepted at 6da2dde after the loopback/proxy, malformed-JSON QA, and clean-checkout documentation fixes. Product CI run 49229348479 and docs CI run 49230267647 passed. Owner sign-off remains outstanding; M1 is not DONE and no M2 has started.
+Notes: Owner-requested layout, drawer click, window-control and animation corrections are implemented and locally verified; see handoff-ui-navigation.md. DeepSeek/OpenCode failed repeatedly with websocket_connection_limit, so Codex implemented the change. Independent QA and CI are pending; Owner sign-off remains outstanding. M1 is not DONE and no M2 has started.
 
 Handoff:
 - Canonical spec: docs/spec/AI_TUTOR_SPEC.md, copied unchanged from the supplied root file.

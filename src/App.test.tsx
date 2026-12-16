@@ -188,6 +188,41 @@ describe("App shell", () => {
     expect(menuToggle).toHaveAttribute("aria-expanded", "true");
   });
 
+  it("opens compact navigation from the logo and selects a view", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    const menuToggle = screen.getByRole("button", { name: "Open navigation" });
+    await user.click(menuToggle);
+    expect(menuToggle).toHaveAttribute("aria-expanded", "true");
+
+    const sidebar = screen.getByRole("complementary", { name: "Workspace" });
+    const connectionButton = within(sidebar).getByRole("button", {
+      name: "Connection check",
+    });
+    await user.click(connectionButton);
+
+    expect(
+      screen.getByRole("heading", { name: "Connection check" }),
+    ).toBeInTheDocument();
+    expect(connectionButton).toHaveAttribute("aria-current", "page");
+    expect(menuToggle).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("renders one labeled view navigation instead of duplicate icon links", () => {
+    render(<App />);
+
+    expect(
+      screen.getByRole("navigation", { name: "Foundation views" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("navigation", { name: "Quick navigation" }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Open navigation" }),
+    ).toBeInTheDocument();
+  });
+
   it("shows a loading state, then the measured diagnostic result", async () => {
     const user = userEvent.setup();
     let resolveDiagnostic: (value: GenerationResult) => void = () => undefined;
@@ -362,6 +397,10 @@ describe("App shell", () => {
     const minimize = screen.getByRole("button", { name: "Minimize window" });
     const maximize = screen.getByRole("button", { name: "Maximize window" });
     const close = screen.getByRole("button", { name: "Close window" });
+
+    expect(minimize.querySelector("svg")).toHaveAttribute("width", "14");
+    expect(maximize.querySelector("svg")).toHaveAttribute("width", "14");
+    expect(close.querySelector("svg")).toHaveAttribute("width", "14");
 
     await user.click(minimize);
     expect(windowMock.minimize).toHaveBeenCalledTimes(1);

@@ -17,7 +17,6 @@ import {
   ConnectionIcon,
   InspectorIcon,
   MaximizeWindowIcon,
-  MenuIcon,
   MinimizeWindowIcon,
   OverviewIcon,
   PlayIcon,
@@ -745,16 +744,6 @@ export default function App() {
       data-sidebar={sidebarOpen ? "open" : "closed"}
     >
       <header className="topbar" data-tauri-drag-region="">
-        <button
-          type="button"
-          className="icon-button menu-toggle"
-          aria-label="Open navigation"
-          aria-expanded={sidebarOpen}
-          aria-controls="workspace-sidebar"
-          onClick={() => setSidebarOpen((open) => !open)}
-        >
-          <MenuIcon />
-        </button>
         <div className="brand" data-tauri-drag-region="">
           <span className="brand__mark" aria-hidden="true" data-tauri-drag-region="">
             <BrandMark />
@@ -780,33 +769,28 @@ export default function App() {
       </header>
 
       <div className="app__body">
-        <nav className="rail" aria-label="Quick navigation">
-          {VIEWS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className="rail__button"
-              aria-label={item.label}
-              aria-current={view === item.id ? "page" : undefined}
-              title={item.label}
-              onClick={() => switchView(item.id)}
-            >
-              <ViewIcon id={item.id} />
-            </button>
-          ))}
-          <div className="rail__spacer" />
+        <div className="rail">
           <button
             type="button"
-            className="rail__button"
-            aria-label="Open information panel"
-            aria-expanded={inspectorOpen}
-            aria-controls="right-inspector"
-            title="Information panel"
-            onClick={() => setInspectorOpen((open) => !open)}
+            className="rail__menu-toggle"
+            aria-label="Open navigation"
+            aria-expanded={sidebarOpen}
+            aria-controls="workspace-sidebar"
+            onClick={() => setSidebarOpen((open) => !open)}
           >
-            <InspectorIcon />
+            <BrandMark />
           </button>
-        </nav>
+        </div>
+
+        {sidebarOpen && (
+          <button
+            type="button"
+            className="backdrop backdrop--sidebar"
+            aria-label="Close navigation"
+            tabIndex={-1}
+            onClick={() => setSidebarOpen(false)}
+          />
+        )}
 
         <aside className="sidebar" id="workspace-sidebar" aria-label="Workspace">
           <p className="sidebar__label">Views</p>
@@ -852,15 +836,6 @@ export default function App() {
           </div>
         </aside>
 
-        {sidebarOpen && (
-          <button
-            type="button"
-            className="backdrop backdrop--sidebar"
-            aria-label="Close navigation"
-            tabIndex={-1}
-            onClick={() => setSidebarOpen(false)}
-          />
-        )}
         {inspectorOpen && (
           <button
             type="button"

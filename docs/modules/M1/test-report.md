@@ -89,3 +89,37 @@ Full logs: `D:\DevTools\Logs\M1-t7-pre-qa-gates-20261214.txt`,
 - T6 CI run: verified for code SHA `9dd300b`; the T7 documentation commit's own CI run is
   recorded separately in `handoff-t7.md` and is not claimed as passing while pending.
 - Owner acceptance and module sign-off: **not given**; this report does not mark M1 DONE.
+
+## 6. Owner-requested navigation and window-control revision
+
+Date: 2026-12-15. Implemented by Codex after the assigned OpenCode/DeepSeek session
+repeatedly failed with `websocket_connection_limit_reached`; this execution is not
+independent QA.
+
+- Wide layout now has one labeled workspace navigation; the repeated icon navigation is
+  removed. Compact layout uses the app logo as the left-side drawer trigger.
+- The drawer backdrop is placed below the drawer in the DOM and stacking order. Selecting a
+  view changes the content, marks `aria-current`, and closes the drawer.
+- Window-control hit targets are 44 by 38 CSS pixels with 14px icons. Drawer/inspector
+  transitions use a 220ms easing curve; the existing reduced-motion rule remains active.
+- `npm test -- --run`: **PASS**, 60 tests in 6 files. This includes the compact logo-to-drawer
+  navigation interaction and the native window-control calls.
+- `npm run lint`, `npm run typecheck`, and `npm run build`: **PASS**. Vite reports a
+  bundle-size advisory because one chunk exceeds the 500KB threshold.
+- Final local gates: `cargo fmt --all -- --check` **PASS**;
+  `cargo clippy --locked --workspace --all-targets -- -D warnings` **PASS**;
+  `cargo test --locked --workspace` **PASS**, 53 tests;
+  `npm run lint` **PASS**; `npm run typecheck` **PASS**; `npm run build` **PASS**;
+  `npm test` **PASS**, 60 tests in 6 files; RAM sampler `-SelfTest` **PASS**.
+- Native Windows click verification: **PASS** for the updated compact navigation and
+  maximize/restore controls. At 720x640, a real click on the left logo opened the drawer;
+  clicking **Settings** changed the view and closed it. In the wide window, clicking
+  **Connection check** changed the view. The maximize and restore buttons changed the
+  native window bounds and returned them to the original size. Captures:
+  [compact drawer](evidence/ui-nav-compact-drawer-720x640.png),
+  [compact selected view](evidence/ui-nav-compact-settings-720x640.png),
+  [wide single sidebar](evidence/ui-nav-wide-single-sidebar-1920x1032.png), and
+  [window controls](evidence/ui-window-controls-wide.png).
+
+GitHub CI and independent QA/review of this Codex-authored correction are pending. This
+addendum is not independent QA or M1 sign-off.

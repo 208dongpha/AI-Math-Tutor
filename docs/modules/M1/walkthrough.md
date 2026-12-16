@@ -71,7 +71,9 @@ usable.
   MathML and literal fallback. It does not decide whether the mathematics is correct.
 - **The interface is deliberately small.** Dark/Light monochrome themes, Inter for UI,
   Source Serif 4 for reading, Cascadia for technical text, cardless content and a frameless
-  window with real native controls. No fake chat or practice data is shown.
+  window with larger native controls. Wide windows show one labeled navigation sidebar;
+  compact windows replace the duplicate icon rail with a logo button that opens the view
+  drawer. No fake chat or practice data is shown.
 - **Tests do not need Ollama.** A local mock HTTP server exercises NDJSON boundaries,
   malformed streams, timeouts, retries, missing models and the request body; live
   measurement is a separate, labelled activity.

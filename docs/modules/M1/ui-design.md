@@ -21,13 +21,16 @@ Owner decisions are translated where the original was not English.
   window API. Keep native resize, focus and keyboard behavior. This supersedes the earlier
   native-chrome allowance; do not claim visual parity with any reference app beyond this
   integrated chrome.
-- Responsive shell: 48px activity rail, ~220px workspace sidebar, flexible central work
-  area, ~280px right inspector, compact top header and bottom status bar.
-- At 960px the right inspector collapses behind a real toggle; at 720px the sidebar
-  collapses while the central view stays usable. No horizontal overflow. Test 720x480,
+- Responsive shell: one ~220px workspace sidebar, flexible central work area, ~280px right
+  inspector, compact top header and bottom status bar. Do not show a second icon rail that
+  repeats the same three views.
+- At 960px the right inspector collapses behind a real toggle; at 720px the workspace
+  sidebar collapses into a drawer and a compact left strip shows the app logo as its menu
+  button. The drawer contains the one set of view links and remains clickable above its
+  dismiss backdrop. No horizontal overflow. Test 720x480,
   960x640 and 1440x900.
-- Views: **Overview / Connection check / Settings**. English labels, clearly named icon
-  controls, approved qwen3.5 model selection.
+- Views: **Overview / Connection check / Settings**. English labels, one set of view links,
+  clearly named icon controls, approved qwen3.5 model selection.
 - Central view focuses on model readiness and the diagnostic result. The inspector shows
   model/database connection details and measured metrics when present.
 - No invented study sessions, conversation history, learner scores, exercises, fake chat
@@ -89,8 +92,9 @@ flash. Use semantic CSS variables, not a theme or i18n dependency.
 - The selected workspace navigation item is marked typographically: no fill, border,
   radius or shadow around the row at rest or on hover. Use text weight/color and keep
   `aria-current="page"`; hover and focus-visible affordances remain.
-- The compact rail cannot show text, so its selected icon must add a non-color cue: a
-  heavier stroke (and `aria-current="page"`), not color alone. Rail hover is unboxed too.
+- In compact mode, the left rail contains only the app-logo menu button. It has a visible
+  keyboard focus state and an accessible name; the drawer's labeled links are the only
+  view navigation.
 - Real buttons and inputs keep a clear affordance and keyboard-visible focus. Layout
   separators between stacked sections, window chrome and row separators inside lists remain
   allowed; they are not content cards or label frames.
@@ -155,6 +159,10 @@ flash. Use semantic CSS variables, not a theme or i18n dependency.
 - Later the Owner asked for a seamless integrated top edge instead of a separate Windows
   title bar, and for the selected navigation row to lose its box. Both supersede the
   earlier native-chrome and selected-box allowances.
+- On 2026-12-15 the Owner asked to remove the duplicated left icon navigation when the
+  window is wide, keep the labeled workspace sidebar, and use the app logo on the left to
+  open the drawer in compact mode. This supersedes the earlier two-navigation rail/sidebar
+  layout.
 - The Owner briefly requested Cascadia body text; the final direction is Inter UI plus
   Source Serif 4 reading text, with mono only for technical content.
 - The project was originally Vietnamese-facing. The Owner's later English-only policy

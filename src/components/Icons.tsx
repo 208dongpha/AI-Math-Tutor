@@ -59,16 +59,6 @@ export function SettingsIcon({ className }: IconProps) {
   );
 }
 
-export function MenuIcon({ className }: IconProps) {
-  return (
-    <svg {...baseProps} className={className}>
-      <path d="M4 6h16" />
-      <path d="M4 12h16" />
-      <path d="M4 18h16" />
-    </svg>
-  );
-}
-
 export function InspectorIcon({ className }: IconProps) {
   return (
     <svg {...baseProps} className={className}>
@@ -98,8 +88,8 @@ export function PlayIcon({ className }: IconProps) {
 const windowControlProps = {
   "aria-hidden": true,
   focusable: "false" as const,
-  width: 10,
-  height: 10,
+  width: 14,
+  height: 14,
   viewBox: "0 0 10 10",
   fill: "none",
   stroke: "currentColor",

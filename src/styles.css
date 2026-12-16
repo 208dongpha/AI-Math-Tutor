@@ -194,7 +194,6 @@ ul {
   color: var(--text);
 }
 
-.menu-toggle,
 .inspector-toggle,
 .inspector__close {
   display: none;
@@ -210,19 +209,28 @@ ul {
 .window-control {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 30px;
+  width: 44px;
+  height: 38px;
   padding: 0;
   border: 1px solid transparent;
   border-radius: 4px;
   background: transparent;
   color: var(--muted);
+  transition:
+    background-color 180ms ease,
+    color 180ms ease;
 }
 
 .window-control:hover {
   border-color: var(--border);
   background: var(--elevated);
   color: var(--text);
+}
+
+.window-control--close:hover {
+  border-color: var(--primary-bg);
+  background: var(--primary-bg);
+  color: var(--on-primary);
 }
 
 .status-pill {
@@ -250,46 +258,34 @@ ul {
 
 .app__body {
   display: grid;
-  grid-template-columns: 48px 220px minmax(0, 1fr) 280px;
+  grid-template-columns: 220px minmax(0, 1fr) 280px;
   min-height: 0;
 }
 
 .rail {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 0;
-  border-right: 1px solid var(--border);
-  background: var(--sidebar);
+  display: none;
 }
 
-.rail__spacer {
-  flex: 1;
-}
-
-.rail__button {
+.rail__menu-toggle {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   padding: 0;
-  border: 0;
+  border: 1px solid var(--border);
   border-radius: 6px;
-  background: transparent;
-  color: var(--muted);
-}
-
-.rail__button:hover {
-  color: var(--text);
-}
-
-.rail__button[aria-current="page"] {
+  background: var(--elevated);
   color: var(--accent);
+  cursor: pointer;
+  transition:
+    background-color 180ms ease,
+    color 180ms ease,
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.rail__button[aria-current="page"] svg {
-  stroke-width: 3;
+.rail__menu-toggle:hover {
+  background: var(--panel);
+  transform: scale(1.04);
 }
 
 .sidebar {
@@ -325,10 +321,14 @@ ul {
   background: transparent;
   color: var(--muted);
   text-align: left;
+  transition:
+    color 180ms ease,
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .nav-button:hover {
   color: var(--text);
+  transform: translateX(2px);
 }
 
 .nav-button[aria-current="page"] {
@@ -848,7 +848,7 @@ select:hover {
 
 @media (max-width: 960px) {
   .app__body {
-    grid-template-columns: 48px 220px minmax(0, 1fr);
+    grid-template-columns: 220px minmax(0, 1fr);
   }
 
   .inspector {
@@ -861,14 +861,14 @@ select:hover {
     transform: translateX(100%);
     visibility: hidden;
     transition:
-      transform 120ms ease,
-      visibility 0s linear 120ms;
+      transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 220ms;
   }
 
   .app[data-inspector="open"] .inspector {
     transform: none;
     visibility: visible;
-    transition: transform 120ms ease;
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .inspector-toggle {
@@ -890,33 +890,38 @@ select:hover {
     grid-template-columns: 48px minmax(0, 1fr);
   }
 
+  .rail {
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-start;
+    padding: 10px 6px;
+    border-right: 1px solid var(--border);
+    background: var(--sidebar);
+  }
+
   .sidebar {
     position: fixed;
     top: 48px;
     bottom: 26px;
     left: 48px;
-    z-index: 31;
+    z-index: 40;
     width: 220px;
     transform: translateX(calc(-100% - 48px));
     visibility: hidden;
     transition:
-      transform 120ms ease,
-      visibility 0s linear 120ms;
+      transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 220ms;
   }
 
   .app[data-sidebar="open"] .sidebar {
     transform: none;
     visibility: visible;
-    transition: transform 120ms ease;
-  }
-
-  .menu-toggle {
-    display: inline-flex;
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .backdrop--sidebar {
     display: block;
-    z-index: 29;
+    z-index: 39;
   }
 
   .workspace {

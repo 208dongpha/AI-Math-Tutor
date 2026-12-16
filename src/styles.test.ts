@@ -39,18 +39,32 @@ describe("cardless content layout", () => {
 
   it.each([
     '.nav-button[aria-current="page"]',
-    '.rail__button[aria-current="page"]',
   ])("%s marks selection without a box", expectNoFrame);
 
-  it.each([".nav-button:hover", ".rail__button:hover"])(
-    "%s keeps hover unboxed",
-    expectNoFrame,
-  );
+  it("keeps sidebar navigation hover unboxed", () => {
+    expectNoFrame(".nav-button:hover");
+  });
 
-  it("gives the compact rail selection a non-color cue", () => {
-    const declarations = declarationsFor(
-      '.rail__button[aria-current="page"] svg',
+  it("keeps one view navigation and uses the brand mark as the compact menu", () => {
+    expect(css).toMatch(/grid-template-columns:\s*220px minmax\(0, 1fr\) 280px/);
+    expect(css).toMatch(/\.rail\s*\{[^}]*display:\s*none/s);
+    expect(css).toMatch(/\.rail__menu-toggle\s*\{[^}]*width:\s*36px/s);
+    expect(css).toMatch(/grid-template-columns:\s*48px minmax\(0, 1fr\)/);
+  });
+
+  it("places the compact sidebar above its click-to-dismiss backdrop", () => {
+    const mobile = css.slice(css.indexOf("@media (max-width: 720px)"));
+    const sidebar = mobile.match(/\.sidebar\s*\{([^}]*)\}/)?.[1] ?? "";
+    const backdrop = mobile.match(/\.backdrop--sidebar\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(Number(sidebar.match(/z-index:\s*(\d+)/)?.[1])).toBeGreaterThan(
+      Number(backdrop.match(/z-index:\s*(\d+)/)?.[1]),
     );
-    expect(declarations).toMatch(/stroke-width\s*:/);
+  });
+
+  it("uses larger window-control targets and eased motion", () => {
+    expect(declarationsFor(".window-control")).toMatch(/width:\s*44px/);
+    expect(declarationsFor(".window-control")).toMatch(/height:\s*38px/);
+    expect(css).toMatch(/transform 220ms cubic-bezier\(0\.22, 1, 0\.36, 1\)/);
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)/);
   });
 });
