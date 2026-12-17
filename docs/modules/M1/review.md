@@ -74,3 +74,45 @@ Date: 2026-12-08. Re-reviewed `b14e4d1`, `ecf3f33` and `2bb6a51` against finding
 ## Review boundary
 
 This re-review accepts only the two UI fixes above. It does not approve M1 as a whole. Live model generation or performance measurements were not executed; T5 live performance, T6 CI, T7 walkthrough, remaining failure-path QA, and Owner sign-off remain outstanding as stated in `docs/STATUS.md`.
+
+## Re-review of responsive navigation QA remediation (2026-12-17)
+
+Reviewer: Codex, Architect and Reviewer. Fixed point: `3f2f3c2`. Reviewed commit:
+`b47a46ad758d2b8af35ff111331509478b224238`. This is a scoped independent review of
+the DeepSeek-authored remediation; it is not M1 sign-off.
+
+### Standards
+
+- **PASS:** The changes follow the M1 UI contract and add focused regression coverage.
+  The left backdrop offset is limited to the compact layout, and reduced-motion now
+  removes both transition duration and delay. No unnecessary dependency or unrelated
+  product change was introduced.
+- The regression tests inspect the CSS declarations. The Developer's built-browser
+  probe supplies the computed layout and hit-test evidence; this reviewer inspected that
+  evidence rather than rerunning the full test suite.
+
+### Spec and Owner direction
+
+- **M1-NAV-01 — PASS:** `src/styles.css` sets the base backdrop left edge to zero and
+  applies the 48px offset only at `max-width: 720px`, matching the single-sidebar wide
+  layout and compact logo rail. The regression test protects both rules. The supplied
+  Edge/CDP probe confirms the inspector backdrop covers x=0..960 at 960x640 while the
+  compact drawer backdrop remains at x=48 at 720x480. Clicks in the formerly uncovered
+  inspector strip dismiss the inspector, and the compact Settings link still receives
+  its click.
+- **M1-NAV-02 — PASS:** The `prefers-reduced-motion` rule sets
+  `transition-delay: 0s !important`. A focused regression test protects the declaration;
+  the supplied Edge/CDP probe reports zero delay and the closed drawer hidden by ~23ms.
+- **No open blocker or major remains** in this scoped remediation.
+
+### Verification and limits
+
+- GitHub Actions run [50073383607](https://github.com/208dongpha/AI-Math-Tutor/actions/runs/50073383607)
+  completed with `success` for the reviewed SHA.
+- The Developer's gate log reports all six repository gates, `npm test` (62 tests in 6
+  files), and RAM sampler `-SelfTest` passing. This reviewer did not rerun those commands.
+- Browser-preview evidence uses headless Edge/CDP with a stubbed Tauri bridge. Native
+  Windows WebView2 manual re-check of this remediation, full screen-reader traversal, and
+  OS-level reduced-motion verification were **NOT RUN** by this reviewer.
+- Owner acceptance remains pending. M1 is not `DONE`; this review advances the module to
+  `SIGNOFF` only.

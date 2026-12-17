@@ -1,8 +1,8 @@
 Module: M1
-State: REVIEW
-Next actor: Codex, independent review of the M1 UI navigation fix and QA remediation
+State: SIGNOFF
+Next actor: Owner and Tech Lead (Kai), final M1 acceptance and sign-off
 Branch: main (Owner-authorized M1 exception; see AGENTS.md section 5)
-Notes: Developer remediation of M1-NAV-01 and M1-NAV-02 (2026-12-17) moved the 48px backdrop inset into the <=720px compact rule and removed the reduced-motion transition delay, with test-first regression coverage. Full M1 gates (53 Rust tests, 62 frontend tests in 6 files), build, lint, typecheck, RAM sampler SelfTest and browser-preview verification passed; CI for the remediation commit, Codex independent review and Owner sign-off remain pending; M1 is not DONE and no M2 has started.
+Notes: Codex independently accepted the DeepSeek remediation of M1-NAV-01 and M1-NAV-02 at b47a46a; GitHub Actions run 50073383607 passed. Owner final acceptance/sign-off remains pending; native WebView2 re-check remains NOT RUN. M1 is not DONE and no M2 has started.
 
 Handoff:
 - Canonical spec: docs/spec/AI_TUTOR_SPEC.md, copied unchanged from the supplied root file.
