@@ -13,6 +13,46 @@ function declarationsFor(selector: string): string {
   return match[1];
 }
 
+function mediaBlock(query: string): string {
+  const start = css.indexOf(`@media ${query}`);
+  if (start === -1) {
+    throw new Error(`missing media query ${query}`);
+  }
+  const open = css.indexOf("{", start);
+  let depth = 0;
+  for (let index = open; index < css.length; index += 1) {
+    if (css[index] === "{") {
+      depth += 1;
+    } else if (css[index] === "}") {
+      depth -= 1;
+      if (depth === 0) {
+        return css.slice(open + 1, index);
+      }
+    }
+  }
+  throw new Error(`unterminated media query ${query}`);
+}
+
+function leftInsetFor(selector: string): string | null {
+  const declarations = declarationsFor(selector);
+  const left = declarations.match(/(?:^|;)\s*left:\s*([^;]+);/)?.[1]?.trim();
+  if (left !== undefined) {
+    return left;
+  }
+  const inset = declarations.match(/(?:^|;)\s*inset:\s*([^;]+);/)?.[1]?.trim();
+  if (inset === undefined) {
+    return null;
+  }
+  const values = inset.split(/\s+/);
+  if (values.length === 1) {
+    return values[0] ?? null;
+  }
+  if (values.length === 2 || values.length === 3) {
+    return values[1] ?? null;
+  }
+  return values.length === 4 ? (values[3] ?? null) : null;
+}
+
 const frameProperties = [
   "border",
   "border-top",
@@ -66,5 +106,18 @@ describe("cardless content layout", () => {
     expect(declarationsFor(".window-control")).toMatch(/height:\s*38px/);
     expect(css).toMatch(/transform 220ms cubic-bezier\(0\.22, 1, 0\.36, 1\)/);
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)/);
+  });
+
+  it("keeps the backdrop left offset only where the compact rail exists", () => {
+    expect(leftInsetFor(".backdrop")).toBe("0");
+    expect(mediaBlock("(max-width: 720px)")).toMatch(
+      /\.backdrop\s*\{[^}]*\bleft:\s*48px/s,
+    );
+  });
+
+  it("removes transition delays under reduced motion", () => {
+    const reduced = mediaBlock("(prefers-reduced-motion: reduce)");
+    expect(reduced).toMatch(/transition-duration:\s*0\.01ms\s*!important/);
+    expect(reduced).toMatch(/transition-delay:\s*0s\s*!important/);
   });
 });

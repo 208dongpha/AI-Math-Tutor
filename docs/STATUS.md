@@ -1,8 +1,8 @@
 Module: M1
-State: BUILD
-Next actor: Codex, fix M1-NAV-01 inspector backdrop regression and add regression coverage for re-QA
+State: REVIEW
+Next actor: Codex, independent review of the M1 UI navigation fix and QA remediation
 Branch: main (Owner-authorized M1 exception; see AGENTS.md section 5)
-Notes: Independent QA of d441593 (2026-12-17) passed all quality gates and verified CI run 49802174613, the single wide navigation, compact logo drawer click/selection/dismiss/layering, 44x38 window controls and reduced-motion duration collapse. No blocker was found, but QA reported one major finding (M1-NAV-01: at 960px the inspector backdrop starts at x=48, leaving a 48px sidebar strip undimmed and clickable) and one minor finding (M1-NAV-02: residual 220ms visibility delay under reduced motion); see handoff-ui-navigation.md. Owner sign-off remains outstanding; M1 is not DONE and no M2 has started.
+Notes: Developer remediation of M1-NAV-01 and M1-NAV-02 (2026-12-17) moved the 48px backdrop inset into the <=720px compact rule and removed the reduced-motion transition delay, with test-first regression coverage. Full M1 gates (53 Rust tests, 62 frontend tests in 6 files), build, lint, typecheck, RAM sampler SelfTest and browser-preview verification passed; CI for the remediation commit, Codex independent review and Owner sign-off remain pending; M1 is not DONE and no M2 has started.
 
 Handoff:
 - Canonical spec: docs/spec/AI_TUTOR_SPEC.md, copied unchanged from the supplied root file.

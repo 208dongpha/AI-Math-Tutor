@@ -839,7 +839,7 @@ select:hover {
 .backdrop {
   display: none;
   position: fixed;
-  inset: 48px 0 26px 48px;
+  inset: 48px 0 26px 0;
   z-index: 20;
   padding: 0;
   border: 0;
@@ -919,6 +919,10 @@ select:hover {
     transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
+  .backdrop {
+    left: 48px;
+  }
+
   .backdrop--sidebar {
     display: block;
     z-index: 39;
@@ -954,5 +958,6 @@ select:hover {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
   }
 }

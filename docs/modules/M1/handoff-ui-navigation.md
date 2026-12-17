@@ -5,7 +5,7 @@ Implementation and local verification: Codex, at the Owner's direct request afte
 assigned OpenCode/DeepSeek session repeatedly failed with
 `websocket_connection_limit_reached`.
 Branch: `main` (Owner-authorized M1 exception).
-State: `BUILD` after independent QA on 2026-12-17 (no blocker; one major and one minor finding; CI passed). This is not M1 sign-off.
+State: `REVIEW` after Developer remediation and self-verification on 2026-12-17; awaiting Codex independent review. This is not M1 sign-off.
 
 ## Owner direction
 
@@ -61,11 +61,11 @@ Captures are in `evidence/ui-nav-compact-drawer-720x640.png`,
 
 ## Remaining gates
 
-- Independent QA of commit `d441593` ran on 2026-12-17; see the addendum below. It found
-  `M1-NAV-01` (major) and `M1-NAV-02` (minor), so this correction returns to `BUILD`.
-  Codex will fix the backdrop regression and add regression coverage before re-QA.
+- Independent QA of commit `d441593` ran on 2026-12-17 and reported `M1-NAV-01` (major) and
+  `M1-NAV-02` (minor); see the QA addendum below. Both are fixed by the Developer
+  remediation in the latest addendum and now await Codex independent review.
 - GitHub Actions run [49802174613](https://github.com/208dongpha/AI-Math-Tutor/actions/runs/49802174613)
-  passed for `d441593`.
+  passed for `d441593`; CI for the remediation commit is pending.
 - Owner acceptance/sign-off is pending. M1 is not `DONE`; M2 has not started.
 
 ## Independent QA addendum (2026-12-17)
@@ -172,3 +172,72 @@ Evidence logs: `D:\DevTools\Logs\m1-nav-qa-live-20261217.json` and
 - Full screen-reader traversal and OS-level reduced-motion setting were **NOT RUN**;
   reduced motion was tested via CDP media emulation in headless Edge.
 - Owner acceptance/sign-off remains outstanding; this addendum is not M1 `DONE` or sign-off.
+
+## Developer remediation and verification (2026-12-17)
+
+Developer: DeepSeek V4.1 Flash (OpenCode). This is Developer self-verification of the QA
+remediation, not independent QA or self-approval. The prior QA evidence above is preserved
+unchanged.
+
+### Changes
+
+- `src/styles.css`: changed the base `.backdrop` inset from `48px 0 26px 48px` to
+  `48px 0 26px 0` and added `.backdrop { left: 48px; }` only inside
+  `@media (max-width: 720px)`. The inspector backdrop therefore starts at x=0 at
+  721-960px while the compact rail offset is preserved at 720px and below.
+- `src/styles.css`: added `transition-delay: 0s !important` to the
+  `prefers-reduced-motion: reduce` rule so hidden drawers/inspectors do not retain the
+  220ms visibility delay.
+- `src/styles.test.ts`: added focused regression tests
+  `keeps the backdrop left offset only where the compact rail exists` and
+  `removes transition delays under reduced motion`, plus helpers that parse media blocks
+  and the effective left inset.
+
+### Test-first regression evidence
+
+- Red before the CSS fix: `npm test -- src/styles.test.ts` failed 2 of 10 tests with
+  `expected '48px' to be '0'` and the missing `transition-delay: 0s !important`.
+  Log: `D:\DevTools\Logs\M1-nav-fix-red-20261217.txt`.
+- Targeted green after the CSS fix: 10 tests passed in `src/styles.test.ts`.
+  Log: `D:\DevTools\Logs\M1-nav-fix-green-targeted-20261217.txt`.
+- Full gates after correcting a test-helper TypeScript narrowing error: all exited 0.
+  Log: `D:\DevTools\Logs\M1-nav-fix-gates-20261217.txt`.
+
+```text
+cargo fmt --all -- --check                                      exit 0
+cargo clippy --locked --workspace --all-targets -- -D warnings  exit 0
+cargo test --locked --workspace                                 exit 0, 53 tests passed
+npm run lint                                                    exit 0
+npm run typecheck                                               exit 0
+npm run build                                                   exit 0, chunk-size advisory only
+npm test                                                        exit 0, 62 tests passed in 6 files
+powershell ... scripts\measure-m1-ram.ps1 -SelfTest             exit 0
+```
+
+### Browser-preview verification of the built `dist`
+
+Headless Microsoft Edge through CDP with a stubbed `__TAURI_INTERNALS__` bridge (not a
+native Windows manual check). Log: `D:\DevTools\Logs\m1-nav-fix-live-20261217.json`;
+screenshot: `D:\DevTools\Logs\m1-nav-fix-inspector-960x640.png`.
+
+- **M1-NAV-01 resolved at 960x640:** with the inspector open, `.backdrop--inspector` rect
+  is `x=0, y=48, width=960, height=566`, `left: 0px`, `z-index: 25`. Hit tests at
+  `(24, 103)`, `(50, 103)` and `(100, 103)` all return `.backdrop--inspector`; a real
+  click at `(24, 200)` in the previously uncovered strip closes the inspector
+  (`data-inspector="closed"`, inspector `visibility: hidden`, backdrop absent).
+- **Compact inset preserved at 720x480:** with the drawer open, the sidebar is
+  `x=48, width=220` and `.backdrop--sidebar` is `x=48, y=48, width=672, height=406`,
+  `left: 48px`, `z-index: 39`. Hit at the Settings link center returns the
+  `nav-button`; hit outside the drawer returns `.backdrop--sidebar`; clicking the
+  backdrop closes the drawer.
+- **M1-NAV-02 resolved under reduced motion:** with `prefers-reduced-motion: reduce`
+  emulated, both closed sidebar and closed inspector report `transition-duration:
+  1e-05s` and `transition-delay: 0s`. The close timeline is `x=48, visibility: visible`
+  at ~8ms, then `x=-220, visibility: hidden` at ~23ms, remaining hidden through 206ms.
+
+### Remaining limits
+
+- Native Windows WebView2 manual re-check of the remediation was **NOT RUN**; the browser
+  probe stubbed the Tauri bridge.
+- Independent Codex review and Owner sign-off are pending; M1 is not `DONE` and M2 has
+  not started.

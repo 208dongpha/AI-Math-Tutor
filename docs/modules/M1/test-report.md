@@ -125,3 +125,32 @@ GitHub CI run `49802174613` passed for `d441593`. Independent QA on 2026-12-17 f
 `M1-NAV-01` (major) and `M1-NAV-02` (minor); see the addendum in
 [handoff-ui-navigation.md](handoff-ui-navigation.md). The revision returns to `BUILD`
 and is not accepted yet. This addendum is not M1 sign-off.
+
+## 7. Developer remediation of M1-NAV-01 and M1-NAV-02
+
+Date: 2026-12-17. Developer: DeepSeek V4.1 Flash (OpenCode). This is Developer
+self-verification, not independent approval; prior QA evidence above is preserved.
+
+- **M1-NAV-01 fixed:** base `.backdrop` is now `inset: 48px 0 26px 0`; the 48px rail
+  offset lives only inside `@media (max-width: 720px)`. Regression test:
+  `keeps the backdrop left offset only where the compact rail exists`.
+- **M1-NAV-02 fixed:** the reduced-motion rule adds `transition-delay: 0s !important`.
+  Regression test: `removes transition delays under reduced motion`.
+- **Test-first evidence:** `npm test -- src/styles.test.ts` failed 2 of 10 tests before the
+  CSS fix (`expected '48px' to be '0'`, missing delay override), then passed 10 of 10.
+  Logs: `D:\DevTools\Logs\M1-nav-fix-red-20261217.txt`,
+  `D:\DevTools\Logs\M1-nav-fix-green-targeted-20261217.txt`.
+- **Full gates:** all exited 0 — `cargo fmt --all -- --check`;
+  `cargo clippy --locked --workspace --all-targets -- -D warnings`;
+  `cargo test --locked --workspace` (53 tests); `npm run lint`; `npm run typecheck`;
+  `npm run build` (chunk-size advisory only); `npm test` (62 tests in 6 files); RAM
+  sampler `-SelfTest`. Log: `D:\DevTools\Logs\M1-nav-fix-gates-20261217.txt`.
+- **Browser-preview probe:** built `dist` in headless Edge/CDP with stubbed Tauri bridge
+  (`D:\DevTools\Logs\m1-nav-fix-live-20261217.json`; screenshot
+  `D:\DevTools\Logs\m1-nav-fix-inspector-960x640.png`) confirmed the 960x640 inspector
+  backdrop rect is x=0 width=960 and left-strip clicks dismiss the inspector, the 720x480
+  compact backdrop retains x=48, and reduced-motion close switches to hidden by ~23ms
+  with computed delay `0s`.
+- **Remaining:** native Windows WebView2 manual re-check was **NOT RUN**; CI for the
+  remediation commit, independent Codex review and Owner sign-off are pending. M1 is not
+  `DONE`; M2 has not started.
