@@ -1,8 +1,8 @@
 Module: M1
-State: TEST
-Next actor: DeepSeek, perform independent QA of the Codex-authored M1 UI correction
+State: BUILD
+Next actor: Codex, fix M1-NAV-01 inspector backdrop regression and add regression coverage for re-QA
 Branch: main (Owner-authorized M1 exception; see AGENTS.md section 5)
-Notes: Owner-requested layout, drawer click, window-control and animation corrections are implemented and locally verified; see handoff-ui-navigation.md. DeepSeek/OpenCode failed repeatedly with websocket_connection_limit, so Codex implemented the change. Independent QA and CI are pending; Owner sign-off remains outstanding. M1 is not DONE and no M2 has started.
+Notes: Independent QA of d441593 (2026-12-17) passed all quality gates and verified CI run 49802174613, the single wide navigation, compact logo drawer click/selection/dismiss/layering, 44x38 window controls and reduced-motion duration collapse. No blocker was found, but QA reported one major finding (M1-NAV-01: at 960px the inspector backdrop starts at x=48, leaving a 48px sidebar strip undimmed and clickable) and one minor finding (M1-NAV-02: residual 220ms visibility delay under reduced motion); see handoff-ui-navigation.md. Owner sign-off remains outstanding; M1 is not DONE and no M2 has started.
 
 Handoff:
 - Canonical spec: docs/spec/AI_TUTOR_SPEC.md, copied unchanged from the supplied root file.

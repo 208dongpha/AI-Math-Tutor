@@ -121,5 +121,7 @@ independent QA.
   [wide single sidebar](evidence/ui-nav-wide-single-sidebar-1920x1032.png), and
   [window controls](evidence/ui-window-controls-wide.png).
 
-GitHub CI and independent QA/review of this Codex-authored correction are pending. This
-addendum is not independent QA or M1 sign-off.
+GitHub CI run `49802174613` passed for `d441593`. Independent QA on 2026-12-17 found
+`M1-NAV-01` (major) and `M1-NAV-02` (minor); see the addendum in
+[handoff-ui-navigation.md](handoff-ui-navigation.md). The revision returns to `BUILD`
+and is not accepted yet. This addendum is not M1 sign-off.
