@@ -33,20 +33,25 @@ digits, rewrites `**` as `^`, and inserts `*` only at unambiguous token boundari
 resulting canonical text is then parsed and checked with `exmex` 0.21.
 
 For derivative checking, the exercise function and its `exmex` derivative decide which of
-the 20 candidate points are valid. If the learner expression is finite and within the
-approved absolute/relative tolerance at every valid point and at least 8 valid points
-exist, the result is `Verified`. A finite mismatch, or an undefined learner value where
-the expected derivative is finite, returns `Incorrect` with a concrete counterexample. An
+the 20 candidate points are valid. Only distinct finite coordinates strictly inside the
+interval count; a narrow interval whose draws collapse to fewer than 8 distinct valid
+coordinates returns `Unverified`. If the learner expression is finite and within the
+approved absolute/relative tolerance at every distinct valid point and at least 8 exist,
+the result is `Verified`. A finite mismatch, or an undefined learner value where the
+expected derivative is finite, returns `Incorrect` with a concrete counterexample. An
 undefined learner value is stored as `ObservedValue::Undefined`, never as `NaN`. Input
-errors, unsupported differentiation and too few valid points return `Unverified`.
+errors, unsupported differentiation and too few distinct valid points return
+`Unverified`.
 
 Guided decomposition checks each rule stage. Product checks `u*v` against the exercise,
 then `u'`, `v'` and `u'*v + u*v'`. Quotient checks `u/v`, both components and
 `(u'*v - u*v') / v^2`. Composition parses `outer` and `outer_prime` with the declared
 `outer_variable`, checks `outer(inner(x))`, evaluates `outer_prime` at `t = inner(x)`
 (not at the raw sample `x`), checks `inner_prime`, and compares
-`outer_prime(inner(x)) * inner_prime(x)` with the result. Each failure carries a
-`DecompositionStage` so M3 can explain which step failed.
+`outer_prime(inner(x)) * inner_prime(x)` with the result. For all three decomposition
+types the submitted final result must also match the derivative of the original exercise,
+not only the rule derived from the submitted, tolerance-accepted components. Each
+failure carries a `DecompositionStage` so M3 can explain which step failed.
 
 ## Main files
 
@@ -59,6 +64,7 @@ then `u'`, `v'` and `u'*v + u*v'`. Quotient checks `u/v`, both components and
 | `crates/tutor-core/tests/math_normalization.rs` | Normalization, allowlist, malformed syntax and limit tests |
 | `crates/tutor-core/tests/math_checker.rs` | Derivative verdicts, tolerance boundaries, domains, deterministic sampling and undefined evidence |
 | `crates/tutor-core/tests/math_decomposition.rs` | Product, quotient and composition stages, alternate splits, holes and outer-derivative regressions |
+| `crates/tutor-core/tests/math_review_regressions.rs` | Review M2-R01 original-derivative result check and M2-R02 distinct interior-coordinate regressions across direct and guided paths |
 | `docs/modules/M2/design.md`, `design-approval.md` | Approved design and reassignment history |
 | `docs/modules/M2/test-plan.md`, `test-report.md` | Spec-derived QA plan and actual execution evidence |
 | `docs/modules/M2/walkthrough.md` | This English Owner-facing explanation |
@@ -73,7 +79,17 @@ then `u'`, `v'` and `u'*v + u*v'`. Quotient checks `u/v`, both components and
 - **Deterministic sampling.** `SplitMix64` draws 20 points strictly inside the finite
   interval using 53-bit cells with a half-cell offset. Seed 42 produces first point
   `0.48312975754364684` on `(-1, 1)`, and the same seed and inputs repeat the same verdict
-  and counterexample.
+  and counterexample. Duplicate coordinates from rounding on very narrow intervals are
+  counted once; fewer than 8 distinct valid interior coordinates return `Unverified`.
+- **Original-derivative result check.** Guided grading retains recomposition and component
+  derivative checks, applies the component rule, and additionally compares the final
+  result with the derivative of the original exercise. This prevents tiny, high-frequency
+  factor discrepancies accepted by value tolerance from hiding a wrong final derivative
+  (review M2-R01).
+- **Distinct-coordinate domain count.** Both direct and guided grading count distinct
+  finite interior coordinates, not raw draw iterations, so an interval with only one
+  representable interior point cannot accumulate 20 duplicate "valid points" (review
+  M2-R02).
 - **Numerical, not symbolic.** Comparison is
   `|expected - actual| <= atol + rtol * max(|expected|, |actual|)` with approved
   `atol = rtol = 1e-6`. These tolerance constants are documented as uncalibrated.
@@ -119,19 +135,21 @@ powershell -ExecutionPolicy Bypass -File scripts\measure-m1-ram.ps1 -SelfTest
 ```
 
 Expected result at the time of this walkthrough: all commands exit 0; `cargo test` runs
-79 tests (53 from M1 plus 26 M2 tests) with 0 failures; `npm test` runs 62 tests in 6
-files; Vite completes with only its existing chunk-size advisory. Focused commands:
+81 tests (53 from M1 plus 28 M2 tests, including the two review regressions) with 0
+failures; `npm test` runs 62 tests in 6 files; Vite completes with only its existing
+chunk-size advisory. Focused commands:
 
 ```powershell
-cargo test --locked -p tutor-core --test math_normalization   # 8 passed
-cargo test --locked -p tutor-core --test math_checker         # 7 passed
-cargo test --locked -p tutor-core --test math_decomposition   # 9 passed
-cargo test --locked -p tutor-core --lib math::tests           # 2 passed
+cargo test --locked -p tutor-core --test math_normalization       # 8 passed
+cargo test --locked -p tutor-core --test math_checker             # 7 passed
+cargo test --locked -p tutor-core --test math_decomposition       # 9 passed
+cargo test --locked -p tutor-core --test math_review_regressions  # 2 passed
+cargo test --locked -p tutor-core --lib math::tests               # 2 passed
 ```
 
-Final evidence log: `D:\DevTools\Logs\M2-t4-final-gates-20261218.txt`. Static boundary
-audit: `D:\DevTools\Logs\M2-t4-boundary-audit-20261218.txt`. The test report records
-per-criterion actual results and limitations.
+Remediation evidence log: `D:\DevTools\Logs\M2-r01-r02-gates-20261218.txt`. Static
+boundary audit: `D:\DevTools\Logs\M2-r01-r02-boundary-audit-20261218.txt`. The test report
+records per-criterion actual results, review remediation evidence and limitations.
 
 ## Limits and remaining issues
 

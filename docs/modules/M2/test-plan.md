@@ -77,7 +77,9 @@ Focused Rust checks may be run during development with
      rejection; both tolerance constants are documented as uncalibrated.
   4. Exactly 20 candidate points are generated uniformly in the open interval
      `(lower, upper)` from the fixed seed; no endpoint is sampled; changing the seed
-     changes candidate points while keeping the verdict deterministic per seed.
+     changes candidate points while keeping the verdict deterministic per seed. Only
+     distinct finite interior coordinates count as valid samples, and fewer than 8
+     distinct valid coordinates return `Unverified` on both grading paths.
   5. A sample is valid when the exercise function and its derivative are finite there.
      If the learner answer is undefined or non-finite at a valid expected point, the
      verdict is `Incorrect` with that point as counterexample. The actual evidence
@@ -104,7 +106,9 @@ Focused Rust checks may be run during development with
 - **Type:** Deterministic unit tests across all decomposition variants.
 - **Common policy checks:**
   1. All comparisons use the same approved seed, interval, finite-value handling and
-     tolerance policy as derivative checking.
+     tolerance policy as derivative checking, counting only distinct finite interior
+     coordinates. For every decomposition type the final result is checked against both
+     the applicable component rule and the derivative of the original exercise.
   2. Invalid/unsupported expressions or inadequate sample coverage at any stage return
      `Unverified` with a stage-specific reason; sampled mismatches return `Incorrect`
      with a stage-specific reason and finite counterexample evidence so M3 can explain
@@ -175,6 +179,8 @@ Focused Rust checks may be run during development with
 | **M2-FP-06** | Decomposition mismatch | Wrong `u*v != f`, wrong component derivative, wrong final rule result, bad composition recomposition or wrong outer derivative at `g(x)` | `Incorrect` with the failing stage and finite counterexample evidence |
 | **M2-FP-07** | Learner-only quotient hole | Decomposition undefined/zero-denominator only because of learner's `u`/`v` where exercise is valid, including all-sampled-points undefined | Never `Verified`; `Incorrect` for sampled violation or `Unverified` for all-points/inadequate coverage |
 | **M2-FP-08** | Numerical near-miss | Answer just inside and just outside tolerance; wrong answer agreeing at easy points | Boundary-accurate verdict; no false acceptance; `Verified` wording remains numerical |
+| **M2-FP-09** | Guided result mismatches original exercise derivative (review M2-R01) | High-frequency small-amplitude factors whose product is within tolerance of `f=0`, components match, but submitted result matches only the component rule | `Incorrect` at `Result` against the original exercise derivative for product, quotient and composition; direct path remains `Incorrect` |
+| **M2-FP-10** | Too few distinct interior coordinates (review M2-R02) | Narrow interval such as `(1, 1 + 2*f64::EPSILON)` where all 20 draws collapse to one representable interior point | `Unverified` with `InsufficientDomain { valid_points: 1 }` on direct and all guided decomposition paths; never count duplicate coordinates as 20 valid points |
 
 ## 4. Evidence required in `docs/modules/M2/test-report.md`
 

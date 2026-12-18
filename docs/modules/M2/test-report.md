@@ -1,10 +1,12 @@
 # M2: checker test report
 
-Date: 2026-12-18 (UTC `2026-12-18T14:12:34Z`).
+Date: 2026-12-18 (UTC initial QA `2026-12-18T14:12:34Z`; review remediation
+`2026-12-18T14:31:02Z`).
 QA executor: DeepSeek V4.1 Flash 1214 (OpenCode), Developer and QA executor for M2.
-Tested product code SHA: `b40ea07870a5f1e56b6c1209697261866ba32536` on
-`feat/m2-math-checker`. T4 documentation is added in a follow-up docs commit with no
-product-code change.
+Tested product code SHA: `26054e3dce14f478ecc9a2e8599e717bb636ed7d` on
+`feat/m2-math-checker` for the review remediation recorded in section 5. Sections 1-4
+preserve the pre-review baseline evidence at
+`b40ea07870a5f1e56b6c1209697261866ba32536`.
 Branch: `feat/m2-math-checker`.
 Sources: approved [design](design.md) at `eae7722`,
 [approval history](design-approval.md), [test plan](test-plan.md) and
@@ -110,3 +112,53 @@ before commit `b40ea07`. The committed suite passes with the default test stack.
   after push, not claimed here.
 - Independent review by Codex and Owner/Tech Lead sign-off remain outstanding; this
   report is not module sign-off and does not mark M2 `DONE`.
+
+## 5. Independent review remediation (M2-R01 and M2-R02)
+
+Review record: `docs/modules/M2/review.md` at commit `238a07b` returned M2 to `BUILD`
+with two independently reproduced blocker false acceptances. Fix commit:
+`26054e3dce14f478ecc9a2e8599e717bb636ed7d` on `feat/m2-math-checker`.
+
+| Finding | Status after fix | Regression and actual result |
+| --- | --- | --- |
+| M2-R01 | PASS (pending re-review) | `m2_r01_direct_and_guided_results_must_match_exercise_derivative` in `crates/tutor-core/tests/math_review_regressions.rs`. Direct `check_derivative` remains `Incorrect` at x=0.48312975754364684, expected 0, actual 8.3333604164772. Guided product, quotient and composition with the review's high-frequency small-amplitude factors now all return `Incorrect` at stage `Result` with expected 0 and the finite actual oscillation, instead of `Verified`. |
+| M2-R02 | PASS (pending re-review) | `m2_r02_requires_eight_distinct_interior_coordinates_on_both_grading_paths` uses interval `(1, 1 + 2*f64::EPSILON)`, seed 42, exercise 0 and the review answer. Direct returns `Unverified { reason: InsufficientDomain { valid_points: 1 } }`; product, quotient and composition guided checks return `Unverified { stage: Exercise, reason: InsufficientDomain { valid_points: 1 } }`, never `Verified`. |
+
+### Fix summary
+
+- **M2-R01:** Guided grading retains recomposition, component derivative checks and the
+  component-rule result check, and now also compares the submitted result with the
+  exercise derivative computed from the original function for product, quotient and
+  composition (`check_result_against_exercise_derivative`). Component-rule checks alone
+  could accept values whose tiny high-frequency factors were inside value tolerance while
+  the final derivative was not the derivative of the original exercise.
+- **M2-R02:** Both direct `check_derivative` and guided `exercise_valid_points` require
+  strictly interior finite coordinates and deduplicate coordinates via
+  `push_distinct_coordinate`. Only distinct valid interior coordinates count toward the
+  minimum of 8; narrow intervals whose 20 draws collapse to one coordinate return
+  `Unverified` with `valid_points: 1`.
+
+### Test-first and final gate evidence
+
+- Red before fix (`cargo test --locked -p tutor-core --test math_review_regressions`,
+  log `D:\DevTools\Logs\M2-r01-r02-red-20261218.txt`): 2 failed, 0 passed. R01 failed at
+  `expected product Result Incorrect for M2-R01, got Verified { evidence: NumericEvidence
+  { valid_points: 20 } }`; R02 failed at `expected direct Unverified with 1 distinct
+  point, got Verified { evidence: NumericEvidence { valid_points: 20 } }`.
+- Green after fix (`D:\DevTools\Logs\M2-r01-r02-green-regressions-20261218.txt`): 2
+  regression tests passed.
+- Final full gates after fix (`D:\DevTools\Logs\M2-r01-r02-gates-20261218.txt`): all exit
+  0 — `cargo fmt --all -- --check`; `cargo clippy --locked --workspace --all-targets -- -D
+  warnings`; `cargo test --locked --workspace` **81 passed, 0 failed** (M1 53 + M2 28:
+  2 unit + 8 normalization + 7 checker + 9 decomposition + 2 review regressions); `npm
+  run lint`; `npm run typecheck`; `npm run build` (chunk-size advisory only); `npm test`
+  **62 passed in 6 files**; RAM sampler `-SelfTest`.
+- Boundary audit after fix (`D:\DevTools\Logs\M2-r01-r02-boundary-audit-20261218.txt`):
+  no forbidden dependencies or production `.unwrap()`/`.expect()` in `math.rs`.
+
+### Remaining limits after remediation
+
+All prior limits remain: `Verified` is numerical evidence on seeded samples, not proof;
+tolerances are uncalibrated; `exmex` precedence is inherited; M2 is core-only with no
+Tauri/UI/database/Ollama integration. Native desktop/UI/live checks were **NOT RUN**.
+Codex re-review and Owner/Tech Lead sign-off are required; M2 is not `DONE`.

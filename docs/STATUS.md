@@ -1,8 +1,8 @@
 Module: M2
-State: BUILD
-Next actor: DeepSeek, fix M2-R01 and M2-R02 and submit for re-review
+State: REVIEW
+Next actor: Codex, re-review M2-R01 and M2-R02 remediation at fix commit 26054e3
 Branch: feat/m2-math-checker
-Notes: M2 T1-T4 are implemented and pushed on feat/m2-math-checker: expression normalization, seeded numerical derivative checks, guided product/quotient/composition checks, QA report and English walkthrough. Final gates passed (cargo fmt/clippy/workspace tests with 79 Rust tests, npm lint/typecheck/build, npm test 62 tests in 6 files, RAM sampler SelfTest); static boundary audit and domain regression checks passed. Owner/Tech Lead sign-off remains pending; M2 is not DONE.
+Notes: Review findings M2-R01 and M2-R02 are fixed in 26054e3 with red-to-green regressions across direct and guided paths: guided final results are also checked against the derivative of the original exercise for product/quotient/composition, and both grading paths count distinct valid interior coordinates with a minimum of 8. Final gates after fix passed (cargo fmt/clippy/workspace tests with 81 Rust tests, npm lint/typecheck/build, npm test 62 tests in 6 files, RAM sampler SelfTest); static boundary audit passed. Evidence is in docs/modules/M2/test-report.md section 5; Owner/Tech Lead sign-off remains pending and M2 is not DONE.
 
 Handoff:
 - Canonical spec: docs/spec/AI_TUTOR_SPEC.md, copied unchanged from the supplied root file.
