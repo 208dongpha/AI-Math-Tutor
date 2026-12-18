@@ -1,7 +1,7 @@
 # M1 Tech Lead sign-off
 
-Date: 2026-12-18  
-Verdict: **APPROVED**  
+Date: 2026-12-18
+Verdict: **APPROVED**
 Approver: Codex, acting under the Owner's standing delegation to continue module
 work, review, fixes, commits and pushes while the Owner is away.
 
