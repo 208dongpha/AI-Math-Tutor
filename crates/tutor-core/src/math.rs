@@ -6,7 +6,7 @@
 
 use std::fmt;
 
-use exmex::{Express, FlatEx};
+use exmex::{Differentiate, Express, FlatEx};
 use thiserror::Error;
 
 /// Maximum accepted expression length in Unicode scalar values.
@@ -15,6 +15,14 @@ pub const MAX_EXPRESSION_LENGTH: usize = 512;
 pub const MAX_NESTING_DEPTH: usize = 32;
 /// Functions the M2 grammar can expose to an exercise.
 pub const SUPPORTED_FUNCTIONS: [&str; 6] = ["sqrt", "sin", "cos", "tan", "exp", "ln"];
+/// Number of candidate sample points drawn from a seeded interval.
+pub const SAMPLE_COUNT: usize = 20;
+/// Minimum valid expected samples required for a `Verified` verdict.
+pub const MIN_VALID_SAMPLES: usize = 8;
+/// Uncalibrated absolute tolerance approved for M2.
+pub const DEFAULT_ABSOLUTE_TOLERANCE: f64 = 1e-6;
+/// Uncalibrated relative tolerance approved for M2.
+pub const DEFAULT_RELATIVE_TOLERANCE: f64 = 1e-6;
 
 /// Identifiers reserved by the pinned `exmex` operator set or M2 functions.
 const RESERVED_IDENTIFIERS: [&str; 39] = [
@@ -463,4 +471,357 @@ fn validate_with_parser(text: &str, grammar: &ExpressionGrammar) -> Result<(), M
         }
     }
     Ok(())
+}
+
+/// Finite interval on which candidate sample points are drawn.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Interval {
+    /// Finite lower bound, excluded from sampling.
+    pub lower: f64,
+    /// Finite upper bound, excluded from sampling.
+    pub upper: f64,
+}
+
+impl Interval {
+    /// Creates an interval without trusting it yet; validation is explicit.
+    pub fn new(lower: f64, upper: f64) -> Self {
+        Self { lower, upper }
+    }
+
+    /// Validates that the interval is finite, ordered and has interior points.
+    pub fn validate(&self) -> Result<(), MathInputError> {
+        if !self.lower.is_finite() || !self.upper.is_finite() || self.lower >= self.upper {
+            return Err(MathInputError::InvalidInterval);
+        }
+        let width = self.upper - self.lower;
+        if !width.is_finite() {
+            return Err(MathInputError::InvalidInterval);
+        }
+        let midpoint = self.lower + width / 2.0;
+        if !(midpoint > self.lower && midpoint < self.upper) {
+            return Err(MathInputError::InvalidInterval);
+        }
+        Ok(())
+    }
+}
+
+/// Exercise-approved variable, functions, interval and deterministic seed.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MathContext {
+    /// The single exercise variable, for example `x`.
+    pub variable: String,
+    /// Approved subset of [`SUPPORTED_FUNCTIONS`].
+    pub allowed_functions: Vec<String>,
+    /// Finite sampling interval; endpoints are excluded.
+    pub interval: Interval,
+    /// Seed for the stable deterministic sample generator.
+    pub seed: u64,
+}
+
+impl MathContext {
+    /// Builds a context for one exercise variable.
+    pub fn new<I>(
+        variable: impl Into<String>,
+        allowed_functions: I,
+        interval: Interval,
+        seed: u64,
+    ) -> Self
+    where
+        I: IntoIterator,
+        I::Item: Into<String>,
+    {
+        Self {
+            variable: variable.into(),
+            allowed_functions: allowed_functions.into_iter().map(Into::into).collect(),
+            interval,
+            seed,
+        }
+    }
+
+    /// Builds the explicit grammar matching this context.
+    pub fn grammar(&self) -> ExpressionGrammar {
+        ExpressionGrammar::single(self.variable.clone(), self.allowed_functions.clone())
+    }
+
+    /// Validates variable/function declarations and interval bounds.
+    pub fn validate(&self) -> Result<(), MathInputError> {
+        self.grammar().validate()?;
+        self.interval.validate()
+    }
+}
+
+/// Finite numeric evidence for a `Verified` result.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NumericEvidence {
+    /// Count of valid, in-tolerance sample points.
+    pub valid_points: usize,
+}
+
+/// Observation at a counterexample point; non-finite values become `Undefined`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum ObservedValue {
+    /// A finite numeric value.
+    Finite(f64),
+    /// The expression was undefined, non-finite or failed to evaluate there.
+    Undefined,
+}
+
+impl ObservedValue {
+    /// Returns the finite value when present; `Undefined` maps to `None`.
+    pub fn as_finite(self) -> Option<f64> {
+        match self {
+            Self::Finite(value) => Some(value),
+            Self::Undefined => None,
+        }
+    }
+}
+
+/// Finite evidence pointing at a sampled mismatch.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Counterexample {
+    /// Sample point inside the interval.
+    pub x: f64,
+    /// Finite expected value at the sample.
+    pub expected: f64,
+    /// Finite learner value or an explicit undefined observation, never `NaN`.
+    pub actual: ObservedValue,
+}
+
+/// Structured reason a check could not reach `Verified` or `Incorrect`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum UnverifiedReason {
+    /// Input normalization/parsing or context validation failed.
+    Input(MathInputError),
+    /// `exmex` could not differentiate the expression.
+    UnsupportedDifferentiation(String),
+    /// Fewer than the required valid samples remained.
+    InsufficientDomain {
+        /// Number of valid expected samples found.
+        valid_points: usize,
+    },
+}
+
+impl From<MathInputError> for UnverifiedReason {
+    fn from(error: MathInputError) -> Self {
+        Self::Input(error)
+    }
+}
+
+/// Result of a derivative submission check.
+///
+/// `Verified` means a numerical match on seeded sample points, not a proof.
+#[derive(Debug, Clone, PartialEq)]
+pub enum DerivativeVerdict {
+    /// Numerically matched at the required number of valid samples.
+    Verified {
+        /// Numeric sample evidence.
+        evidence: NumericEvidence,
+    },
+    /// A valid sample had a finite learner mismatch or undefined learner value.
+    Incorrect {
+        /// Counterexample with finite `x` and `expected`, and explicit actual state.
+        evidence: Counterexample,
+    },
+    /// Input, differentiation or domain coverage prevented a verdict.
+    Unverified {
+        /// Structured reason for the lack of verdict.
+        reason: UnverifiedReason,
+    },
+}
+
+#[derive(Debug, Clone)]
+struct ParsedExpression {
+    _normalized: NormalizedExpression,
+    expression: FlatEx<f64>,
+}
+
+impl ParsedExpression {
+    fn parse(input: &str, grammar: &ExpressionGrammar) -> Result<Self, MathInputError> {
+        let normalized = normalize_expression(input, grammar)?;
+        let expression = FlatEx::<f64>::parse(normalized.as_str()).map_err(|_| {
+            MathInputError::MalformedSyntax("parser rejected expression".to_string())
+        })?;
+        Ok(Self {
+            _normalized: normalized,
+            expression,
+        })
+    }
+
+    fn evaluate_at(&self, variable: &str, value: f64) -> Option<f64> {
+        evaluate_expression(&self.expression, variable, value)
+    }
+
+    fn differentiate(&self, variable: &str) -> Result<FlatEx<f64>, UnverifiedReason> {
+        differentiate_expression(&self.expression, variable)
+    }
+}
+
+fn evaluate_expression(expression: &FlatEx<f64>, variable: &str, value: f64) -> Option<f64> {
+    let names = expression.var_names();
+    let result = if names.is_empty() {
+        expression.eval(&[])
+    } else if names.len() == 1 && names[0] == variable {
+        expression.eval(&[value])
+    } else {
+        return None;
+    };
+    result.ok().filter(|observed| observed.is_finite())
+}
+
+fn differentiate_expression(
+    expression: &FlatEx<f64>,
+    variable: &str,
+) -> Result<FlatEx<f64>, UnverifiedReason> {
+    let names = expression.var_names();
+    if names.is_empty() {
+        return FlatEx::<f64>::parse("0").map_err(|_| {
+            UnverifiedReason::UnsupportedDifferentiation(
+                "could not construct the zero derivative".to_string(),
+            )
+        });
+    }
+    if names.len() == 1 && names[0] == variable {
+        return expression
+            .clone()
+            .partial(0)
+            .map_err(|error| UnverifiedReason::UnsupportedDifferentiation(error.to_string()));
+    }
+    Err(UnverifiedReason::UnsupportedDifferentiation(
+        "expression contains an undeclared variable".to_string(),
+    ))
+}
+
+struct SplitMix64 {
+    state: u64,
+}
+
+impl SplitMix64 {
+    fn new(seed: u64) -> Self {
+        Self { state: seed }
+    }
+
+    fn next_u64(&mut self) -> u64 {
+        self.state = self.state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut value = self.state;
+        value = (value ^ (value >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        value = (value ^ (value >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        value ^ (value >> 31)
+    }
+}
+
+fn sample_points(interval: Interval, seed: u64) -> Vec<f64> {
+    const TWO_POW_53: f64 = 9_007_199_254_740_992.0;
+    let mut rng = SplitMix64::new(seed);
+    let width = interval.upper - interval.lower;
+    (0..SAMPLE_COUNT)
+        .map(|_| {
+            let unit = ((rng.next_u64() >> 11) as f64 + 0.5) / TWO_POW_53;
+            let point = interval.lower + unit * width;
+            if point.is_finite() && point > interval.lower && point < interval.upper {
+                point
+            } else {
+                interval.lower + width / 2.0
+            }
+        })
+        .collect()
+}
+
+fn within_tolerance(expected: f64, actual: f64) -> bool {
+    let allowed =
+        DEFAULT_ABSOLUTE_TOLERANCE + DEFAULT_RELATIVE_TOLERANCE * expected.abs().max(actual.abs());
+    (expected - actual).abs() <= allowed
+}
+
+fn has_sufficient_domain(valid_points: usize) -> bool {
+    valid_points >= MIN_VALID_SAMPLES
+}
+
+/// Checks a derivative submission numerically on seeded sample points.
+///
+/// The exercise function and its `exmex` derivative determine valid samples.
+/// Any finite expected point with a mismatch or undefined learner value returns
+/// `Incorrect`; fewer than eight valid expectation points returns `Unverified`.
+pub fn check_derivative(function: &str, answer: &str, context: &MathContext) -> DerivativeVerdict {
+    match check_derivative_inner(function, answer, context) {
+        Ok(verdict) => verdict,
+        Err(reason) => DerivativeVerdict::Unverified { reason },
+    }
+}
+
+fn check_derivative_inner(
+    function: &str,
+    answer: &str,
+    context: &MathContext,
+) -> Result<DerivativeVerdict, UnverifiedReason> {
+    context.validate()?;
+    let grammar = context.grammar();
+    let function_expression = ParsedExpression::parse(function, &grammar)?;
+    let answer_expression = ParsedExpression::parse(answer, &grammar)?;
+    let derivative_expression = function_expression.differentiate(&context.variable)?;
+
+    let mut valid_points = 0usize;
+    for point in sample_points(context.interval, context.seed) {
+        if function_expression
+            .evaluate_at(&context.variable, point)
+            .is_none()
+        {
+            continue;
+        }
+        let Some(expected) = evaluate_expression(&derivative_expression, &context.variable, point)
+        else {
+            continue;
+        };
+        valid_points += 1;
+        let actual = match answer_expression.evaluate_at(&context.variable, point) {
+            Some(value) => ObservedValue::Finite(value),
+            None => ObservedValue::Undefined,
+        };
+        let matches = match actual {
+            ObservedValue::Finite(value) => within_tolerance(expected, value),
+            ObservedValue::Undefined => false,
+        };
+        if !matches {
+            return Ok(DerivativeVerdict::Incorrect {
+                evidence: Counterexample {
+                    x: point,
+                    expected,
+                    actual,
+                },
+            });
+        }
+    }
+    if !has_sufficient_domain(valid_points) {
+        return Err(UnverifiedReason::InsufficientDomain { valid_points });
+    }
+    Ok(DerivativeVerdict::Verified {
+        evidence: NumericEvidence { valid_points },
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Interval, MIN_VALID_SAMPLES, SAMPLE_COUNT, has_sufficient_domain, sample_points};
+
+    #[test]
+    fn sampling_is_stable_and_stays_inside_the_open_interval() {
+        let interval = Interval::new(-1.0, 1.0);
+        let first = sample_points(interval, 42);
+        let second = sample_points(interval, 42);
+        assert_eq!(first, second);
+        assert_eq!(first.len(), SAMPLE_COUNT);
+        assert_eq!(first[0], 0.483_129_757_543_646_84);
+        assert!(first.iter().all(|x| *x > -1.0 && *x < 1.0));
+        assert_outside_endpoints(&sample_points(Interval::new(2.0, 5.0), 7), 2.0, 5.0);
+        assert_ne!(first, sample_points(interval, 43));
+    }
+
+    #[test]
+    fn minimum_valid_sample_threshold_is_inclusive() {
+        assert!(!has_sufficient_domain(MIN_VALID_SAMPLES - 1));
+        assert!(has_sufficient_domain(MIN_VALID_SAMPLES));
+    }
+
+    fn assert_outside_endpoints(points: &[f64], lower: f64, upper: f64) {
+        assert!(points.iter().all(|x| *x > lower && *x < upper));
+    }
 }
