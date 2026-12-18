@@ -1,6 +1,6 @@
 Module: M2
-State: REVIEW
-Next actor: Codex, independent review of M2 checker implementation and QA evidence
+State: BUILD
+Next actor: DeepSeek, fix M2-R01 and M2-R02 and submit for re-review
 Branch: feat/m2-math-checker
 Notes: M2 T1-T4 are implemented and pushed on feat/m2-math-checker: expression normalization, seeded numerical derivative checks, guided product/quotient/composition checks, QA report and English walkthrough. Final gates passed (cargo fmt/clippy/workspace tests with 79 Rust tests, npm lint/typecheck/build, npm test 62 tests in 6 files, RAM sampler SelfTest); static boundary audit and domain regression checks passed. Owner/Tech Lead sign-off remains pending; M2 is not DONE.
 
