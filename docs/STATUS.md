@@ -1,8 +1,8 @@
 Module: M2
-State: DESIGN_APPROVAL
-Next actor: Owner and Tech Lead (Kai), review proposed M2 design
+State: BUILD
+Next actor: Owner (guided T1 implementation) and Developer/QA (test planning)
 Branch: feat/m2-math-checker
-Notes: M1 is closed under the Owner's standing delegation; sign-off is recorded in docs/modules/M1/signoff.md and annotated tag m1 points to 41828e3 (CI run 50304918495 passed). Proposed M2 design is in docs/modules/M2/design.md; no M2 implementation or QA has started.
+Notes: Kai approved the M2 design at eae7722. See docs/modules/M2/design-approval.md. Codex provides the first Rust steps in chat for Kai to enter.
 
 Handoff:
 - Canonical spec: docs/spec/AI_TUTOR_SPEC.md, copied unchanged from the supplied root file.
