@@ -7,6 +7,7 @@ pub mod config;
 pub mod db;
 pub mod error;
 pub mod llm;
+pub mod math;
 pub mod metrics;
 
 pub use config::{
@@ -18,6 +19,10 @@ pub use llm::{
     DEFAULT_MODEL, DIAGNOSTIC_PROMPT, GenerationRequest, GenerationResult, LlmClient, ModelInfo,
     OLLAMA_BASE_URL, OllamaClient, OllamaConfig, OllamaStatus, SUPPORTED_MODELS,
     is_supported_model, ollama_status, run_diagnostic,
+};
+pub use math::{
+    ExpressionGrammar, MAX_EXPRESSION_LENGTH, MAX_NESTING_DEPTH, MathInputError,
+    NormalizedExpression, SUPPORTED_FUNCTIONS, normalize_expression,
 };
 pub use metrics::{GenerationMetrics, tokens_per_second};
 
