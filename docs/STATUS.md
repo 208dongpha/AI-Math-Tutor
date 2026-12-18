@@ -1,8 +1,8 @@
 Module: M1
-State: SIGNOFF
-Next actor: Owner and Tech Lead (Kai), final M1 acceptance and sign-off
+State: DONE
+Next actor: Architect (Codex), M2 design
 Branch: main (Owner-authorized M1 exception; see AGENTS.md section 5)
-Notes: Codex accepted the DeepSeek remediation of M1-NAV-01 and M1-NAV-02 at b47a46a; product CI run 50073383607 and review-doc CI run 50074888449 passed. Delegated M1 sign-off is recorded in docs/modules/M1/signoff.md; tag m1 and final DONE status are pending. Native WebView2 re-check remains NOT RUN. No M2 implementation has started.
+Notes: M1 is closed under the Owner's standing delegation; sign-off is recorded in docs/modules/M1/signoff.md and tag m1 will be applied after this status commit passes CI. Native WebView2 re-check remains NOT RUN. M2 design is next; no M2 implementation has started.
 
 Handoff:
 - Canonical spec: docs/spec/AI_TUTOR_SPEC.md, copied unchanged from the supplied root file.
@@ -24,6 +24,6 @@ Limitations:
 - Browser preview without the Tauri bridge renders the neutral shell and hides native window actions; evidence is docs/modules/M1/evidence/ui-browser-preview-960x640.png. Both themes show unboxed nav hover; the selected rail stroke measured 3px dark and 2.6px light against 1.8px unselected (later recapture: 3px in both).
 - The live result capture shows a real qwen3.5:4b response and measured metrics; raw output is recorded in D:\DevTools\Logs\m1-t5-live-run.json.
 - Windows UIA exposed the WebView but not inner content; keyboard traversal, focus order and screen-reader content were not manually verified.
-- KaTeX typography is accepted. Windows CI passed for code 9dd300b (run 49224451392), T7 docs 4ec9347 (run 49226802499) and final fix f0ca60c (run 49229348479). The English walkthrough, README, test report and failure-path QA are complete; CPU-only validation, full screen-reader traversal and Owner sign-off remain NOT RUN/outstanding. Historical T5 measurements used the earlier prompt and remain unchanged.
+- KaTeX typography is accepted. Windows CI passed for code 9dd300b (run 49224451392), T7 docs 4ec9347 (run 49226802499) and final fix f0ca60c (run 49229348479). The English walkthrough, README, test report and failure-path QA are complete; CPU-only validation and full screen-reader traversal remain NOT RUN. Delegated sign-off is recorded in `docs/modules/M1/signoff.md`. Historical T5 measurements used the earlier prompt and remain unchanged.
 - Tools/caches/models belong on D; the Owner permits mandatory Windows shared Build Tools/SDK components on C.
-- Independent QA, independent review and Owner final acceptance are still required. main does not make M1 DONE.
+- Independent QA and review are complete. Delegated sign-off closes M1; the accepted NOT RUN items above remain visible for the Owner's follow-up. M2 implementation requires Tech Lead design approval.
