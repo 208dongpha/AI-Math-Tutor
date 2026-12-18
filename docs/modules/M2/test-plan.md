@@ -45,8 +45,9 @@ Focused Rust checks may be run during development with
   2. Whole-token scanning: `sin(x)` stays a function call; `2sin(x)` multiplies the call;
      `xsin(x)` is rejected as an unsupported identifier rather than split into `x*sin(x)`.
   3. `**` is accepted as the exponent operator alias and evaluates the same as `^`.
-  4. Decimal comma is accepted only between digits (`2,5` = `2.5`); `,5`, `2,`, `1,2,3`
-     and thousands-separator/locale guesses are rejected.
+  4. Decimal comma is accepted only between digits (`2,5` = `2.5`); `,5`, `2,` and
+     malformed `1,2,3` are rejected. `1,000` is read as decimal `1.000`, never as a
+     thousands separator; locale/grouping guesses are unsupported.
   5. The explicit grammar allowlist accepts only the declared variable(s), numeric
      literals, parentheses and the arithmetic operators plus approved functions from
      `sqrt`, `sin`, `cos`, `tan`, `exp`, `ln`. Constants (`pi`, `e`), extra functions,

@@ -2,14 +2,17 @@
 
 A local-first adaptive math tutor with verified grading. When a student gets stuck, it looks for the **missing prerequisite** and reteaches it using the student's own study material.
 
-> **Status:** M1 foundation is implemented and awaiting final review/sign-off. The
-> Tauri/React shell, SQLite storage, local Ollama adapter, live diagnostic, performance
-> record, KaTeX presentation and Windows CI are in place. The features below describe the
-> target product; math grading, practice, learner modelling, retrieval and MCP belong to
-> later modules and are **not** implemented in M1. See the
+> **Status:** M1 foundation is complete and signed off (tag `m1`). M2 adds the core
+> deterministic math checker in `tutor-core` and is awaiting independent review: learner
+> normalization, seeded numerical derivative verdicts and guided product, quotient and
+> composition checks. M2 is not wired into the desktop UI, practice flow or database yet;
+> practice, learner modelling, retrieval and MCP remain later modules. See the
 > [M1 walkthrough](docs/modules/M1/walkthrough.md),
-> [performance record](docs/modules/M1/performance.md) and
-> [test report](docs/modules/M1/test-report.md).
+> [performance record](docs/modules/M1/performance.md),
+> [M1 test report](docs/modules/M1/test-report.md),
+> [M2 design](docs/modules/M2/design.md),
+> [M2 walkthrough](docs/modules/M2/walkthrough.md) and
+> [M2 test report](docs/modules/M2/test-report.md).
 
 ## Overview
 
@@ -166,7 +169,7 @@ flowchart LR
 
 ```
 ai-tutor/
-├── crates/tutor-core/  # M1 storage, config, Ollama adapter and metrics
+├── crates/tutor-core/  # M1 storage, config, Ollama adapter, metrics and M2 math checker
 ├── src-tauri/          # Tauri shell, managed state and thin commands
 ├── src/                # React interface, themes and KaTeX presentation
 ├── docs/               # specification and module evidence
