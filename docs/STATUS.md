@@ -1,8 +1,8 @@
 Module: M2
 State: BUILD
-Next actor: Owner (guided T1 implementation) and Developer/QA (test planning)
+Next actor: DeepSeek (Developer and QA), complete M2 T1-T4 on feat/m2-math-checker
 Branch: feat/m2-math-checker
-Notes: Kai approved the M2 design at eae7722. See docs/modules/M2/design-approval.md. Codex provides the first Rust steps in chat for Kai to enter.
+Notes: Kai approved the M2 design at eae7722 and confirmed DeepSeek V4.1 Flash 1214 via OpenCode as the assigned developer, reassigning all approved M2 tasks T1-T4 to DeepSeek as sole branch writer for BUILD and TEST. See docs/modules/M2/design-approval.md; no M2 implementation or QA artifacts exist yet.
 
 Handoff:
 - Canonical spec: docs/spec/AI_TUTOR_SPEC.md, copied unchanged from the supplied root file.
