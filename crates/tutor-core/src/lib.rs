@@ -21,10 +21,11 @@ pub use llm::{
     is_supported_model, ollama_status, run_diagnostic,
 };
 pub use math::{
-    Counterexample, DEFAULT_ABSOLUTE_TOLERANCE, DEFAULT_RELATIVE_TOLERANCE, DerivativeVerdict,
-    ExpressionGrammar, Interval, MAX_EXPRESSION_LENGTH, MAX_NESTING_DEPTH, MIN_VALID_SAMPLES,
-    MathContext, MathInputError, NormalizedExpression, NumericEvidence, ObservedValue,
-    SAMPLE_COUNT, SUPPORTED_FUNCTIONS, UnverifiedReason, check_derivative, normalize_expression,
+    Counterexample, DEFAULT_ABSOLUTE_TOLERANCE, DEFAULT_RELATIVE_TOLERANCE, Decomposition,
+    DecompositionStage, DecompositionVerdict, DerivativeVerdict, ExpressionGrammar, Interval,
+    MAX_EXPRESSION_LENGTH, MAX_NESTING_DEPTH, MIN_VALID_SAMPLES, MathContext, MathInputError,
+    NormalizedExpression, NumericEvidence, ObservedValue, SAMPLE_COUNT, SUPPORTED_FUNCTIONS,
+    UnverifiedReason, check_decomposition, check_derivative, normalize_expression,
 };
 pub use metrics::{GenerationMetrics, tokens_per_second};
 

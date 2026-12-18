@@ -798,6 +798,744 @@ fn check_derivative_inner(
     })
 }
 
+/// Which part of a guided decomposition a verdict refers to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DecompositionStage {
+    /// Exercise/context declaration or exercise-domain coverage.
+    Exercise,
+    /// Recomposition (`u*v`, `u/v` or `outer(inner(x))`) versus exercise.
+    Recomposition,
+    /// Submitted derivative of the first component (`u'`).
+    UDerivative,
+    /// Submitted derivative of the second component (`v'`).
+    VDerivative,
+    /// Submitted outer derivative `h'(t)` evaluated at `t = g(x)`.
+    OuterDerivative,
+    /// Submitted inner derivative `g'(x)`.
+    InnerDerivative,
+    /// Submitted final rule result.
+    Result,
+}
+
+/// Learner decomposition inputs for guided checking.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Decomposition {
+    /// Product decomposition `function = u * v` and its derivative steps.
+    Product {
+        /// First factor `u`.
+        u: String,
+        /// Second factor `v`.
+        v: String,
+        /// Submitted `u'`.
+        u_prime: String,
+        /// Submitted `v'`.
+        v_prime: String,
+        /// Submitted product-rule result.
+        result: String,
+    },
+    /// Quotient decomposition `function = u / v` and its derivative steps.
+    Quotient {
+        /// Numerator `u`.
+        u: String,
+        /// Denominator `v`.
+        v: String,
+        /// Submitted `u'`.
+        u_prime: String,
+        /// Submitted `v'`.
+        v_prime: String,
+        /// Submitted quotient-rule result.
+        result: String,
+    },
+    /// Composition decomposition `function = outer(inner(x))`.
+    Composition {
+        /// Declared input variable of the outer function, for example `t`.
+        outer_variable: String,
+        /// Outer function `h(t)`.
+        outer: String,
+        /// Inner function `g(x)`.
+        inner: String,
+        /// Submitted `h'(t)`.
+        outer_prime: String,
+        /// Submitted `g'(x)`.
+        inner_prime: String,
+        /// Submitted chain-rule result.
+        result: String,
+    },
+}
+
+impl Decomposition {
+    /// Builds a product decomposition.
+    pub fn product(
+        u: impl Into<String>,
+        v: impl Into<String>,
+        u_prime: impl Into<String>,
+        v_prime: impl Into<String>,
+        result: impl Into<String>,
+    ) -> Self {
+        Self::Product {
+            u: u.into(),
+            v: v.into(),
+            u_prime: u_prime.into(),
+            v_prime: v_prime.into(),
+            result: result.into(),
+        }
+    }
+
+    /// Builds a quotient decomposition.
+    pub fn quotient(
+        u: impl Into<String>,
+        v: impl Into<String>,
+        u_prime: impl Into<String>,
+        v_prime: impl Into<String>,
+        result: impl Into<String>,
+    ) -> Self {
+        Self::Quotient {
+            u: u.into(),
+            v: v.into(),
+            u_prime: u_prime.into(),
+            v_prime: v_prime.into(),
+            result: result.into(),
+        }
+    }
+
+    /// Builds a composition decomposition with a declared outer variable.
+    pub fn composition(
+        outer_variable: impl Into<String>,
+        outer: impl Into<String>,
+        inner: impl Into<String>,
+        outer_prime: impl Into<String>,
+        inner_prime: impl Into<String>,
+        result: impl Into<String>,
+    ) -> Self {
+        Self::Composition {
+            outer_variable: outer_variable.into(),
+            outer: outer.into(),
+            inner: inner.into(),
+            outer_prime: outer_prime.into(),
+            inner_prime: inner_prime.into(),
+            result: result.into(),
+        }
+    }
+}
+
+/// Result of a guided decomposition check.
+///
+/// `Verified` is numerical evidence over seeded samples, not a proof.
+#[derive(Debug, Clone, PartialEq)]
+pub enum DecompositionVerdict {
+    /// All checked stages matched numerically.
+    Verified {
+        /// Conservative count of valid samples shared across checked stages.
+        evidence: NumericEvidence,
+    },
+    /// A sampled mismatch or undefined learner value at the given stage.
+    Incorrect {
+        /// Stage where the check stopped.
+        stage: DecompositionStage,
+        /// Counterexample with explicit finite/undefined actual state.
+        evidence: Counterexample,
+    },
+    /// Invalid input, unsupported differentiation or inadequate coverage.
+    Unverified {
+        /// Stage associated with the failure.
+        stage: DecompositionStage,
+        /// Structured reason for the lack of verdict.
+        reason: UnverifiedReason,
+    },
+}
+
+enum DecompositionFailure {
+    Incorrect {
+        stage: DecompositionStage,
+        evidence: Counterexample,
+    },
+    Unverified {
+        stage: DecompositionStage,
+        reason: UnverifiedReason,
+    },
+}
+
+type DecompositionResult<T> = Result<T, DecompositionFailure>;
+
+fn unverified<T>(stage: DecompositionStage, reason: UnverifiedReason) -> DecompositionResult<T> {
+    Err(DecompositionFailure::Unverified { stage, reason })
+}
+
+fn incorrect<T>(stage: DecompositionStage, evidence: Counterexample) -> DecompositionResult<T> {
+    Err(DecompositionFailure::Incorrect { stage, evidence })
+}
+
+fn parse_component(
+    input: &str,
+    grammar: &ExpressionGrammar,
+    stage: DecompositionStage,
+) -> DecompositionResult<ParsedExpression> {
+    ParsedExpression::parse(input, grammar).map_err(|error| DecompositionFailure::Unverified {
+        stage,
+        reason: UnverifiedReason::Input(error),
+    })
+}
+
+fn differentiate_component(
+    expression: &ParsedExpression,
+    variable: &str,
+    stage: DecompositionStage,
+) -> DecompositionResult<FlatEx<f64>> {
+    expression
+        .differentiate(variable)
+        .map_err(|reason| DecompositionFailure::Unverified { stage, reason })
+}
+
+fn finite_product(left: Option<f64>, right: Option<f64>) -> Option<f64> {
+    let (Some(left), Some(right)) = (left, right) else {
+        return None;
+    };
+    let product = left * right;
+    product.is_finite().then_some(product)
+}
+
+fn finite_sum(left: Option<f64>, right: Option<f64>) -> Option<f64> {
+    let (Some(left), Some(right)) = (left, right) else {
+        return None;
+    };
+    let sum = left + right;
+    sum.is_finite().then_some(sum)
+}
+
+fn check_stage(
+    stage: DecompositionStage,
+    points: &[f64],
+    expected: impl Fn(f64) -> Option<f64>,
+    actual: impl Fn(f64) -> Option<f64>,
+) -> DecompositionResult<usize> {
+    let mut matched = 0usize;
+    for &point in points {
+        let Some(expected_value) = expected(point).filter(|value| value.is_finite()) else {
+            continue;
+        };
+        let observed = match actual(point).filter(|value| value.is_finite()) {
+            Some(value) => ObservedValue::Finite(value),
+            None => ObservedValue::Undefined,
+        };
+        let matches = match observed {
+            ObservedValue::Finite(value) => within_tolerance(expected_value, value),
+            ObservedValue::Undefined => false,
+        };
+        if !matches {
+            return incorrect(
+                stage,
+                Counterexample {
+                    x: point,
+                    expected: expected_value,
+                    actual: observed,
+                },
+            );
+        }
+        matched += 1;
+    }
+    if matched < MIN_VALID_SAMPLES {
+        return unverified(
+            stage,
+            UnverifiedReason::InsufficientDomain {
+                valid_points: matched,
+            },
+        );
+    }
+    Ok(matched)
+}
+
+fn exercise_valid_points(
+    exercise: &ParsedExpression,
+    exercise_derivative: &FlatEx<f64>,
+    context: &MathContext,
+) -> Vec<f64> {
+    sample_points(context.interval, context.seed)
+        .into_iter()
+        .filter(|point| {
+            exercise.evaluate_at(&context.variable, *point).is_some()
+                && evaluate_expression(exercise_derivative, &context.variable, *point).is_some()
+        })
+        .collect()
+}
+
+fn check_quotient_recomposition(
+    exercise: &ParsedExpression,
+    u: &ParsedExpression,
+    v: &ParsedExpression,
+    variable: &str,
+    points: &[f64],
+) -> DecompositionResult<usize> {
+    let mut observations = Vec::with_capacity(points.len());
+    let mut defined_count = 0usize;
+    for &point in points {
+        let Some(expected) = exercise.evaluate_at(variable, point) else {
+            continue;
+        };
+        let quotient = match (
+            u.evaluate_at(variable, point),
+            v.evaluate_at(variable, point),
+        ) {
+            (Some(u_value), Some(v_value)) if v_value != 0.0 => {
+                let value = u_value / v_value;
+                value.is_finite().then_some(value)
+            }
+            _ => None,
+        };
+        if quotient.is_some() {
+            defined_count += 1;
+        }
+        observations.push((point, expected, quotient));
+    }
+    if defined_count == 0 {
+        return unverified(
+            DecompositionStage::Recomposition,
+            UnverifiedReason::InsufficientDomain { valid_points: 0 },
+        );
+    }
+    let mut matched = 0usize;
+    for (point, expected, quotient) in observations {
+        let observed = match quotient {
+            Some(value) => ObservedValue::Finite(value),
+            None => ObservedValue::Undefined,
+        };
+        let matches = match observed {
+            ObservedValue::Finite(value) => within_tolerance(expected, value),
+            ObservedValue::Undefined => false,
+        };
+        if !matches {
+            return incorrect(
+                DecompositionStage::Recomposition,
+                Counterexample {
+                    x: point,
+                    expected,
+                    actual: observed,
+                },
+            );
+        }
+        matched += 1;
+    }
+    if matched < MIN_VALID_SAMPLES {
+        return unverified(
+            DecompositionStage::Recomposition,
+            UnverifiedReason::InsufficientDomain {
+                valid_points: matched,
+            },
+        );
+    }
+    Ok(matched)
+}
+
+/// Checks a guided product, quotient or composition decomposition numerically.
+///
+/// Each stage uses the approved seed, interval, tolerance and finite-value
+/// policy. `Verified` means numerical match on seeded samples, not a proof.
+pub fn check_decomposition(
+    function: &str,
+    decomposition: &Decomposition,
+    context: &MathContext,
+) -> DecompositionVerdict {
+    match check_decomposition_inner(function, decomposition, context) {
+        Ok(evidence) => DecompositionVerdict::Verified { evidence },
+        Err(DecompositionFailure::Incorrect { stage, evidence }) => {
+            DecompositionVerdict::Incorrect { stage, evidence }
+        }
+        Err(DecompositionFailure::Unverified { stage, reason }) => {
+            DecompositionVerdict::Unverified { stage, reason }
+        }
+    }
+}
+
+fn check_decomposition_inner(
+    function: &str,
+    decomposition: &Decomposition,
+    context: &MathContext,
+) -> DecompositionResult<NumericEvidence> {
+    context
+        .validate()
+        .map_err(|error| DecompositionFailure::Unverified {
+            stage: DecompositionStage::Exercise,
+            reason: UnverifiedReason::Input(error),
+        })?;
+    let grammar = context.grammar();
+    let exercise = parse_component(function, &grammar, DecompositionStage::Exercise)?;
+    let exercise_derivative =
+        differentiate_component(&exercise, &context.variable, DecompositionStage::Exercise)?;
+    let points = exercise_valid_points(&exercise, &exercise_derivative, context);
+    if points.len() < MIN_VALID_SAMPLES {
+        return unverified(
+            DecompositionStage::Exercise,
+            UnverifiedReason::InsufficientDomain {
+                valid_points: points.len(),
+            },
+        );
+    }
+    let environment = DecompositionCheckEnv {
+        exercise: &exercise,
+        points: &points,
+        context,
+        grammar: &grammar,
+    };
+    match decomposition {
+        Decomposition::Product {
+            u,
+            v,
+            u_prime,
+            v_prime,
+            result,
+        } => check_product_decomposition(
+            &environment,
+            &ProductQuotientParts {
+                u,
+                v,
+                u_prime,
+                v_prime,
+                result,
+            },
+        ),
+        Decomposition::Quotient {
+            u,
+            v,
+            u_prime,
+            v_prime,
+            result,
+        } => check_quotient_decomposition(
+            &environment,
+            &ProductQuotientParts {
+                u,
+                v,
+                u_prime,
+                v_prime,
+                result,
+            },
+        ),
+        Decomposition::Composition {
+            outer_variable,
+            outer,
+            inner,
+            outer_prime,
+            inner_prime,
+            result,
+        } => check_composition_decomposition(
+            &environment,
+            &CompositionParts {
+                outer_variable,
+                outer,
+                inner,
+                outer_prime,
+                inner_prime,
+                result,
+            },
+        ),
+    }
+}
+
+struct DecompositionCheckEnv<'a> {
+    exercise: &'a ParsedExpression,
+    points: &'a [f64],
+    context: &'a MathContext,
+    grammar: &'a ExpressionGrammar,
+}
+
+struct ProductQuotientParts<'a> {
+    u: &'a str,
+    v: &'a str,
+    u_prime: &'a str,
+    v_prime: &'a str,
+    result: &'a str,
+}
+
+struct CompositionParts<'a> {
+    outer_variable: &'a str,
+    outer: &'a str,
+    inner: &'a str,
+    outer_prime: &'a str,
+    inner_prime: &'a str,
+    result: &'a str,
+}
+
+fn check_product_decomposition(
+    environment: &DecompositionCheckEnv<'_>,
+    parts: &ProductQuotientParts<'_>,
+) -> DecompositionResult<NumericEvidence> {
+    let context = environment.context;
+    let u_expression = parse_component(
+        parts.u,
+        environment.grammar,
+        DecompositionStage::Recomposition,
+    )?;
+    let v_expression = parse_component(
+        parts.v,
+        environment.grammar,
+        DecompositionStage::Recomposition,
+    )?;
+    let u_prime_expression = parse_component(
+        parts.u_prime,
+        environment.grammar,
+        DecompositionStage::UDerivative,
+    )?;
+    let v_prime_expression = parse_component(
+        parts.v_prime,
+        environment.grammar,
+        DecompositionStage::VDerivative,
+    )?;
+    let result_expression = parse_component(
+        parts.result,
+        environment.grammar,
+        DecompositionStage::Result,
+    )?;
+    let u_derivative = differentiate_component(
+        &u_expression,
+        &context.variable,
+        DecompositionStage::UDerivative,
+    )?;
+    let v_derivative = differentiate_component(
+        &v_expression,
+        &context.variable,
+        DecompositionStage::VDerivative,
+    )?;
+
+    let recomposition = check_stage(
+        DecompositionStage::Recomposition,
+        environment.points,
+        |point| environment.exercise.evaluate_at(&context.variable, point),
+        |point| {
+            finite_product(
+                u_expression.evaluate_at(&context.variable, point),
+                v_expression.evaluate_at(&context.variable, point),
+            )
+        },
+    )?;
+    let u_stage = check_stage(
+        DecompositionStage::UDerivative,
+        environment.points,
+        |point| {
+            u_expression
+                .evaluate_at(&context.variable, point)
+                .and_then(|_| evaluate_expression(&u_derivative, &context.variable, point))
+        },
+        |point| u_prime_expression.evaluate_at(&context.variable, point),
+    )?;
+    let v_stage = check_stage(
+        DecompositionStage::VDerivative,
+        environment.points,
+        |point| {
+            v_expression
+                .evaluate_at(&context.variable, point)
+                .and_then(|_| evaluate_expression(&v_derivative, &context.variable, point))
+        },
+        |point| v_prime_expression.evaluate_at(&context.variable, point),
+    )?;
+    let result_stage = check_stage(
+        DecompositionStage::Result,
+        environment.points,
+        |point| {
+            let u_value = u_expression.evaluate_at(&context.variable, point);
+            let v_value = v_expression.evaluate_at(&context.variable, point);
+            let u_derivative_value = evaluate_expression(&u_derivative, &context.variable, point);
+            let v_derivative_value = evaluate_expression(&v_derivative, &context.variable, point);
+            finite_sum(
+                finite_product(u_derivative_value, v_value),
+                finite_product(u_value, v_derivative_value),
+            )
+        },
+        |point| result_expression.evaluate_at(&context.variable, point),
+    )?;
+    Ok(NumericEvidence {
+        valid_points: recomposition.min(u_stage).min(v_stage).min(result_stage),
+    })
+}
+
+fn check_quotient_decomposition(
+    environment: &DecompositionCheckEnv<'_>,
+    parts: &ProductQuotientParts<'_>,
+) -> DecompositionResult<NumericEvidence> {
+    let context = environment.context;
+    let u_expression = parse_component(
+        parts.u,
+        environment.grammar,
+        DecompositionStage::Recomposition,
+    )?;
+    let v_expression = parse_component(
+        parts.v,
+        environment.grammar,
+        DecompositionStage::Recomposition,
+    )?;
+    let u_prime_expression = parse_component(
+        parts.u_prime,
+        environment.grammar,
+        DecompositionStage::UDerivative,
+    )?;
+    let v_prime_expression = parse_component(
+        parts.v_prime,
+        environment.grammar,
+        DecompositionStage::VDerivative,
+    )?;
+    let result_expression = parse_component(
+        parts.result,
+        environment.grammar,
+        DecompositionStage::Result,
+    )?;
+    let u_derivative = differentiate_component(
+        &u_expression,
+        &context.variable,
+        DecompositionStage::UDerivative,
+    )?;
+    let v_derivative = differentiate_component(
+        &v_expression,
+        &context.variable,
+        DecompositionStage::VDerivative,
+    )?;
+
+    let recomposition = check_quotient_recomposition(
+        environment.exercise,
+        &u_expression,
+        &v_expression,
+        &context.variable,
+        environment.points,
+    )?;
+    let u_stage = check_stage(
+        DecompositionStage::UDerivative,
+        environment.points,
+        |point| {
+            u_expression
+                .evaluate_at(&context.variable, point)
+                .and_then(|_| evaluate_expression(&u_derivative, &context.variable, point))
+        },
+        |point| u_prime_expression.evaluate_at(&context.variable, point),
+    )?;
+    let v_stage = check_stage(
+        DecompositionStage::VDerivative,
+        environment.points,
+        |point| {
+            v_expression
+                .evaluate_at(&context.variable, point)
+                .and_then(|_| evaluate_expression(&v_derivative, &context.variable, point))
+        },
+        |point| v_prime_expression.evaluate_at(&context.variable, point),
+    )?;
+    let result_stage = check_stage(
+        DecompositionStage::Result,
+        environment.points,
+        |point| {
+            let u_value = u_expression.evaluate_at(&context.variable, point)?;
+            let v_value = v_expression.evaluate_at(&context.variable, point)?;
+            if v_value == 0.0 {
+                return None;
+            }
+            let u_derivative_value = evaluate_expression(&u_derivative, &context.variable, point)?;
+            let v_derivative_value = evaluate_expression(&v_derivative, &context.variable, point)?;
+            let numerator = u_derivative_value * v_value - u_value * v_derivative_value;
+            let denominator = v_value * v_value;
+            if !numerator.is_finite() || !denominator.is_finite() || denominator == 0.0 {
+                return None;
+            }
+            let value = numerator / denominator;
+            value.is_finite().then_some(value)
+        },
+        |point| result_expression.evaluate_at(&context.variable, point),
+    )?;
+    Ok(NumericEvidence {
+        valid_points: recomposition.min(u_stage).min(v_stage).min(result_stage),
+    })
+}
+
+fn check_composition_decomposition(
+    environment: &DecompositionCheckEnv<'_>,
+    parts: &CompositionParts<'_>,
+) -> DecompositionResult<NumericEvidence> {
+    let context = environment.context;
+    let outer_grammar =
+        ExpressionGrammar::single(parts.outer_variable, context.allowed_functions.clone());
+    let inner_expression = parse_component(
+        parts.inner,
+        environment.grammar,
+        DecompositionStage::Recomposition,
+    )?;
+    let outer_expression =
+        ParsedExpression::parse(parts.outer, &outer_grammar).map_err(|error| {
+            DecompositionFailure::Unverified {
+                stage: DecompositionStage::Recomposition,
+                reason: UnverifiedReason::Input(error),
+            }
+        })?;
+    let outer_prime_expression = ParsedExpression::parse(parts.outer_prime, &outer_grammar)
+        .map_err(|error| DecompositionFailure::Unverified {
+            stage: DecompositionStage::OuterDerivative,
+            reason: UnverifiedReason::Input(error),
+        })?;
+    let inner_prime_expression = parse_component(
+        parts.inner_prime,
+        environment.grammar,
+        DecompositionStage::InnerDerivative,
+    )?;
+    let result_expression = parse_component(
+        parts.result,
+        environment.grammar,
+        DecompositionStage::Result,
+    )?;
+    let outer_derivative = differentiate_component(
+        &outer_expression,
+        parts.outer_variable,
+        DecompositionStage::OuterDerivative,
+    )?;
+    let inner_derivative = differentiate_component(
+        &inner_expression,
+        &context.variable,
+        DecompositionStage::InnerDerivative,
+    )?;
+
+    let recomposition = check_stage(
+        DecompositionStage::Recomposition,
+        environment.points,
+        |point| environment.exercise.evaluate_at(&context.variable, point),
+        |point| {
+            let inner_value = inner_expression.evaluate_at(&context.variable, point)?;
+            outer_expression.evaluate_at(parts.outer_variable, inner_value)
+        },
+    )?;
+    let outer_stage = check_stage(
+        DecompositionStage::OuterDerivative,
+        environment.points,
+        |point| {
+            let inner_value = inner_expression.evaluate_at(&context.variable, point)?;
+            evaluate_expression(&outer_derivative, parts.outer_variable, inner_value)
+        },
+        |point| {
+            let inner_value = inner_expression.evaluate_at(&context.variable, point)?;
+            outer_prime_expression.evaluate_at(parts.outer_variable, inner_value)
+        },
+    )?;
+    let inner_stage = check_stage(
+        DecompositionStage::InnerDerivative,
+        environment.points,
+        |point| {
+            inner_expression
+                .evaluate_at(&context.variable, point)
+                .and_then(|_| evaluate_expression(&inner_derivative, &context.variable, point))
+        },
+        |point| inner_prime_expression.evaluate_at(&context.variable, point),
+    )?;
+    let result_stage = check_stage(
+        DecompositionStage::Result,
+        environment.points,
+        |point| {
+            let inner_value = inner_expression.evaluate_at(&context.variable, point)?;
+            let outer_derivative_value =
+                evaluate_expression(&outer_derivative, parts.outer_variable, inner_value)?;
+            let inner_derivative_value =
+                evaluate_expression(&inner_derivative, &context.variable, point)?;
+            finite_product(Some(outer_derivative_value), Some(inner_derivative_value))
+        },
+        |point| result_expression.evaluate_at(&context.variable, point),
+    )?;
+    Ok(NumericEvidence {
+        valid_points: recomposition
+            .min(outer_stage)
+            .min(inner_stage)
+            .min(result_stage),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Interval, MIN_VALID_SAMPLES, SAMPLE_COUNT, has_sufficient_domain, sample_points};
