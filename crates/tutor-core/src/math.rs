@@ -736,6 +736,16 @@ fn has_sufficient_domain(valid_points: usize) -> bool {
     valid_points >= MIN_VALID_SAMPLES
 }
 
+fn is_interior_coordinate(point: f64, interval: Interval) -> bool {
+    point.is_finite() && point > interval.lower && point < interval.upper
+}
+
+fn push_distinct_coordinate(coordinates: &mut Vec<f64>, point: f64) {
+    if !coordinates.contains(&point) {
+        coordinates.push(point);
+    }
+}
+
 /// Checks a derivative submission numerically on seeded sample points.
 ///
 /// The exercise function and its `exmex` derivative determine valid samples.
@@ -759,8 +769,11 @@ fn check_derivative_inner(
     let answer_expression = ParsedExpression::parse(answer, &grammar)?;
     let derivative_expression = function_expression.differentiate(&context.variable)?;
 
-    let mut valid_points = 0usize;
+    let mut valid_points = Vec::new();
     for point in sample_points(context.interval, context.seed) {
+        if !is_interior_coordinate(point, context.interval) {
+            continue;
+        }
         if function_expression
             .evaluate_at(&context.variable, point)
             .is_none()
@@ -771,7 +784,6 @@ fn check_derivative_inner(
         else {
             continue;
         };
-        valid_points += 1;
         let actual = match answer_expression.evaluate_at(&context.variable, point) {
             Some(value) => ObservedValue::Finite(value),
             None => ObservedValue::Undefined,
@@ -789,7 +801,9 @@ fn check_derivative_inner(
                 },
             });
         }
+        push_distinct_coordinate(&mut valid_points, point);
     }
+    let valid_points = valid_points.len();
     if !has_sufficient_domain(valid_points) {
         return Err(UnverifiedReason::InsufficientDomain { valid_points });
     }
@@ -1049,13 +1063,18 @@ fn exercise_valid_points(
     exercise_derivative: &FlatEx<f64>,
     context: &MathContext,
 ) -> Vec<f64> {
-    sample_points(context.interval, context.seed)
-        .into_iter()
-        .filter(|point| {
-            exercise.evaluate_at(&context.variable, *point).is_some()
-                && evaluate_expression(exercise_derivative, &context.variable, *point).is_some()
-        })
-        .collect()
+    let mut points = Vec::new();
+    for point in sample_points(context.interval, context.seed) {
+        if !is_interior_coordinate(point, context.interval) {
+            continue;
+        }
+        if exercise.evaluate_at(&context.variable, point).is_some()
+            && evaluate_expression(exercise_derivative, &context.variable, point).is_some()
+        {
+            push_distinct_coordinate(&mut points, point);
+        }
+    }
+    points
 }
 
 fn check_quotient_recomposition(
@@ -1171,6 +1190,7 @@ fn check_decomposition_inner(
     }
     let environment = DecompositionCheckEnv {
         exercise: &exercise,
+        exercise_derivative: &exercise_derivative,
         points: &points,
         context,
         grammar: &grammar,
@@ -1231,9 +1251,23 @@ fn check_decomposition_inner(
 
 struct DecompositionCheckEnv<'a> {
     exercise: &'a ParsedExpression,
+    exercise_derivative: &'a FlatEx<f64>,
     points: &'a [f64],
     context: &'a MathContext,
     grammar: &'a ExpressionGrammar,
+}
+
+fn check_result_against_exercise_derivative(
+    environment: &DecompositionCheckEnv<'_>,
+    result_expression: &ParsedExpression,
+) -> DecompositionResult<usize> {
+    let variable = &environment.context.variable;
+    check_stage(
+        DecompositionStage::Result,
+        environment.points,
+        |point| evaluate_expression(environment.exercise_derivative, variable, point),
+        |point| result_expression.evaluate_at(variable, point),
+    )
 }
 
 struct ProductQuotientParts<'a> {
@@ -1325,7 +1359,9 @@ fn check_product_decomposition(
         },
         |point| v_prime_expression.evaluate_at(&context.variable, point),
     )?;
-    let result_stage = check_stage(
+    let exercise_result_stage =
+        check_result_against_exercise_derivative(environment, &result_expression)?;
+    let rule_result_stage = check_stage(
         DecompositionStage::Result,
         environment.points,
         |point| {
@@ -1341,7 +1377,11 @@ fn check_product_decomposition(
         |point| result_expression.evaluate_at(&context.variable, point),
     )?;
     Ok(NumericEvidence {
-        valid_points: recomposition.min(u_stage).min(v_stage).min(result_stage),
+        valid_points: recomposition
+            .min(u_stage)
+            .min(v_stage)
+            .min(exercise_result_stage)
+            .min(rule_result_stage),
     })
 }
 
@@ -1413,7 +1453,9 @@ fn check_quotient_decomposition(
         },
         |point| v_prime_expression.evaluate_at(&context.variable, point),
     )?;
-    let result_stage = check_stage(
+    let exercise_result_stage =
+        check_result_against_exercise_derivative(environment, &result_expression)?;
+    let rule_result_stage = check_stage(
         DecompositionStage::Result,
         environment.points,
         |point| {
@@ -1435,7 +1477,11 @@ fn check_quotient_decomposition(
         |point| result_expression.evaluate_at(&context.variable, point),
     )?;
     Ok(NumericEvidence {
-        valid_points: recomposition.min(u_stage).min(v_stage).min(result_stage),
+        valid_points: recomposition
+            .min(u_stage)
+            .min(v_stage)
+            .min(exercise_result_stage)
+            .min(rule_result_stage),
     })
 }
 
@@ -1515,7 +1561,9 @@ fn check_composition_decomposition(
         },
         |point| inner_prime_expression.evaluate_at(&context.variable, point),
     )?;
-    let result_stage = check_stage(
+    let exercise_result_stage =
+        check_result_against_exercise_derivative(environment, &result_expression)?;
+    let rule_result_stage = check_stage(
         DecompositionStage::Result,
         environment.points,
         |point| {
@@ -1532,7 +1580,8 @@ fn check_composition_decomposition(
         valid_points: recomposition
             .min(outer_stage)
             .min(inner_stage)
-            .min(result_stage),
+            .min(exercise_result_stage)
+            .min(rule_result_stage),
     })
 }
 
