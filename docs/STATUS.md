@@ -2,7 +2,7 @@ Module: M1
 State: SIGNOFF
 Next actor: Owner and Tech Lead (Kai), final M1 acceptance and sign-off
 Branch: main (Owner-authorized M1 exception; see AGENTS.md section 5)
-Notes: Codex independently accepted the DeepSeek remediation of M1-NAV-01 and M1-NAV-02 at b47a46a; GitHub Actions run 50073383607 passed. Owner final acceptance/sign-off remains pending; native WebView2 re-check remains NOT RUN. M1 is not DONE and no M2 has started.
+Notes: Codex accepted the DeepSeek remediation of M1-NAV-01 and M1-NAV-02 at b47a46a; product CI run 50073383607 and review-doc CI run 50074888449 passed. Delegated M1 sign-off is recorded in docs/modules/M1/signoff.md; tag m1 and final DONE status are pending. Native WebView2 re-check remains NOT RUN. No M2 implementation has started.
 
 Handoff:
 - Canonical spec: docs/spec/AI_TUTOR_SPEC.md, copied unchanged from the supplied root file.
