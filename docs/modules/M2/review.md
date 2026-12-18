@@ -8,3 +8,9 @@ Codex reviewed handoff `89c40fb` and exercised the public checker API at product
 | M2-R02 | blocker | Use the interval (1, 1 + 2*f64::EPSILON), seed 42, exercise 0 and answer `10000000000000000*(x-1.0000000000000002)`. The interval has one representable interior point. Direct grading reports Verified with 20 valid points. | Count distinct valid interior coordinates. Return Unverified when fewer than eight are available. Cover both public grading paths. |
 
 The Developer's passing suite is recorded in test-report.md. The independent probes above exercised cases outside that suite. Return to BUILD for fixes, full gates and re-review.
+
+## Remediation accepted
+
+Codex inspected fix `26054e3` at handoff `88f5499` and ran `cargo test --locked -p tutor-core --test math_review_regressions`. Both tests passed. Product, quotient and composition now check the original derivative as well as the submitted decomposition. Direct and guided checking count distinct finite interior coordinates. The narrow-interval fixture yields one valid point on every path.
+
+M2-R01 and M2-R02 are closed. The module proceeds to Owner sign-off. Windows PR CI is a separate merge gate.

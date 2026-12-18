@@ -1,6 +1,6 @@
 Module: M2
-State: REVIEW
-Next actor: Codex, re-review M2-R01 and M2-R02 remediation at fix commit 26054e3
+State: SIGNOFF
+Next actor: Kai, Owner and Tech Lead, for M2 acceptance
 Branch: feat/m2-math-checker
 Notes: Review findings M2-R01 and M2-R02 are fixed in 26054e3 with red-to-green regressions across direct and guided paths: guided final results are also checked against the derivative of the original exercise for product/quotient/composition, and both grading paths count distinct valid interior coordinates with a minimum of 8. Final gates after fix passed (cargo fmt/clippy/workspace tests with 81 Rust tests, npm lint/typecheck/build, npm test 62 tests in 6 files, RAM sampler SelfTest); static boundary audit passed. Evidence is in docs/modules/M2/test-report.md section 5; Owner/Tech Lead sign-off remains pending and M2 is not DONE.
 
