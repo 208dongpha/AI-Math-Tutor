@@ -1,5 +1,5 @@
 Module: M4
 State: BUILD
-Next actor: Codex, Architect and Reviewer, review M4 T2 and coordinate T3
+Next actor: DeepSeek, Developer and QA, implement M4 T3 error classification
 Branch: feat/m4-learner-model
-Notes: T2 BKT calculations and atomic attempt/mastery/mastery_event persistence complete on 2026-12-20; full workspace gates pass (see docs/modules/M4/t2-handoff.md and test-plan.md). Next task T3 runtime E1-E4 classification; M4 is not DONE.
+Notes: Codex approved T2 at 7e431ab; no open blocker or major finding. Next: T3 E1-E4 classification using M2 numeric policy and saving hypotheses, then re-review. M4 is not DONE.
