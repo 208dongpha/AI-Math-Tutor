@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "concepts": [
+    { "id": "power-rule", "name": "Power rule" },
+    { "id": "product-rule", "name": "Product rule" },
+    { "id": "quotient-rule", "name": "Quotient rule" },
+    { "id": "chain-rule", "name": "Chain rule" }
+  ],
+  "exercises": [
+    {
+      "id": "direct-square",
+      "conceptId": "power-rule",
+      "title": "Derivative of x squared",
+      "prompt": "Find the derivative of f(x) = x^2.",
+      "inputForm": "direct",
+      "function": "x^2",
+      "variable": "x",
+      "interval": { "lower": -1.0, "upper": 1.0 },
+      "seed": 42,
+      "allowedFunctions": ["sqrt", "sin", "cos", "tan", "exp", "ln"]
+    },
+    {
+      "id": "product-x-sin-x",
+      "conceptId": "product-rule",
+      "title": "Derivative of x sin(x)",
+      "prompt": "Find the derivative of f(x) = x sin(x) using the product rule.",
+      "inputForm": "product",
+      "function": "x*sin(x)",
+      "variable": "x",
+      "interval": { "lower": -1.0, "upper": 1.0 },
+      "seed": 42,
+      "allowedFunctions": ["sin", "cos"]
+    },
+    {
+      "id": "quotient-sin-x-over-x",
+      "conceptId": "quotient-rule",
+      "title": "Derivative of sin(x) / x",
+      "prompt": "Find the derivative of f(x) = sin(x) / x using the quotient rule.",
+      "inputForm": "quotient",
+      "function": "sin(x)/x",
+      "variable": "x",
+      "interval": { "lower": 0.5, "upper": 2.0 },
+      "seed": 42,
+      "allowedFunctions": ["sin", "cos"]
+    },
+    {
+      "id": "composition-sin-x-squared",
+      "conceptId": "chain-rule",
+      "title": "Derivative of sin(x^2)",
+      "prompt": "Find the derivative of f(x) = sin(x^2) using the chain rule.",
+      "inputForm": "composition",
+      "function": "sin(x^2)",
+      "variable": "x",
+      "outerVariable": "t",
+      "interval": { "lower": -1.0, "upper": 1.0 },
+      "seed": 42,
+      "allowedFunctions": ["sin", "cos"]
+    }
+  ]
+}
