@@ -11,6 +11,7 @@ import {
 } from "./api";
 import type { SupportedModel } from "./api";
 import { MathText } from "./components/MathText";
+import { PracticeView } from "./components/PracticeView";
 import {
   BrandMark,
   CloseWindowIcon,
@@ -20,6 +21,7 @@ import {
   MinimizeWindowIcon,
   OverviewIcon,
   PlayIcon,
+  PracticeIcon,
   RefreshIcon,
   RestoreWindowIcon,
   SettingsIcon,
@@ -47,7 +49,7 @@ import type {
   OllamaStatus,
 } from "./types";
 
-type ViewId = "overview" | "connection" | "settings";
+type ViewId = "overview" | "practice" | "connection" | "settings";
 
 type LoadState<T> =
   | { status: "idle" }
@@ -59,6 +61,7 @@ type Tone = "neutral" | "pending" | "ok" | "warn";
 
 const VIEWS: ReadonlyArray<{ id: ViewId; label: string }> = [
   { id: "overview", label: "Overview" },
+  { id: "practice", label: "Practice" },
   { id: "connection", label: "Connection check" },
   { id: "settings", label: "Settings" },
 ];
@@ -122,6 +125,9 @@ function overallStatus(
 function ViewIcon({ id }: { id: ViewId }) {
   if (id === "overview") {
     return <OverviewIcon />;
+  }
+  if (id === "practice") {
+    return <PracticeIcon />;
   }
   if (id === "connection") {
     return <ConnectionIcon />;
@@ -794,7 +800,7 @@ export default function App() {
 
         <aside className="sidebar" id="workspace-sidebar" aria-label="Workspace">
           <p className="sidebar__label">Views</p>
-          <nav aria-label="Foundation views">
+          <nav aria-label="Workspace views">
             <ul className="nav-list">
               {VIEWS.map((item) => (
                 <li key={item.id}>
@@ -898,6 +904,8 @@ export default function App() {
               />
             </section>
           )}
+
+          {view === "practice" && <PracticeView />}
 
           {view === "connection" && (
             <section className="view" aria-labelledby="connection-heading">
@@ -1046,7 +1054,7 @@ export default function App() {
 
       <footer className="statusbar">
         <span>Local data · Nothing leaves this machine</span>
-        <span>M1 · Foundation diagnostics</span>
+        <span>M3 · Practice and diagnostics</span>
       </footer>
     </div>
   );

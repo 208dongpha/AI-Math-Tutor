@@ -9,6 +9,7 @@ pub mod error;
 pub mod llm;
 pub mod math;
 pub mod metrics;
+pub mod practice;
 
 pub use config::{
     APP_DIR_NAME, DB_FILE_NAME, DB_PATH_ENV, resolve_database_path, resolve_database_path_from_env,
@@ -28,6 +29,12 @@ pub use math::{
     UnverifiedReason, check_decomposition, check_derivative, normalize_expression,
 };
 pub use metrics::{GenerationMetrics, tokens_per_second};
+pub use practice::{
+    CatalogError, Concept, ExerciseCatalog, FieldPreview, InputForm, PracticeAnswers,
+    PracticeError, PracticeExercise, PracticeInterval, PracticePreview, PracticeSubmission,
+    PracticeVerdict, built_in_catalog, display_math_from_normalized, parse_catalog,
+    preview_practice_answer, submit_practice_answer, unverified_reason_message,
+};
 
 /// Version reported by the crate manifest.
 pub const CRATE_VERSION: &str = env!("CARGO_PKG_VERSION");

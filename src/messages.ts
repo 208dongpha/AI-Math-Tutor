@@ -23,6 +23,16 @@ const ERROR_GUIDANCE: Record<string, string> = {
     "Ollama returned an unexpected response. Check the Ollama version and retry.",
   LLM_REQUEST_FAILED:
     "The request to Ollama failed. Confirm Ollama is running and retry.",
+  EXERCISE_NOT_FOUND:
+    "That exercise is no longer in the local catalog. Select Next exercise and try again.",
+  INVALID_PRACTICE_REQUEST:
+    "The practice request was incomplete. Preview the current draft and try again.",
+  INVALID_PRACTICE_EXPRESSION:
+    "One expression could not be read. Check the highlighted field and preview again.",
+  CONTENT_CATALOG_INVALID:
+    "The local exercise catalog could not be loaded. Check the app installation and try again.",
+  PRACTICE_SERIALIZATION_FAILED:
+    "The attempt could not be prepared for saving. Retry checking the answer.",
   CORE_UNAVAILABLE:
     "The core is not ready. Retry after the desktop app finishes starting.",
   FRONTEND_ERROR:

@@ -5,6 +5,10 @@ import type {
   DatabaseHealth,
   GenerationResult,
   OllamaStatus,
+  PracticeAnswers,
+  PracticeExercise,
+  PracticePreview,
+  PracticeSubmission,
 } from "./types";
 
 export const SUPPORTED_MODELS = ["qwen3.5:4b", "qwen3.5:9b"] as const;
@@ -25,6 +29,30 @@ export function runLlmDiagnostic(model: string): Promise<GenerationResult> {
   return invoke<GenerationResult>("run_llm_diagnostic", { model });
 }
 
+export function listPracticeExercises(): Promise<PracticeExercise[]> {
+  return invoke<PracticeExercise[]>("list_practice_exercises");
+}
+
+export function previewPracticeAnswer(
+  exerciseId: string,
+  answers: PracticeAnswers,
+): Promise<PracticePreview> {
+  return invoke<PracticePreview>("preview_practice_answer", {
+    exerciseId,
+    answers,
+  });
+}
+
+export function submitPracticeAnswer(
+  exerciseId: string,
+  answers: PracticeAnswers,
+): Promise<PracticeSubmission> {
+  return invoke<PracticeSubmission>("submit_practice_answer", {
+    exerciseId,
+    answers,
+  });
+}
+
 export function toApiError(error: unknown): ApiError {
   if (
     typeof error === "object" &&
@@ -34,7 +62,15 @@ export function toApiError(error: unknown): ApiError {
     typeof error.code === "string" &&
     typeof error.message === "string"
   ) {
-    return { code: error.code, message: error.message };
+    const field =
+      "field" in error && typeof error.field === "string"
+        ? error.field
+        : undefined;
+    return {
+      code: error.code,
+      message: error.message,
+      ...(field === undefined ? {} : { field }),
+    };
   }
 
   if (typeof error === "string") {

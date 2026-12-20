@@ -7,6 +7,7 @@
 use std::fmt;
 
 use exmex::{Differentiate, Express, FlatEx};
+use serde::Serialize;
 use thiserror::Error;
 
 /// Maximum accepted expression length in Unicode scalar values.
@@ -33,7 +34,8 @@ const RESERVED_IDENTIFIERS: [&str; 39] = [
 ];
 
 /// Structured parser/input failure. Learner input never causes a panic.
-#[derive(Debug, Clone, PartialEq, Eq, Error)]
+#[derive(Debug, Clone, PartialEq, Eq, Error, Serialize)]
+#[serde(tag = "kind", content = "detail", rename_all = "camelCase")]
 pub enum MathInputError {
     /// Input exceeds [`MAX_EXPRESSION_LENGTH`] Unicode scalar values.
     #[error("expression exceeds the {MAX_EXPRESSION_LENGTH}-character limit")]
@@ -551,14 +553,16 @@ impl MathContext {
 }
 
 /// Finite numeric evidence for a `Verified` result.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct NumericEvidence {
     /// Count of valid, in-tolerance sample points.
     pub valid_points: usize,
 }
 
 /// Observation at a counterexample point; non-finite values become `Undefined`.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(tag = "kind", content = "value", rename_all = "camelCase")]
 pub enum ObservedValue {
     /// A finite numeric value.
     Finite(f64),
@@ -577,7 +581,8 @@ impl ObservedValue {
 }
 
 /// Finite evidence pointing at a sampled mismatch.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Counterexample {
     /// Sample point inside the interval.
     pub x: f64,
@@ -588,7 +593,8 @@ pub struct Counterexample {
 }
 
 /// Structured reason a check could not reach `Verified` or `Incorrect`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", content = "detail", rename_all = "camelCase")]
 pub enum UnverifiedReason {
     /// Input normalization/parsing or context validation failed.
     Input(MathInputError),
@@ -813,7 +819,8 @@ fn check_derivative_inner(
 }
 
 /// Which part of a guided decomposition a verdict refers to.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub enum DecompositionStage {
     /// Exercise/context declaration or exercise-domain coverage.
     Exercise,
