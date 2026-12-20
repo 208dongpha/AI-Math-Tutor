@@ -2,23 +2,25 @@
 
 A local-first adaptive math tutor with verified grading. When a student gets stuck, it looks for the **missing prerequisite** and reteaches it using the student's own study material.
 
-> **Status:** M1 foundation is complete and signed off (tag `m1`). M2 adds the core
-> deterministic math checker in `tutor-core` and is awaiting independent review: learner
-> normalization, seeded numerical derivative verdicts and guided product, quotient and
-> composition checks. M2 is not wired into the desktop UI, practice flow or database yet;
-> practice, learner modelling, retrieval and MCP remain later modules. See the
-> [M1 walkthrough](docs/modules/M1/walkthrough.md),
+> **Status:** M1 foundation is complete and signed off (tag `m1`); M2 adds the core
+> deterministic math checker and is merged (tag `m2`). M3 adds Practice on
+> `feat/m3-practice`: a validated derivative exercise catalog, core preview/grading and
+> attempt persistence, thin Tauri commands, the guided Practice view and the Dusk
+> theme, and is awaiting independent review. M4 learner modelling, retrieval and MCP
+> remain later modules. See the [M1 walkthrough](docs/modules/M1/walkthrough.md),
 > [performance record](docs/modules/M1/performance.md),
 > [M1 test report](docs/modules/M1/test-report.md),
-> [M2 design](docs/modules/M2/design.md),
-> [M2 walkthrough](docs/modules/M2/walkthrough.md) and
-> [M2 test report](docs/modules/M2/test-report.md).
+> [M2 walkthrough](docs/modules/M2/walkthrough.md),
+> [M2 test report](docs/modules/M2/test-report.md),
+> [M3 design](docs/modules/M3/design.md),
+> [M3 walkthrough](docs/modules/M3/walkthrough.md) and
+> [M3 test report](docs/modules/M3/test-report.md).
 
 ## Overview
 
 The first chapter is **single-variable derivatives**. A student who keeps failing chain-rule exercises may actually be struggling with the power rule. The tutor tests that hypothesis by walking a prerequisite graph.
 
-## Run the M1 foundation
+## Run the desktop app
 
 Requirements: Windows 10/11 with WebView2, Node 24, stable Rust with `rustfmt` and
 `clippy`, and Ollama 0.40 or newer with `qwen3.5:4b` pulled.
@@ -56,16 +58,24 @@ Environment and local services:
 - Live diagnostic: start Ollama, `ollama pull qwen3.5:4b`, open the app, then select
   **Run diagnostic** in Overview. Measured tokens/second, time to first text and sampled
   RAM are recorded in [performance.md](docs/modules/M1/performance.md).
+- Practice (M3): open **Practice** from the sidebar, enter an answer or guided
+  decomposition fields, use **Preview**, **Confirm formulas**, **Check answer** and
+  **Next exercise**. Practice works with Ollama stopped; attempts are saved to the local
+  SQLite file. Dark mode uses the Dusk palette and Light mode keeps a readable
+  purple-accented theme; see [M3 walkthrough](docs/modules/M3/walkthrough.md).
 - Memory sampling helper: `scripts\measure-m1-ram.ps1` while a diagnostic is running.
 
 Stable error codes returned at the Tauri boundary include `INVALID_CONFIG`, `INVALID_INPUT`,
 `DB_OPEN_FAILED`, `DB_CORRUPT`, `DB_BUSY`, `DB_SCHEMA_UNSUPPORTED`, `OLLAMA_UNAVAILABLE`,
-`MODEL_MISSING`, `LLM_TIMEOUT`, `LLM_PROTOCOL_ERROR` and `LLM_REQUEST_FAILED`. The interface
-maps them to English guidance; raw upstream bodies and stack traces are never displayed.
+`MODEL_MISSING`, `LLM_TIMEOUT`, `LLM_PROTOCOL_ERROR`, `LLM_REQUEST_FAILED`,
+`EXERCISE_NOT_FOUND`, `INVALID_PRACTICE_REQUEST`, `INVALID_PRACTICE_EXPRESSION` (with an
+optional offending `field`) and `CONTENT_CATALOG_INVALID`. The interface maps them to
+English guidance; raw upstream bodies and stack traces are never displayed.
 
 ## Target design (later modules)
 
-These are planned capabilities, not part of the M1 foundation:
+These are planned capabilities beyond M3 (M3 implements the first slice of verified
+grading and guided practice):
 
 - **Verified grading:** math code, not the LLM, decides whether an answer is right
 - **Guided input:** product, quotient and chain rule parts are checked one by one
@@ -169,7 +179,8 @@ flowchart LR
 
 ```
 ai-tutor/
-├── crates/tutor-core/  # M1 storage, config, Ollama adapter, metrics and M2 math checker
+├── content/            # validated derivative practice catalog (M3)
+├── crates/tutor-core/  # storage, config, Ollama adapter, metrics, M2 math checker, M3 practice
 ├── src-tauri/          # Tauri shell, managed state and thin commands
 ├── src/                # React interface, themes and KaTeX presentation
 ├── docs/               # specification and module evidence
@@ -177,5 +188,5 @@ ai-tutor/
 └── .github/workflows/  # Windows CI
 ```
 
-Planned later-module directories such as `tutor-cli/`, `mcp/`, `content/` and `eval/` are
-not present yet.
+Planned later-module directories such as `tutor-cli/`, `mcp/` and `eval/` are not present
+yet.

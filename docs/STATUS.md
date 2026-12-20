@@ -1,5 +1,5 @@
 Module: M3
-State: BUILD
-Next actor: DeepSeek, implement M3 and execute its QA plan
+State: REVIEW
+Next actor: Codex
 Branch: feat/m3-practice
-Notes: Kai approved the M3 Practice design on 2026-12-20. Approval is recorded in docs/modules/M3/design-approval.md. DeepSeek owns implementation and QA; Codex owns independent review.
+Notes: DeepSeek completed M3 Practice implementation and QA on 2026-12-20, including the Dusk palette addendum. Test plan/report, native walkthrough and English walkthrough are in docs/modules/M3/. Independent review is required; do not merge or mark DONE yet.
