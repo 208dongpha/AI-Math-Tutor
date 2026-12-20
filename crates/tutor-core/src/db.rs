@@ -180,6 +180,19 @@ impl Database {
         operation(&mut connection).map_err(map_rusqlite_error)
     }
 
+    /// Runs a short operation on the shared connection while preserving a
+    /// caller-defined error type that can represent database and domain failures.
+    pub(crate) fn with_connection_error<T, E>(
+        &self,
+        operation: impl FnOnce(&mut Connection) -> Result<T, E>,
+    ) -> Result<T, E>
+    where
+        E: From<DbError>,
+    {
+        let mut connection = self.lock()?;
+        operation(&mut connection)
+    }
+
     fn lock(&self) -> Result<MutexGuard<'_, Connection>, DbError> {
         self.connection.lock().map_err(|_| DbError::OpenFailed)
     }
@@ -266,7 +279,7 @@ fn is_missing_fts5(error: &rusqlite::Error) -> bool {
     error.to_string().contains("no such module: fts5")
 }
 
-fn map_rusqlite_error(error: rusqlite::Error) -> DbError {
+pub(crate) fn map_rusqlite_error(error: rusqlite::Error) -> DbError {
     if let rusqlite::Error::SqliteFailure(inner, _) = &error {
         let primary = inner.extended_code & 0xff;
         if primary == SQLITE_CORRUPT || primary == SQLITE_NOT_A_DATABASE {

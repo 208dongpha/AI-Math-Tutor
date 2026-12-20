@@ -7,6 +7,7 @@ pub mod config;
 pub mod db;
 pub mod error;
 pub mod llm;
+pub mod mastery;
 pub mod math;
 pub mod metrics;
 pub mod practice;
@@ -21,6 +22,9 @@ pub use llm::{
     OLLAMA_BASE_URL, OllamaClient, OllamaConfig, OllamaStatus, SUPPORTED_MODELS,
     is_supported_model, ollama_status, run_diagnostic,
 };
+pub use mastery::{
+    BKT_PARAM_VERSION, BktParameters, MasteryError, MasteryUpdate, Observation, update_mastery,
+};
 pub use math::{
     Counterexample, DEFAULT_ABSOLUTE_TOLERANCE, DEFAULT_RELATIVE_TOLERANCE, Decomposition,
     DecompositionStage, DecompositionVerdict, DerivativeVerdict, ExpressionGrammar, Interval,
@@ -33,7 +37,8 @@ pub use practice::{
     CatalogError, Concept, ErrorId, ErrorTemplate, ExerciseCatalog, FieldPreview, InputForm,
     PracticeAnswers, PracticeError, PracticeExercise, PracticeInterval, PracticePreview,
     PracticeSubmission, PracticeVerdict, built_in_catalog, display_math_from_normalized,
-    parse_catalog, preview_practice_answer, submit_practice_answer, unverified_reason_message,
+    parse_catalog, preview_practice_answer, submit_practice_answer,
+    submit_practice_answer_with_hint, unverified_reason_message,
 };
 
 /// Version reported by the crate manifest.

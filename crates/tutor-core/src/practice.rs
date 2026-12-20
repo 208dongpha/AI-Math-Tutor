@@ -6,12 +6,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use rusqlite::params;
+use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::db::Database;
+use crate::db::{Database, map_rusqlite_error};
 use crate::error::DbError;
+use crate::mastery::{BKT_PARAM_VERSION, BktParameters, MasteryError, Observation, update_mastery};
 use crate::math::{
     Counterexample, Decomposition, DecompositionStage, DecompositionVerdict, DerivativeVerdict,
     ExpressionGrammar, Interval, MIN_VALID_SAMPLES, MathContext, MathInputError, NumericEvidence,
@@ -978,6 +979,9 @@ pub enum PracticeError {
     /// Local SQLite storage could not commit the attempt.
     #[error(transparent)]
     Storage(#[from] DbError),
+    /// BKT configuration or mastery state could not be updated.
+    #[error(transparent)]
+    Mastery(#[from] MasteryError),
     /// Attempt payload could not be serialized.
     #[error("attempt payload could not be serialized")]
     SerializationFailed,
@@ -991,6 +995,7 @@ impl PracticeError {
             Self::MalformedRequest(_) => "INVALID_PRACTICE_REQUEST",
             Self::InvalidExpression { .. } => "INVALID_PRACTICE_EXPRESSION",
             Self::Storage(error) => error.code(),
+            Self::Mastery(_) => "MASTERY_UPDATE_FAILED",
             Self::SerializationFailed => "PRACTICE_SERIALIZATION_FAILED",
         }
     }
@@ -1228,11 +1233,20 @@ fn grade_exercise(exercise: &PracticeExercise, answers: &PracticeAnswers) -> Pra
     }
 }
 
+fn mastery_observation(verdict: &PracticeVerdict) -> Option<Observation> {
+    match verdict {
+        PracticeVerdict::Verified { .. } => Some(Observation::Correct),
+        PracticeVerdict::Incorrect { .. } => Some(Observation::Incorrect),
+        PracticeVerdict::Unverified { .. } => None,
+    }
+}
+
 fn persist_attempt(
     database: &Database,
     exercise: &PracticeExercise,
     answers: &PracticeAnswers,
     verdict: &PracticeVerdict,
+    hint_level: u32,
 ) -> Result<i64, PracticeError> {
     let exercise_json =
         serde_json::to_string(exercise).map_err(|_| PracticeError::SerializationFailed)?;
@@ -1241,24 +1255,68 @@ fn persist_attempt(
     let evidence_json =
         serde_json::to_string(verdict).map_err(|_| PracticeError::SerializationFailed)?;
     let verdict_name = verdict.verdict_name();
-    let attempt_id = database.with_connection(|connection| {
-        let transaction = connection.transaction()?;
-        transaction.execute(
-            "INSERT INTO attempts \
-             (concept_id, exercise, answer, verdict, evidence, hint_level, error_ids) \
-             VALUES (?1, ?2, ?3, ?4, ?5, 0, NULL)",
-            params![
-                exercise.concept_id.as_str(),
-                exercise_json.as_str(),
-                answer_json.as_str(),
-                verdict_name,
-                evidence_json.as_str(),
-            ],
-        )?;
-        let attempt_id = transaction.last_insert_rowid();
-        transaction.commit()?;
-        Ok(attempt_id)
-    })?;
+    let observation = mastery_observation(verdict);
+    let hint_level_value = i64::from(hint_level);
+    let attempt_id =
+        database.with_connection_error(|connection| -> Result<i64, PracticeError> {
+            let transaction = connection.transaction().map_err(map_rusqlite_error)?;
+            transaction
+                .execute(
+                    "INSERT INTO attempts \
+                 (concept_id, exercise, answer, verdict, evidence, hint_level, error_ids) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, NULL)",
+                    params![
+                        exercise.concept_id.as_str(),
+                        exercise_json.as_str(),
+                        answer_json.as_str(),
+                        verdict_name,
+                        evidence_json.as_str(),
+                        hint_level_value,
+                    ],
+                )
+                .map_err(map_rusqlite_error)?;
+            let attempt_id = transaction.last_insert_rowid();
+
+            if let Some(observation) = observation {
+                let parameters = BktParameters::approved_defaults();
+                let stored_prior: Option<f64> = transaction
+                    .query_row(
+                        "SELECT probability FROM mastery WHERE concept_id = ?1",
+                        [exercise.concept_id.as_str()],
+                        |row| row.get(0),
+                    )
+                    .optional()
+                    .map_err(map_rusqlite_error)?;
+                let prior = stored_prior.unwrap_or(parameters.prior);
+                let update = update_mastery(prior, observation, hint_level, &parameters)?;
+                transaction
+                    .execute(
+                        "INSERT INTO mastery (concept_id, probability) VALUES (?1, ?2) \
+                     ON CONFLICT(concept_id) DO UPDATE SET \
+                     probability = excluded.probability, \
+                     updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')",
+                        params![exercise.concept_id.as_str(), update.posterior],
+                    )
+                    .map_err(map_rusqlite_error)?;
+                transaction
+                    .execute(
+                        "INSERT INTO mastery_events \
+                     (attempt_id, concept_id, prior, posterior, param_version) \
+                     VALUES (?1, ?2, ?3, ?4, ?5)",
+                        params![
+                            attempt_id,
+                            exercise.concept_id.as_str(),
+                            update.prior,
+                            update.posterior,
+                            BKT_PARAM_VERSION,
+                        ],
+                    )
+                    .map_err(map_rusqlite_error)?;
+            }
+
+            transaction.commit().map_err(map_rusqlite_error)?;
+            Ok(attempt_id)
+        })?;
     Ok(attempt_id)
 }
 
@@ -1272,12 +1330,28 @@ pub fn submit_practice_answer(
     exercise_id: &str,
     answers: &PracticeAnswers,
 ) -> Result<PracticeSubmission, PracticeError> {
+    submit_practice_answer_with_hint(database, catalog, exercise_id, answers, 0)
+}
+
+/// Grades one exercise draft with an explicit hint level and saves the attempt.
+///
+/// Eligible attempts update mastery and append a `bkt-v1` mastery event in the
+/// same SQLite transaction as the attempt. `Unverified` attempts save only the
+/// attempt and leave mastery/events unchanged. A non-zero `hint_level` is stored
+/// on the attempt and selects the approved hinted-correct or hinted-incorrect rule.
+pub fn submit_practice_answer_with_hint(
+    database: &Database,
+    catalog: &ExerciseCatalog,
+    exercise_id: &str,
+    answers: &PracticeAnswers,
+    hint_level: u32,
+) -> Result<PracticeSubmission, PracticeError> {
     let exercise = catalog
         .get(exercise_id)
         .ok_or_else(|| PracticeError::UnknownExercise(exercise_id.to_string()))?;
     validate_answer_keys(exercise, answers)?;
     let verdict = grade_exercise(exercise, answers);
-    let attempt_id = persist_attempt(database, exercise, answers, &verdict)?;
+    let attempt_id = persist_attempt(database, exercise, answers, &verdict, hint_level)?;
     Ok(PracticeSubmission {
         attempt_id,
         verdict,

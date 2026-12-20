@@ -1,5 +1,5 @@
 Module: M4
 State: BUILD
-Next actor: DeepSeek, Developer and QA, prepare M4 test plan and implement T2
+Next actor: Codex, Architect and Reviewer, review M4 T2 and coordinate T3
 Branch: feat/m4-learner-model
-Notes: Codex re-review approved T1 at 072afec; M4-T1-R01 is closed. Next: write the spec-derived M4 test plan, then implement T2 BKT and atomic persistence. M4 is not DONE.
+Notes: T2 BKT calculations and atomic attempt/mastery/mastery_event persistence complete on 2026-12-20; full workspace gates pass (see docs/modules/M4/t2-handoff.md and test-plan.md). Next task T3 runtime E1-E4 classification; M4 is not DONE.
