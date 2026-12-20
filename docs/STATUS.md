@@ -1,5 +1,5 @@
 Module: M3
-State: DESIGN_APPROVAL
-Next actor: Kai, review the proposed Practice design
+State: BUILD
+Next actor: DeepSeek, implement M3 and execute its QA plan
 Branch: feat/m3-practice
-Notes: The owner merged M2 and Windows CI passed on main at tag m2. The release record is in docs/modules/M2/signoff.md. Review docs/modules/M3/design.md before BUILD.
+Notes: Kai approved the M3 Practice design on 2026-12-20. Approval is recorded in docs/modules/M3/design-approval.md. DeepSeek owns implementation and QA; Codex owns independent review.
