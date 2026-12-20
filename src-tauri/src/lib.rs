@@ -11,7 +11,10 @@ fn build() -> Builder<Wry> {
         .invoke_handler(tauri::generate_handler![
             commands::get_database_health,
             commands::get_ollama_status,
-            commands::run_llm_diagnostic
+            commands::run_llm_diagnostic,
+            commands::list_practice_exercises,
+            commands::preview_practice_answer,
+            commands::submit_practice_answer
         ])
 }
 
