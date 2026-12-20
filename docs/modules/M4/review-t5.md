@@ -1,9 +1,9 @@
 # M4: independent final review
 
-Reviewer: Codex, Architect and Reviewer  
-Reviewed branch: `feat/m4-learner-model`  
-Reviewed HEAD: `b4d94badf91a7b3c576405d2018f9bab02a62c90`  
-T5 implementation/evidence commit: `46bc953bcc11eaf523ba209ffdaf41eb9760cd96`  
+Reviewer: Codex, Architect and Reviewer
+Reviewed branch: `feat/m4-learner-model`
+Reviewed HEAD: `b4d94badf91a7b3c576405d2018f9bab02a62c90`
+T5 implementation/evidence commit: `46bc953bcc11eaf523ba209ffdaf41eb9760cd96`
 Verdict: **APPROVED for Owner/Tech Lead sign-off**. M4 is not merged and is not `DONE`.
 
 ## Scope reviewed
