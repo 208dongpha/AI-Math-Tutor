@@ -16,23 +16,30 @@
 
 :root {
   color-scheme: dark;
-  --bg: #000000;
-  --sidebar: #0a0a0a;
-  --panel: #111111;
-  --elevated: #1a1a1a;
-  --border: #2e2e2e;
-  --text: #f5f5f5;
-  --muted: #b3b3b3;
-  --accent: #ffffff;
-  --accent-strong: #ffffff;
-  --ok: #f5f5f5;
-  --warn: #d4d4d4;
-  --danger: #ffffff;
-  --code-bg: #0a0a0a;
-  --backdrop: rgba(0, 0, 0, 0.7);
-  --primary-bg: #ffffff;
-  --primary-hover: #d9d9d9;
-  --on-primary: #000000;
+  --dusk-bg: #16112a;
+  --dusk-surface: #231b3f;
+  --dusk-primary: #9277ff;
+  --dusk-pink: #ff7eb8;
+  --dusk-text: #f4efff;
+  --bg: var(--dusk-bg);
+  --surface: var(--dusk-surface);
+  --sidebar: var(--dusk-surface);
+  --panel: var(--dusk-surface);
+  --elevated: #2e2352;
+  --border: #7a6bb5;
+  --text: var(--dusk-text);
+  --muted: #cfc3f0;
+  --accent: var(--dusk-primary);
+  --accent-strong: #b6a4ff;
+  --accent-pink: var(--dusk-pink);
+  --ok: #f4efff;
+  --warn: var(--dusk-pink);
+  --danger: var(--dusk-pink);
+  --code-bg: #1a1430;
+  --backdrop: rgba(8, 5, 18, 0.72);
+  --primary-bg: var(--dusk-primary);
+  --primary-hover: #a68eff;
+  --on-primary: #16112a;
   --font-ui: "Inter", "Segoe UI", system-ui, sans-serif;
   --font-reading: "Source Serif 4", Georgia, "Times New Roman", serif;
   --font-mono: "Cascadia Code", "Cascadia Mono", Consolas, monospace;
@@ -40,22 +47,24 @@
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #ffffff;
-  --sidebar: #f7f7f7;
+  --bg: #f7f3ff;
+  --surface: #ffffff;
+  --sidebar: #f1ecff;
   --panel: #ffffff;
-  --elevated: #eeeeee;
-  --border: #767676;
-  --text: #111111;
-  --muted: #4d4d4d;
-  --accent: #000000;
-  --accent-strong: #000000;
-  --ok: #111111;
-  --warn: #333333;
-  --danger: #111111;
-  --code-bg: #f5f5f5;
-  --backdrop: rgba(0, 0, 0, 0.35);
-  --primary-bg: #000000;
-  --primary-hover: #333333;
+  --elevated: #ede6ff;
+  --border: #6b5b95;
+  --text: #1a1330;
+  --muted: #4d4468;
+  --accent: #5a43c4;
+  --accent-strong: #4933a8;
+  --accent-pink: #a82c68;
+  --ok: #1a1330;
+  --warn: #a82c68;
+  --danger: #a82c68;
+  --code-bg: #f3efff;
+  --backdrop: rgba(26, 19, 48, 0.35);
+  --primary-bg: #5a43c4;
+  --primary-hover: #4933a8;
   --on-primary: #ffffff;
 }
 
@@ -378,7 +387,7 @@ ul {
 
 .eyebrow {
   margin-bottom: 3px;
-  color: var(--accent);
+  color: var(--accent-pink);
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.12em;
