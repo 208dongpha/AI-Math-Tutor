@@ -1,8 +1,8 @@
 Module: M4
 State: BLOCKED
-Next actor: Codex, Architect and Reviewer, clarify T4 diagnosis semantics with Owner/Tech Lead
+Next actor: Kai, Owner and Tech Lead, approve or amend T4 diagnosis proposal
 Branch: feat/m4-learner-model
-Notes: T4 implementation stopped before coding because key diagnosis behavior is underspecified in docs/modules/M4/design.md and test-plan.md. Detailed questions/options are in docs/modules/M4/t4-diagnosis-blocker.md. M4 is not DONE.
+Notes: T4 has no code. Codex's proposed deterministic stepwise contract is in docs/modules/M4/t4-decision-proposal.md; Owner approval is required before design update and implementation. M4 is not DONE.
 
 Problem:
 The pure diagnosis interface and probe semantics are underspecified: how a `Gap | Inconclusive` function obtains outcomes for newly selected probes from `probe_history`; ordering among multiple error-hypothesis concepts versus prerequisites; whether two incorrect probes are cumulative/consecutive and whether Unverified consumes the six-question budget; whether an unmastered prerequisite requires two probes or low mastery alone; exact `probes` element shape and Inconclusive reason variants; and empty-hypothesis behavior.
