@@ -1,6 +1,6 @@
 # M4 Learner model and diagnosis
 
-Status: proposed. Tech Lead approval is required before BUILD.
+Status: approved for BUILD, including the T4 diagnosis contract approved by the Owner on 2026-12-20.
 Author: Codex, Architect and Reviewer.
 Branch: `feat/m4-learner-model`.
 Sources: [AI Tutor specification](../../spec/AI_TUTOR_SPEC.md), sections 5, 6, 11, 13, 14 and 15; [AGENTS.md](../../../AGENTS.md).
@@ -18,7 +18,7 @@ M4 does not add LLM hints, the tutoring state machine, retrieval, or new UI. M5 
 | M4-AC1 | The local concept graph validates IDs, references and acyclicity. | Graph tests for valid, missing-reference, duplicate-ID and cycle inputs. |
 | M4-AC2 | Each eligible attempt updates BKT with configured parameters and records an event. | Deterministic unit tests for correct, incorrect, hinted-correct and Unverified outcomes, including transaction rollback. |
 | M4-AC3 | Error classification returns all matching E1–E4 hypotheses, or Unknown. | Tests against template answers, including multiple matches and no match. One wrong response alone must not be treated as a confirmed misconception. |
-| M4-AC4 | Diagnosis selects probes using error hypotheses and prerequisite mastery, then returns a gap or Inconclusive within six probes. | Focused ordering/budget tests and the fixed scenario suite. |
+| M4-AC4 | Diagnosis stepwise selects probes using error hypotheses and prerequisite mastery, then returns a Gap or Inconclusive within six completed probes. | Focused ordering, prerequisite descent, history and budget tests plus the fixed scenario suite. |
 | M4-AC5 | The learner model is evaluated against a reproducible baseline. | Twenty labeled scenarios with per-case evidence and aggregate exact-gap accuracy, probe count and inconclusive rate compared with prerequisite-only traversal. |
 
 ## 3. Data model and migration
@@ -29,7 +29,7 @@ Use the existing `mastery` and `mastery_events` tables. Define `param_version` a
 
 For a first eligible attempt, use the configured prior as the previous mastery. Store the posterior after the observation and learning transition in both the mastery row and event. Existing M3 attempts are valid history. Migration/backfill behavior for attempts predating M4 must be deterministic and covered by tests. Do not silently assign old attempts an incorrect hint level or error hypothesis.
 
-## 4. Proposed core interfaces
+## 4. Core interfaces
 
 Add focused modules under `crates/tutor-core/src`, for example `graph.rs`, `mastery.rs`, `classify.rs` and `diagnose.rs`. Keep public interfaces small and reuse M2 verdict evidence, M3 catalog types and the existing DB transaction boundary.
 
@@ -37,11 +37,23 @@ Add focused modules under `crates/tutor-core/src`, for example `graph.rs`, `mast
 ConceptGraph::load(concepts) -> Result<ConceptGraph, GraphError>
 update_mastery(prior, observation, parameters) -> MasteryUpdate
 classify_error(template_set, exercise, attempt) -> Vec<ErrorHypothesis>
-diagnose(graph, mastery, error_hypotheses, probe_history, budget=6) -> Diagnosis
+diagnose(graph, mastery, error_hypotheses, probe_history) -> Diagnosis
 
 Observation = Correct | Incorrect
-Diagnosis = Gap { concept_id, probes } | Inconclusive { probes, reason }
+ProbeRecord = { concept_id, outcome: Correct | Incorrect | Unverified }
+Diagnosis = NextProbe { concept_id, probes }
+          | Gap { concept_id, probes }
+          | Inconclusive { probes, reason: NoHypotheses | BudgetExhausted }
 ```
+
+`probe_history` contains completed probes from the current diagnosis session only, in
+asked order. Prior practice attempts are represented by the supplied mastery map and do
+not consume the diagnosis budget. After each `NextProbe` answer, the caller applies the
+normal T2 BKT update, appends the outcome to history, and calls `diagnose` again. The
+function is pure and does not invent probe outcomes or mutate mastery. The fixed
+diagnosis budget is six; every completed probe consumes one slot, including Unverified.
+Each result returns the full history supplied to that call. `NextProbe.concept_id` is the
+next skill to ask and has no outcome until the following call.
 
 The database path owns persistence. Pure calculation functions accept explicit values and return results without hidden clock, random or global configuration. Error templates compare the saved response with the known incorrect method using M2's numeric checking policy on the exercise's fixed interval and seed.
 
@@ -63,11 +75,16 @@ E1 is a missing inner derivative, E2 is a product or quotient rule error, E3 is 
 
 Diagnosis order:
 
-1. Order candidate concepts implicated by the error hypotheses first.
-2. Within prerequisite candidates, inspect the direct prerequisites and select the lowest mastery probability first.
-3. Each probe measures exactly one skill. Two incorrect probes for one concept establish a candidate gap.
-4. Descend through the graph until a gap is found whose direct prerequisites meet the mastery threshold.
-5. Stop at six questions and return Inconclusive if there is no clear gap.
+1. If there are no error hypotheses, return `Inconclusive(NoHypotheses)` without selecting a new probe.
+2. Order hypothesis concepts by T3's stable `(error_id, concept_id)` order. Work one hypothesis branch at a time; the first branch keeps priority until it returns Gap or the budget is exhausted.
+3. Ask a probe for the active concept until it has two cumulative Incorrect outcomes. Correct does not erase an earlier Incorrect. Unverified contributes no Correct/Incorrect evidence, but every answered probe consumes the six-question budget.
+4. Once an active concept has two Incorrect probes, return it as Gap if all its direct prerequisites have mastery `>= 0.95`. Otherwise select the direct prerequisite with mastery `< 0.95` and the lowest probability, breaking ties by concept ID. A missing mastery value uses the configured prior `0.3`. Apply the same two-Incorrect rule recursively before returning any prerequisite as Gap.
+5. If fewer than six probes are recorded and another answer is needed, return `NextProbe` with the selected concept and full completed history. When six probes have been recorded without a Gap, return `Inconclusive(BudgetExhausted)`.
+
+T4 selects a concept ID, not question text. Probe content is supplied by its caller; M5
+must provide a one-skill question for a selected concept. The current M3 catalog only
+has exercises for four concepts, so M5 content coverage may require an approved content
+addition.
 
 Keep probe history explicit and deterministic. An Unverified response does not count as a correct or incorrect probe. Test ties with a stable concept-ID ordering so reruns produce the same probe sequence.
 
@@ -99,10 +116,14 @@ Each task is a focused English Conventional Commit. Run the six required workspa
 ## 9. Risks and decisions
 
 - **BKT defaults are uncalibrated.** Use them as versioned starting parameters and label output as an estimate.
-- **Synthetic scenarios can overstate quality.** Publish per-case evidence, use a separate held-out set in a later evaluation step, and make no learner-outcome claims.
+- **M5 needs question content for diagnosis concepts.** T4 selects concept IDs only; the current M3 catalog provides exercises for four of twelve concepts. Expand content in M5 or through an explicitly approved content task before using the full graph interactively.
 - **Legacy M3 attempts have no mastery event.** Preserve them. Apply a documented deterministic bootstrap rule or leave mastery at the prior until new eligible evidence arrives. The Developer must not invent historical hint values.
 - **Multiple matches are possible.** Retain all hypotheses and let diagnosis prioritize them; do not force one label.
-- **Spec tie-breaking details are incomplete.** This design proposes stable concept-ID order after equal mastery and requires Tech Lead approval.
+- **Synthetic scenarios can overstate quality.** Publish per-case evidence, use a separate held-out set in a later evaluation step, and make no learner-outcome claims.
+
+The Owner approved the detailed T4 diagnosis contract on 2026-12-20. The decision and
+trade-offs are recorded in [design-approval.md](design-approval.md); the earlier blocker
+is resolved in [t4-diagnosis-blocker.md](t4-diagnosis-blocker.md).
 
 Required Tech Lead review covers the content schema extension, the hinted-incorrect BKT rule, legacy attempt bootstrap behavior, and deterministic tie-breaking. Any change to BKT parameters or diagnosis limits requires a design revision.
 

@@ -4,8 +4,10 @@ Date: 2026-12-20.
 Author: DeepSeek V4.1 Flash 1214 (OpenCode), Developer and QA.
 Branch: `feat/m4-learner-model`.
 Base: `e84dcef` (`docs(core): approve m4 t3 classification`).
-Status: blocked before implementation, per Owner instruction: if key diagnosis behavior
-is underspecified, stop and record options rather than guessing. No T4 code was written.
+Status: resolved by Owner/Tech Lead approval on 2026-12-20. No T4 code was written while
+blocked. The approved contract is now in [design.md](design.md),
+[design-approval.md](design-approval.md), and [test-plan.md](test-plan.md); see the
+[decision proposal](t4-decision-proposal.md).
 
 ## Inputs reviewed
 
@@ -181,3 +183,10 @@ signature and whether a new result/outcome-source type is required; question 3 d
 the test oracle for repeated/hinted/Unverified probes; question 4 determines whether a
 prerequisite can be a gap without two probes. T4 and T5 remain unimplemented; M4 stays in
 `BUILD`/blocked and is not `DONE`.
+
+## Resolution
+
+The Owner approved the stepwise `NextProbe | Gap | Inconclusive` contract at the proposal
+recorded in commit `0f84e80`. The six decision areas and implementation test oracle are
+specified in `design.md` section 6 and `test-plan.md` M4-AC4. T4 is unblocked; M4 remains
+in `BUILD`.

@@ -1,6 +1,6 @@
 # M4 T4 diagnosis decision proposal
 
-Status: proposed; awaiting Owner/Tech Lead approval. No T4 implementation is authorized yet.
+Status: approved for T4 implementation by Owner/Tech Lead on 2026-12-20.
 Author: Codex, Architect and Reviewer.
 Date: 2026-12-20.
 Branch: `feat/m4-learner-model`.
@@ -46,4 +46,6 @@ T4 returns concept IDs and outcomes, not exercise prompts. This keeps diagnosis 
 
 ## Approval requested
 
-Approve or amend this contract before Codex updates the approved M4 design/test plan and assigns implementation back to DeepSeek. Until then, `docs/STATUS.md` remains `BLOCKED` and no T4 code should be written.
+The Owner approved this contract on 2026-12-20. Codex has copied it into the approved
+design and test plan; DeepSeek may now implement T4 on the module branch. M4 remains in
+`BUILD` and is not `DONE`.

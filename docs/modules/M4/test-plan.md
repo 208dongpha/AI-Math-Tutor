@@ -131,16 +131,29 @@ full gates.
 
 ### M4-AC4 (T4, planned) — bounded prerequisite diagnosis
 
-- **Type:** Deterministic ordering/budget tests and fixed scenario fixtures.
+- **Type:** Deterministic stepwise diagnosis tests and fixed scenario fixtures.
+- **Approved interface:** `diagnose(graph, mastery, error_hypotheses, probe_history)` returns
+  `NextProbe { concept_id, probes }`, `Gap { concept_id, probes }`, or
+  `Inconclusive { probes, reason }`. `ProbeRecord` contains `concept_id` and
+  `Correct | Incorrect | Unverified`; history is only this diagnostic session and is
+  returned in full. Caller applies BKT after each response and invokes diagnosis again.
 - **Planned checks:**
-  1. Error-hypothesis concepts ordered first, then prerequisite traversal selects direct
-     prerequisites with lowest mastery, breaking ties by stable concept-ID order.
-  2. Two incorrect probes for one concept establish a gap; descend until a gap's direct
-     prerequisites meet the inclusive mastery threshold; return Gap or Inconclusive.
-  3. Six-question budget exhaustion returns Inconclusive; Unverified probes do not count
-     as correct or incorrect; repeated runs produce identical probe sequences.
-  4. All-concepts-mastered and no-candidate cases return deterministic Inconclusive
-     reasons; probe history is explicit input, not hidden global state.
+  1. Empty hypotheses return `Inconclusive(NoHypotheses)` without selecting a new probe.
+  2. Hypothesis concepts follow stable T3 `(error_id, concept_id)` ordering; the first
+     branch keeps priority until Gap or budget exhaustion.
+  3. A concept needs two cumulative Incorrect probe outcomes to be a Gap candidate;
+     Correct does not reset prior Incorrect evidence. Unverified adds no evidence but
+     consumes one of six questions.
+  4. A candidate is returned as Gap only when every direct prerequisite has mastery
+     `>= 0.95`. Otherwise descend to the lowest-mastery direct prerequisite below `0.95`,
+     breaking ties by concept ID; missing mastery is `0.3`. Apply the same two-Incorrect
+     rule recursively to prerequisites.
+  5. With fewer than six completed probes, return exactly one `NextProbe`; after six
+     completed probes without a Gap, return `Inconclusive(BudgetExhausted)`. The caller
+     updates mastery with T2 BKT after each answer and passes the updated map on the next
+     call.
+  6. Repeated calls with the same graph, mastery, hypotheses and history produce the
+     same result; no hidden state or invented outcomes.
 
 ### M4-AC5 (T5, planned) — scenario evaluation against baseline
 
@@ -149,8 +162,10 @@ full gates.
   1. `eval/m4/scenarios.json` contains exactly twenty cases with graph, prior mastery,
      hypotheses, probe outcomes and expected Gap/Inconclusive; development fixtures stay
      separate from any later held-out set.
-  2. Run both the M4 model (hypothesis-prioritized) and prerequisite-only baseline on
-     identical cases with the six-probe budget.
+  2. Drive the same stepwise API for the M4 model (hypothesis-prioritized) and
+     prerequisite-only baseline on identical cases. After each scripted outcome, apply
+     the T2 BKT update and pass updated mastery plus appended probe history to the next
+     call.
   3. Emit per-case expected/predicted gap, exact match, probe sequence/count and
      inconclusive flag; aggregate exact-gap accuracy with denominator, mean probes and
      inconclusive rate for both algorithms.
