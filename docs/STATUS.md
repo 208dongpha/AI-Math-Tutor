@@ -1,5 +1,5 @@
-Module: M3
-State: DONE
-Next actor: Architect (Codex), prepare M4 learner model design
-Branch: feat/m3-practice
-Notes: Kai accepted M3 after testing the Practice UI. Independent review found no blocker/major issues and Windows PR CI run 50612251050 passed on 2883e78. The minor keyboard-focus observation remains documented in docs/modules/M3/review.md.
+Module: M4
+State: DESIGN_APPROVAL
+Next actor: Kai, Owner and Tech Lead, review proposed learner model design
+Branch: feat/m4-learner-model
+Notes: M3 is merged at f88eed3 and released as tag m3. Its Windows CI passed on final PR head 49cedeb. M4 design is in docs/modules/M4/design.md and includes a twenty-scenario baseline comparison for measurable learner-model evidence.
