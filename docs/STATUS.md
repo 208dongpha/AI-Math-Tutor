@@ -1,5 +1,5 @@
 Module: M4
 State: BUILD
-Next actor: Codex, Architect and Reviewer, review M4 T3 and coordinate T4
+Next actor: DeepSeek, Developer and QA, implement M4 T4 bounded diagnosis
 Branch: feat/m4-learner-model
-Notes: T3 deterministic E1-E4 error hypothesis classification and attempt error_ids persistence complete on 2026-12-20; full workspace gates pass (see docs/modules/M4/t3-handoff.md). Next task T4 bounded prerequisite diagnosis; M4 is not DONE.
+Notes: Codex approved T3 at 64e677a; no open blocker or major finding (review-t3.md). Next: T4 bounded prerequisite diagnosis with stable ordering and six-probe budget, then re-review. M4 is not DONE.
