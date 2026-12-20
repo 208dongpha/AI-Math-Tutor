@@ -1,5 +1,5 @@
 Module: M4
-State: BUILD
-Next actor: DeepSeek, Developer and QA, implement M4 T5 scenario evaluation and final QA
+State: REVIEW
+Next actor: Codex, Architect and Reviewer
 Branch: feat/m4-learner-model
-Notes: Codex approved T4 at 2d1a28f; no open blocker or major finding (review-t4.md). Next: T5 fixed 20-scenario comparison, QA report and walkthrough; M4 remains BUILD and is not DONE.
+Notes: T5 scenario comparison and M4 QA/docs complete on 2026-12-20; tested code 46bc953bcc11eaf523ba209ffdaf41eb9760cd96, all gates pass (130 Rust tests, 71 frontend tests), evidence in eval/m4/ and docs/modules/M4/test-report.md. Independent review and Owner/Tech Lead sign-off required; M4 is not DONE.
