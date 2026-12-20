@@ -6,10 +6,18 @@
 
 use std::collections::BTreeMap;
 
+use rusqlite::params;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::math::{ExpressionGrammar, Interval, SUPPORTED_FUNCTIONS, normalize_expression};
+use crate::db::Database;
+use crate::error::DbError;
+use crate::math::{
+    Counterexample, Decomposition, DecompositionStage, DecompositionVerdict, DerivativeVerdict,
+    ExpressionGrammar, Interval, MIN_VALID_SAMPLES, MathContext, MathInputError, NumericEvidence,
+    SUPPORTED_FUNCTIONS, UnverifiedReason, check_decomposition, check_derivative,
+    normalize_expression,
+};
 
 /// Built-in reviewed exercise catalog bundled into the core library.
 const BUILTIN_CATALOG_JSON: &str = include_str!("../../../content/derivatives.json");
@@ -528,4 +536,406 @@ pub fn display_math_from_normalized(normalized: &str) -> String {
         output.push_str(text);
     }
     output
+}
+
+/// Named answer fields sent by the Practice UI.
+pub type PracticeAnswers = BTreeMap<String, String>;
+
+/// Preview of one validated learner field.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FieldPreview {
+    /// Stable field name such as `uPrime`.
+    pub field: String,
+    /// Canonical normalized expression text.
+    pub normalized: String,
+    /// Safe token-derived LaTeX for KaTeX display.
+    pub display: String,
+}
+
+/// Preview result for all fields of one exercise draft.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PracticePreview {
+    /// Exercise ID the preview belongs to.
+    pub exercise_id: String,
+    /// Validated fields in display order.
+    pub fields: Vec<FieldPreview>,
+}
+
+/// Result of one submitted practice attempt.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "status", rename_all = "camelCase")]
+pub enum PracticeVerdict {
+    /// Numerical match on seeded samples, not a proof.
+    Verified {
+        /// Numeric sample evidence.
+        evidence: NumericEvidence,
+    },
+    /// Sampled mismatch with optional guided stage.
+    Incorrect {
+        /// Guided stage when the exercise uses a decomposition form.
+        stage: Option<DecompositionStage>,
+        /// Finite counterexample evidence.
+        evidence: Counterexample,
+    },
+    /// The checker could not verify the submission.
+    Unverified {
+        /// Guided stage when the exercise uses a decomposition form.
+        stage: Option<DecompositionStage>,
+        /// Structured M2 reason.
+        reason: UnverifiedReason,
+        /// Learner field related to a malformed expression, when known.
+        field: Option<String>,
+        /// Safe English explanation for the UI.
+        message: String,
+    },
+}
+
+impl PracticeVerdict {
+    /// Stable verdict label stored in the `attempts.verdict` column.
+    pub fn verdict_name(&self) -> &'static str {
+        match self {
+            Self::Verified { .. } => "Verified",
+            Self::Incorrect { .. } => "Incorrect",
+            Self::Unverified { .. } => "Unverified",
+        }
+    }
+}
+
+/// Submission outcome after the attempt row has committed.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PracticeSubmission {
+    /// SQLite row ID of the saved attempt.
+    pub attempt_id: i64,
+    /// Preserved M2 verdict with practice metadata.
+    pub verdict: PracticeVerdict,
+}
+
+/// Typed practice boundary errors.
+#[derive(Debug, Error)]
+pub enum PracticeError {
+    /// Exercise ID is not present in the validated catalog.
+    #[error("unknown exercise: {0}")]
+    UnknownExercise(String),
+    /// Request has missing, unknown or malformed field structure.
+    #[error("invalid practice request: {0}")]
+    MalformedRequest(String),
+    /// Learner expression failed normalization and names its field.
+    #[error("invalid expression in {field}: {error}")]
+    InvalidExpression {
+        /// Field name to highlight in the UI.
+        field: String,
+        /// Parser/normalizer failure.
+        #[source]
+        error: MathInputError,
+    },
+    /// Local SQLite storage could not commit the attempt.
+    #[error(transparent)]
+    Storage(#[from] DbError),
+    /// Attempt payload could not be serialized.
+    #[error("attempt payload could not be serialized")]
+    SerializationFailed,
+}
+
+impl PracticeError {
+    /// Stable code returned at the Tauri boundary.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::UnknownExercise(_) => "EXERCISE_NOT_FOUND",
+            Self::MalformedRequest(_) => "INVALID_PRACTICE_REQUEST",
+            Self::InvalidExpression { .. } => "INVALID_PRACTICE_EXPRESSION",
+            Self::Storage(error) => error.code(),
+            Self::SerializationFailed => "PRACTICE_SERIALIZATION_FAILED",
+        }
+    }
+
+    /// Learner field associated with a malformed expression.
+    pub fn field(&self) -> Option<&str> {
+        match self {
+            Self::InvalidExpression { field, .. } => Some(field),
+            _ => None,
+        }
+    }
+}
+
+/// Safe English explanation for an M2 unverified reason.
+pub fn unverified_reason_message(reason: &UnverifiedReason) -> String {
+    match reason {
+        UnverifiedReason::Input(error) => format!("The expression could not be checked: {error}."),
+        UnverifiedReason::UnsupportedDifferentiation(_) => {
+            "This expression uses a form the checker cannot differentiate.".to_string()
+        }
+        UnverifiedReason::InsufficientDomain { valid_points } => format!(
+            "Not enough valid sample points were available ({valid_points} of at least {MIN_VALID_SAMPLES})."
+        ),
+    }
+}
+
+fn field_grammar(exercise: &PracticeExercise, field: &str) -> ExpressionGrammar {
+    if exercise.input_form == InputForm::Composition && matches!(field, "outer" | "outerPrime") {
+        let variable = exercise
+            .outer_variable
+            .as_deref()
+            .unwrap_or(exercise.variable.as_str());
+        ExpressionGrammar::single(variable.to_string(), exercise.allowed_functions.clone())
+    } else {
+        ExpressionGrammar::single(
+            exercise.variable.clone(),
+            exercise.allowed_functions.clone(),
+        )
+    }
+}
+
+fn validate_answer_keys(
+    exercise: &PracticeExercise,
+    answers: &PracticeAnswers,
+) -> Result<(), PracticeError> {
+    let expected = exercise.input_form.field_names();
+    for key in answers.keys() {
+        if !expected.contains(&key.as_str()) {
+            return Err(PracticeError::MalformedRequest(format!(
+                "unknown field: {key}"
+            )));
+        }
+    }
+    for field in expected {
+        if !answers.contains_key(*field) {
+            return Err(PracticeError::MalformedRequest(format!(
+                "missing field: {field}"
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn normalize_fields(
+    exercise: &PracticeExercise,
+    answers: &PracticeAnswers,
+) -> Result<Vec<FieldPreview>, PracticeError> {
+    validate_answer_keys(exercise, answers)?;
+    let mut previews = Vec::with_capacity(exercise.input_form.field_names().len());
+    for field in exercise.input_form.field_names() {
+        let raw = answers.get(*field).map(String::as_str).unwrap_or("");
+        let grammar = field_grammar(exercise, field);
+        let normalized = normalize_expression(raw, &grammar).map_err(|error| {
+            PracticeError::InvalidExpression {
+                field: (*field).to_string(),
+                error,
+            }
+        })?;
+        let display = display_math_from_normalized(normalized.as_str());
+        previews.push(FieldPreview {
+            field: (*field).to_string(),
+            normalized: normalized.into_string(),
+            display,
+        });
+    }
+    Ok(previews)
+}
+
+/// Previews the interpreted formulas for one exercise draft.
+pub fn preview_practice_answer(
+    catalog: &ExerciseCatalog,
+    exercise_id: &str,
+    answers: &PracticeAnswers,
+) -> Result<PracticePreview, PracticeError> {
+    let exercise = catalog
+        .get(exercise_id)
+        .ok_or_else(|| PracticeError::UnknownExercise(exercise_id.to_string()))?;
+    let fields = normalize_fields(exercise, answers)?;
+    Ok(PracticePreview {
+        exercise_id: exercise.id.clone(),
+        fields,
+    })
+}
+
+fn invalid_field_in_m2_order(
+    exercise: &PracticeExercise,
+    answers: &PracticeAnswers,
+) -> Option<String> {
+    let order: &[&str] = match exercise.input_form {
+        InputForm::Direct => &["answer"],
+        InputForm::Product | InputForm::Quotient => &["u", "v", "uPrime", "vPrime", "result"],
+        InputForm::Composition => &["inner", "outer", "outerPrime", "innerPrime", "result"],
+    };
+    order.iter().find_map(|field| {
+        let raw = answers.get(*field).map(String::as_str).unwrap_or("");
+        let grammar = field_grammar(exercise, field);
+        normalize_expression(raw, &grammar)
+            .err()
+            .map(|_| (*field).to_string())
+    })
+}
+
+fn from_derivative_verdict(
+    verdict: DerivativeVerdict,
+    invalid_field: Option<String>,
+) -> PracticeVerdict {
+    match verdict {
+        DerivativeVerdict::Verified { evidence } => PracticeVerdict::Verified { evidence },
+        DerivativeVerdict::Incorrect { evidence } => PracticeVerdict::Incorrect {
+            stage: None,
+            evidence,
+        },
+        DerivativeVerdict::Unverified { reason } => {
+            let message = unverified_reason_message(&reason);
+            let field = if matches!(reason, UnverifiedReason::Input(_)) {
+                invalid_field
+            } else {
+                None
+            };
+            PracticeVerdict::Unverified {
+                stage: None,
+                reason,
+                field,
+                message,
+            }
+        }
+    }
+}
+
+fn from_decomposition_verdict(
+    verdict: DecompositionVerdict,
+    invalid_field: Option<String>,
+) -> PracticeVerdict {
+    match verdict {
+        DecompositionVerdict::Verified { evidence } => PracticeVerdict::Verified { evidence },
+        DecompositionVerdict::Incorrect { stage, evidence } => PracticeVerdict::Incorrect {
+            stage: Some(stage),
+            evidence,
+        },
+        DecompositionVerdict::Unverified { stage, reason } => {
+            let message = unverified_reason_message(&reason);
+            let field = if matches!(reason, UnverifiedReason::Input(_)) {
+                invalid_field
+            } else {
+                None
+            };
+            PracticeVerdict::Unverified {
+                stage: Some(stage),
+                reason,
+                field,
+                message,
+            }
+        }
+    }
+}
+
+fn grade_exercise(exercise: &PracticeExercise, answers: &PracticeAnswers) -> PracticeVerdict {
+    let context = MathContext::new(
+        exercise.variable.clone(),
+        exercise.allowed_functions.clone(),
+        Interval::new(exercise.interval.lower, exercise.interval.upper),
+        exercise.seed,
+    );
+    let invalid_field = invalid_field_in_m2_order(exercise, answers);
+    let answer = |field: &str| answers.get(field).map(String::as_str).unwrap_or("");
+    match exercise.input_form {
+        InputForm::Direct => from_derivative_verdict(
+            check_derivative(&exercise.function, answer("answer"), &context),
+            invalid_field,
+        ),
+        InputForm::Product => {
+            let decomposition = Decomposition::product(
+                answer("u"),
+                answer("v"),
+                answer("uPrime"),
+                answer("vPrime"),
+                answer("result"),
+            );
+            from_decomposition_verdict(
+                check_decomposition(&exercise.function, &decomposition, &context),
+                invalid_field,
+            )
+        }
+        InputForm::Quotient => {
+            let decomposition = Decomposition::quotient(
+                answer("u"),
+                answer("v"),
+                answer("uPrime"),
+                answer("vPrime"),
+                answer("result"),
+            );
+            from_decomposition_verdict(
+                check_decomposition(&exercise.function, &decomposition, &context),
+                invalid_field,
+            )
+        }
+        InputForm::Composition => {
+            let outer_variable = exercise
+                .outer_variable
+                .clone()
+                .unwrap_or_else(|| exercise.variable.clone());
+            let decomposition = Decomposition::composition(
+                outer_variable,
+                answer("outer"),
+                answer("inner"),
+                answer("outerPrime"),
+                answer("innerPrime"),
+                answer("result"),
+            );
+            from_decomposition_verdict(
+                check_decomposition(&exercise.function, &decomposition, &context),
+                invalid_field,
+            )
+        }
+    }
+}
+
+fn persist_attempt(
+    database: &Database,
+    exercise: &PracticeExercise,
+    answers: &PracticeAnswers,
+    verdict: &PracticeVerdict,
+) -> Result<i64, PracticeError> {
+    let exercise_json =
+        serde_json::to_string(exercise).map_err(|_| PracticeError::SerializationFailed)?;
+    let answer_json =
+        serde_json::to_string(answers).map_err(|_| PracticeError::SerializationFailed)?;
+    let evidence_json =
+        serde_json::to_string(verdict).map_err(|_| PracticeError::SerializationFailed)?;
+    let verdict_name = verdict.verdict_name();
+    let attempt_id = database.with_connection(|connection| {
+        let transaction = connection.transaction()?;
+        transaction.execute(
+            "INSERT INTO attempts \
+             (concept_id, exercise, answer, verdict, evidence, hint_level, error_ids) \
+             VALUES (?1, ?2, ?3, ?4, ?5, 0, NULL)",
+            params![
+                exercise.concept_id.as_str(),
+                exercise_json.as_str(),
+                answer_json.as_str(),
+                verdict_name,
+                evidence_json.as_str(),
+            ],
+        )?;
+        let attempt_id = transaction.last_insert_rowid();
+        transaction.commit()?;
+        Ok(attempt_id)
+    })?;
+    Ok(attempt_id)
+}
+
+/// Grades one exercise draft and saves one attempt in a committed transaction.
+///
+/// Success is returned only after the SQLite row commits. A malformed learner
+/// expression remains an M2 `Unverified` verdict with its field identified.
+pub fn submit_practice_answer(
+    database: &Database,
+    catalog: &ExerciseCatalog,
+    exercise_id: &str,
+    answers: &PracticeAnswers,
+) -> Result<PracticeSubmission, PracticeError> {
+    let exercise = catalog
+        .get(exercise_id)
+        .ok_or_else(|| PracticeError::UnknownExercise(exercise_id.to_string()))?;
+    validate_answer_keys(exercise, answers)?;
+    let verdict = grade_exercise(exercise, answers);
+    let attempt_id = persist_attempt(database, exercise, answers, &verdict)?;
+    Ok(PracticeSubmission {
+        attempt_id,
+        verdict,
+    })
 }

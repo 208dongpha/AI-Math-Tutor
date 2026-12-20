@@ -30,8 +30,10 @@ pub use math::{
 };
 pub use metrics::{GenerationMetrics, tokens_per_second};
 pub use practice::{
-    CatalogError, Concept, ExerciseCatalog, InputForm, PracticeExercise, PracticeInterval,
-    built_in_catalog, display_math_from_normalized, parse_catalog,
+    CatalogError, Concept, ExerciseCatalog, FieldPreview, InputForm, PracticeAnswers,
+    PracticeError, PracticeExercise, PracticeInterval, PracticePreview, PracticeSubmission,
+    PracticeVerdict, built_in_catalog, display_math_from_normalized, parse_catalog,
+    preview_practice_answer, submit_practice_answer, unverified_reason_message,
 };
 
 /// Version reported by the crate manifest.
