@@ -3,6 +3,7 @@
 //! This crate must never depend on Tauri: the desktop layer stays thin and the
 //! same rules are reused by every entry point.
 
+pub mod classify;
 pub mod config;
 pub mod db;
 pub mod error;
@@ -12,6 +13,7 @@ pub mod math;
 pub mod metrics;
 pub mod practice;
 
+pub use classify::{ErrorHypothesis, classify_error, serialize_hypothesis_ids};
 pub use config::{
     APP_DIR_NAME, DB_FILE_NAME, DB_PATH_ENV, resolve_database_path, resolve_database_path_from_env,
 };
@@ -27,10 +29,11 @@ pub use mastery::{
 };
 pub use math::{
     Counterexample, DEFAULT_ABSOLUTE_TOLERANCE, DEFAULT_RELATIVE_TOLERANCE, Decomposition,
-    DecompositionStage, DecompositionVerdict, DerivativeVerdict, ExpressionGrammar, Interval,
-    MAX_EXPRESSION_LENGTH, MAX_NESTING_DEPTH, MIN_VALID_SAMPLES, MathContext, MathInputError,
-    NormalizedExpression, NumericEvidence, ObservedValue, SAMPLE_COUNT, SUPPORTED_FUNCTIONS,
-    UnverifiedReason, check_decomposition, check_derivative, normalize_expression,
+    DecompositionStage, DecompositionVerdict, DerivativeVerdict, ExpressionGrammar,
+    ExpressionVerdict, Interval, MAX_EXPRESSION_LENGTH, MAX_NESTING_DEPTH, MIN_VALID_SAMPLES,
+    MathContext, MathInputError, NormalizedExpression, NumericEvidence, ObservedValue,
+    SAMPLE_COUNT, SUPPORTED_FUNCTIONS, UnverifiedReason, check_decomposition, check_derivative,
+    check_expression_equivalence, normalize_expression,
 };
 pub use metrics::{GenerationMetrics, tokens_per_second};
 pub use practice::{

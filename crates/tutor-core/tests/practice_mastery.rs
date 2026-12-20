@@ -173,7 +173,7 @@ fn correct_and_incorrect_attempts_update_mastery_and_record_events() {
                 concept_id: "power-rule".to_string(),
                 verdict: "Incorrect".to_string(),
                 hint_level: 0,
-                error_ids: None,
+                error_ids: Some("[\"E4\"]".to_string()),
             },
         ]
     );

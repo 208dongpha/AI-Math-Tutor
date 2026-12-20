@@ -11,7 +11,7 @@ Sources: [AI Tutor specification](../../spec/AI_TUTOR_SPEC.md) sections 5, 6, 11
 This plan is written from the approved specification and design, not from the
 implementation. It covers deterministic Rust/model logic and local SQLite persistence.
 M4 does not call Ollama or the network and does not add UI, hints, retrieval or LLM work.
-T2 implementation and execution evidence are recorded in the T2 handoff/report; T3-T5
+T2/T3 implementation and execution evidence are recorded in their task handoffs; T4-T5
 remain planned tasks.
 
 ## 1. Test classification and commands

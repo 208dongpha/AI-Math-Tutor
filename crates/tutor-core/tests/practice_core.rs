@@ -265,7 +265,7 @@ fn direct_grading_persists_verdicts_and_survives_reopen() {
     assert_eq!(evidence["evidence"]["actual"]["kind"], "finite");
     assert_eq!(rows[1].1, "power-rule");
     assert_eq!(rows[1].6, 0);
-    assert_eq!(rows[1].7, None);
+    assert_eq!(rows[1].7, Some("[\"E4\"]".to_string()));
     assert!(!rows[1].8.is_empty());
 
     let unverified_evidence: Value =

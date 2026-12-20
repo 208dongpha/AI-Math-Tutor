@@ -10,6 +10,7 @@ use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+use crate::classify::{classify_error, serialize_hypothesis_ids};
 use crate::db::{Database, map_rusqlite_error};
 use crate::error::DbError;
 use crate::mastery::{BKT_PARAM_VERSION, BktParameters, MasteryError, Observation, update_mastery};
@@ -1256,6 +1257,9 @@ fn persist_attempt(
         serde_json::to_string(verdict).map_err(|_| PracticeError::SerializationFailed)?;
     let verdict_name = verdict.verdict_name();
     let observation = mastery_observation(verdict);
+    let hypotheses = classify_error(exercise, answers, verdict);
+    let error_ids =
+        serialize_hypothesis_ids(&hypotheses).map_err(|_| PracticeError::SerializationFailed)?;
     let hint_level_value = i64::from(hint_level);
     let attempt_id =
         database.with_connection_error(|connection| -> Result<i64, PracticeError> {
@@ -1264,7 +1268,7 @@ fn persist_attempt(
                 .execute(
                     "INSERT INTO attempts \
                  (concept_id, exercise, answer, verdict, evidence, hint_level, error_ids) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, NULL)",
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
                     params![
                         exercise.concept_id.as_str(),
                         exercise_json.as_str(),
@@ -1272,6 +1276,7 @@ fn persist_attempt(
                         verdict_name,
                         evidence_json.as_str(),
                         hint_level_value,
+                        error_ids.as_deref(),
                     ],
                 )
                 .map_err(map_rusqlite_error)?;

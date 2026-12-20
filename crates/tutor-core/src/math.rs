@@ -635,6 +635,28 @@ pub enum DerivativeVerdict {
     },
 }
 
+/// Numerical result of comparing two expressions on M2's seeded sample points.
+///
+/// `Equivalent` means numerical agreement, not symbolic identity.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ExpressionVerdict {
+    /// Both expressions matched at the required number of valid samples.
+    Equivalent {
+        /// Count of distinct finite interior samples used as evidence.
+        evidence: NumericEvidence,
+    },
+    /// A finite template value had a finite mismatch or undefined learner value.
+    Different {
+        /// Sample point with the template value and observed learner value.
+        evidence: Counterexample,
+    },
+    /// Input or domain coverage prevented a numerical comparison.
+    Unverified {
+        /// Structured reason for the lack of comparison.
+        reason: UnverifiedReason,
+    },
+}
+
 #[derive(Debug, Clone)]
 struct ParsedExpression {
     _normalized: NormalizedExpression,
@@ -814,6 +836,72 @@ fn check_derivative_inner(
         return Err(UnverifiedReason::InsufficientDomain { valid_points });
     }
     Ok(DerivativeVerdict::Verified {
+        evidence: NumericEvidence { valid_points },
+    })
+}
+
+/// Compares two expressions numerically on the context's seeded interval.
+///
+/// This is expression-to-expression equivalence using M2's shared sample
+/// generator, distinct interior-coordinate counting, tolerance policy and
+/// domain rule: at least eight distinct interior points where the expected
+/// template expression is finite must all match; an undefined or mismatched
+/// learner value at such a point returns `Different`, and fewer than eight
+/// valid expected points returns `Unverified` rather than a vacuous match.
+pub fn check_expression_equivalence(
+    expected: &str,
+    actual: &str,
+    context: &MathContext,
+) -> ExpressionVerdict {
+    match check_expression_equivalence_inner(expected, actual, context) {
+        Ok(verdict) => verdict,
+        Err(reason) => ExpressionVerdict::Unverified { reason },
+    }
+}
+
+fn check_expression_equivalence_inner(
+    expected: &str,
+    actual: &str,
+    context: &MathContext,
+) -> Result<ExpressionVerdict, UnverifiedReason> {
+    context.validate()?;
+    let grammar = context.grammar();
+    let expected_expression = ParsedExpression::parse(expected, &grammar)?;
+    let actual_expression = ParsedExpression::parse(actual, &grammar)?;
+
+    let mut valid_points = Vec::new();
+    for point in sample_points(context.interval, context.seed) {
+        if !is_interior_coordinate(point, context.interval) {
+            continue;
+        }
+        let Some(expected_value) = expected_expression.evaluate_at(&context.variable, point) else {
+            continue;
+        };
+        let observed = match actual_expression.evaluate_at(&context.variable, point) {
+            Some(value) => ObservedValue::Finite(value),
+            None => ObservedValue::Undefined,
+        };
+        let matches = match observed {
+            ObservedValue::Finite(value) => within_tolerance(expected_value, value),
+            ObservedValue::Undefined => false,
+        };
+        if !matches {
+            return Ok(ExpressionVerdict::Different {
+                evidence: Counterexample {
+                    x: point,
+                    expected: expected_value,
+                    actual: observed,
+                },
+            });
+        }
+        push_distinct_coordinate(&mut valid_points, point);
+    }
+
+    let valid_points = valid_points.len();
+    if !has_sufficient_domain(valid_points) {
+        return Err(UnverifiedReason::InsufficientDomain { valid_points });
+    }
+    Ok(ExpressionVerdict::Equivalent {
         evidence: NumericEvidence { valid_points },
     })
 }
