@@ -6,6 +6,7 @@
 pub mod classify;
 pub mod config;
 pub mod db;
+pub mod diagnose;
 pub mod error;
 pub mod llm;
 pub mod mastery;
@@ -18,6 +19,10 @@ pub use config::{
     APP_DIR_NAME, DB_FILE_NAME, DB_PATH_ENV, resolve_database_path, resolve_database_path_from_env,
 };
 pub use db::{Database, DatabaseHealth, DatabaseOptions, SCHEMA_VERSION};
+pub use diagnose::{
+    ConceptGraph, Diagnosis, InconclusiveReason, MAX_DIAGNOSIS_PROBES, ProbeOutcome, ProbeRecord,
+    diagnose,
+};
 pub use error::{ConfigError, DbError, LlmError};
 pub use llm::{
     DEFAULT_MODEL, DIAGNOSTIC_PROMPT, GenerationRequest, GenerationResult, LlmClient, ModelInfo,
