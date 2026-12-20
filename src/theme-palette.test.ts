@@ -102,5 +102,7 @@ describe("Dusk palette acceptance", () => {
     expect(css).not.toMatch(/\.practice-(form|preview|result|exercise)[^{]*\{[^}]*background-image/s);
     expect(css).not.toMatch(/input[^{]*\{[^}]*background-image/s);
     expect(css).not.toMatch(/\.math-(text|block)[^{]*\{[^}]*background-image/s);
+    expect(css).toMatch(/\.practice-hero::before\s*\{[^}]*background-image/s);
+    expect(css).not.toMatch(/animation[^;]*(star|twinkle)/);
   });
 });

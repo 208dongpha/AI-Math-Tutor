@@ -14,6 +14,7 @@ import type {
   DatabaseHealth,
   GenerationResult,
   OllamaStatus,
+  PracticeExercise,
 } from "./types";
 
 vi.mock("@tauri-apps/api/core", () => ({
@@ -83,6 +84,22 @@ const successfulResult: GenerationResult = {
     totalMs: 1200,
     attempts: 1,
   },
+};
+
+const practiceExercise: PracticeExercise = {
+  id: "direct-square",
+  conceptId: "power-rule",
+  conceptName: "Power rule",
+  title: "Derivative of x squared",
+  prompt: "Find the derivative of f(x) = x^2.",
+  inputForm: "direct",
+  function: "x^2",
+  functionDisplay: "x ^ 2",
+  variable: "x",
+  outerVariable: null,
+  interval: { lower: -1.0, upper: 1.0 },
+  seed: 42,
+  allowedFunctions: ["sqrt", "sin", "cos", "tan", "exp", "ln"],
 };
 
 function setOsPreference(prefersLight: boolean) {
@@ -213,7 +230,7 @@ describe("App shell", () => {
     render(<App />);
 
     expect(
-      screen.getByRole("navigation", { name: "Foundation views" }),
+      screen.getByRole("navigation", { name: "Workspace views" }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("navigation", { name: "Quick navigation" }),
@@ -221,6 +238,45 @@ describe("App shell", () => {
     expect(
       screen.getByRole("button", { name: "Open navigation" }),
     ).toBeInTheDocument();
+    expect(
+      within(
+        screen.getByRole("navigation", { name: "Workspace views" }),
+      ).getByRole("button", { name: "Practice" }),
+    ).toBeInTheDocument();
+  });
+
+  it("opens the Practice view from the workspace navigation", async () => {
+    const user = userEvent.setup();
+    invokeMock.mockImplementation((command: string) => {
+      if (command === "get_database_health") {
+        return Promise.resolve(healthyDatabase) as never;
+      }
+      if (command === "get_ollama_status") {
+        return Promise.resolve(readyOllama) as never;
+      }
+      if (command === "list_practice_exercises") {
+        return Promise.resolve([practiceExercise]) as never;
+      }
+      return Promise.reject(new Error(`unexpected command: ${command}`)) as never;
+    });
+
+    render(<App />);
+    expect(await screen.findByText("Ready")).toBeInTheDocument();
+
+    const sidebar = screen.getByRole("complementary", {
+      name: "Workspace",
+    });
+    await user.click(
+      within(sidebar).getByRole("button", { name: "Practice" }),
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: "Practice" }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText("Derivative of x squared")).toBeInTheDocument();
+    expect(
+      within(sidebar).getByRole("button", { name: "Practice" }),
+    ).toHaveAttribute("aria-current", "page");
   });
 
   it("shows a loading state, then the measured diagnostic result", async () => {
