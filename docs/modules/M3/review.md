@@ -35,4 +35,4 @@ Executed on the reviewed tree:
 - `npm run build`
 - `npm test`: 71 passed in 8 files
 
-The native QA evidence is supplied by the Developer/QA report and was not re-enacted during this review. Windows pull-request CI is the remaining merge gate.
+The native QA evidence is supplied by the Developer/QA report and was not re-enacted during this review. Windows pull-request CI run [50611580350](https://github.com/208dongpha/AI-Math-Tutor/actions/runs/50611580350) passed on `7b32bfa`.
