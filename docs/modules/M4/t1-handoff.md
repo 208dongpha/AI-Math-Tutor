@@ -4,7 +4,8 @@ Date: 2026-12-20.
 Author: DeepSeek V4.1 Flash 1214 (OpenCode), Developer and QA.
 Branch: `feat/m4-learner-model`.
 Starting approval commit: `d204c40` (`docs(core): record m4 design approval`).
-Status: T1 complete and ready for Codex review; T2-T5 not started.
+Status: T1 complete; review finding M4-T1-R01 fixed and ready for Codex re-review; T2-T5 not started.
+Base for remediation: `9ebd240` (`docs(core): record m4 t1 review finding`).
 
 ## Scope completed
 
@@ -85,7 +86,42 @@ They now declare exercise-specific templates covering all four error IDs; for ex
   focused deterministic tests for graph coverage, invalid metadata/links, cycles,
   invalid error IDs/references/templates, duplicate normalized templates, required
   schema fields and M3 exercise preservation.
-- `docs/STATUS.md`, `docs/modules/M4/t1-handoff.md` — T1 handoff state and record.
+- `crates/tutor-core/src/practice.rs` (remediation) — `PracticeExercise.error_templates`
+  marked `#[serde(skip_serializing)]`; core field remains available for Rust-side
+  classification.
+- `src-tauri/src/commands.rs` (remediation) — boundary regression test
+  `practice_exercise_ui_payload_omits_internal_error_templates`.
+- `docs/STATUS.md`, `docs/modules/M4/t1-handoff.md` — T1 handoff, remediation state and
+  record.
+
+## M4-T1-R01 remediation (2026-12-20)
+
+Codex review record: [review-t1.md](review-t1.md) at base `9ebd240`.
+Finding M4-T1-R01 (major): `PracticeExercise.error_templates` serialized through the
+Tauri `list_practice_exercises` command into the React payload, exposing internal
+typical incorrect-answer patterns.
+
+Fix (smallest serialization change, no new UI DTO):
+
+- `PracticeExercise.error_templates` in `crates/tutor-core/src/practice.rs` now has
+  `#[serde(skip_serializing)]`. The public Rust field and core catalog still retain all
+  templates for classification; serialization of the exercise list (and attempt
+  snapshots) omits `errorTemplates` from the frontend payload. Templates and catalog
+  scope are otherwise unchanged.
+- Regression test `practice_exercise_ui_payload_omits_internal_error_templates` in
+  `src-tauri/src/commands.rs` serializes the real `list_practice_exercises()` result
+  with `serde_json`, confirms all four exercise payloads lack `errorTemplates` (and the
+  serialized payload text does not contain the key), and confirms
+  `built_in_catalog()` still has non-empty templates including `direct-square`'s E4
+  `power-rule` template `x`.
+
+Focused remediation tests (log `D:\DevTools\Logs\M4-t1-r01-focused-tests.txt`):
+
+```text
+cargo fmt --all -- --check                              exit 0 after formatting
+cargo test --locked -p ai-math-tutor-desktop            8 passed, 0 failed
+cargo test --locked -p tutor-core --test practice_catalog  9 passed, 0 failed
+```
 
 ## Tests and gates actually run
 
@@ -97,19 +133,19 @@ running 9 tests
 ... all 9 passed; 0 failed
 ```
 
-Full final workspace gates (log `D:\DevTools\Logs\M4-t1-final-gates-20261220.txt`):
+Full final workspace gates (log `D:\DevTools\Logs\M4-t1-r01-final-gates-20261220.txt`):
 
 ```text
 cargo fmt --all -- --check                                        exit 0
 cargo clippy --locked --workspace --all-targets -- -D warnings     exit 0
-cargo test --locked --workspace                                   exit 0, 97 tests passed
+cargo test --locked --workspace                                   exit 0, 98 tests passed
 npm run lint                                                      exit 0
 npm run typecheck                                                 exit 0
 npm run build                                                     exit 0 (chunk-size advisory only)
 npm test                                                          exit 0, 71 tests passed in 8 files
 ```
 
-Rust breakdown (97 total, 0 failed): desktop 7; `tutor-core` unit 29; `llm_mock` 21;
+Rust breakdown (98 total, 0 failed): desktop 8; `tutor-core` unit 29; `llm_mock` 21;
 `math_checker` 7; `math_decomposition` 9; `math_normalization` 8;
 `math_review_regressions` 2; `practice_catalog` 9; `practice_core` 5. Frontend remains
 71 tests in 8 files.

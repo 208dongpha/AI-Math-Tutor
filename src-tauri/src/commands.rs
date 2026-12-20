@@ -401,6 +401,42 @@ mod tests {
     }
 
     #[test]
+    fn practice_exercise_ui_payload_omits_internal_error_templates() {
+        let exercises = list_practice_exercises().expect("catalog command");
+        let payload = serde_json::to_value(&exercises).expect("serialize exercise payload");
+        let items = payload.as_array().expect("exercise payload array");
+        assert_eq!(items.len(), 4);
+        for item in items {
+            assert!(item.get("id").is_some());
+            assert!(
+                item.get("errorTemplates").is_none(),
+                "UI payload must not include errorTemplates for {}",
+                item["id"]
+            );
+        }
+        assert!(
+            !serde_json::to_string(&payload)
+                .expect("serialize payload text")
+                .contains("errorTemplates")
+        );
+
+        let catalog = built_in_catalog().expect("core catalog");
+        assert!(
+            catalog
+                .exercises()
+                .iter()
+                .all(|exercise| !exercise.error_templates.is_empty()),
+            "core catalog must retain templates for classification"
+        );
+        let direct = catalog.get("direct-square").expect("direct exercise");
+        assert!(
+            direct.error_templates.iter().any(|template| {
+                template.concept_id == "power-rule" && template.expression == "x"
+            })
+        );
+    }
+
+    #[test]
     fn practice_submission_commits_and_maps_storage_and_guard_errors() {
         let (_directory, path) = temporary_database_path();
         let catalog = built_in_catalog().expect("catalog");

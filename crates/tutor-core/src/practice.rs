@@ -176,7 +176,10 @@ pub struct PracticeExercise {
     pub seed: u64,
     /// Exercise-approved function subset.
     pub allowed_functions: Vec<String>,
-    /// Exercise-specific E1-E4 incorrect-answer templates.
+    /// Internal E1-E4 incorrect-answer templates for Rust-side classification.
+    ///
+    /// Never serialized into the frontend exercise payload.
+    #[serde(skip_serializing)]
     pub error_templates: Vec<ErrorTemplate>,
 }
 
