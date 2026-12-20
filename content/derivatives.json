@@ -1,10 +1,78 @@
 {
-  "version": 1,
+  "version": 2,
   "concepts": [
-    { "id": "power-rule", "name": "Power rule" },
-    { "id": "product-rule", "name": "Product rule" },
-    { "id": "quotient-rule", "name": "Quotient rule" },
-    { "id": "chain-rule", "name": "Chain rule" }
+    {
+      "id": "algebraic-manipulation",
+      "name": "Algebraic manipulation",
+      "prerequisites": [],
+      "keywords": ["exponents", "expanding", "factoring", "fractions"]
+    },
+    {
+      "id": "limits-and-continuity",
+      "name": "Limits and continuity",
+      "prerequisites": ["algebraic-manipulation"],
+      "keywords": ["limit", "continuity", "difference quotient"]
+    },
+    {
+      "id": "function-composition",
+      "name": "Function composition",
+      "prerequisites": ["algebraic-manipulation"],
+      "keywords": ["composition", "inner function", "outer function"]
+    },
+    {
+      "id": "derivative-definition",
+      "name": "Definition of the derivative",
+      "prerequisites": ["limits-and-continuity"],
+      "keywords": ["difference quotient", "tangent slope", "rate of change"]
+    },
+    {
+      "id": "power-rule",
+      "name": "Power rule",
+      "prerequisites": ["derivative-definition"],
+      "keywords": ["power rule", "exponent", "monomial"]
+    },
+    {
+      "id": "sum-and-constant-rules",
+      "name": "Sum and constant rules",
+      "prerequisites": ["power-rule"],
+      "keywords": ["sum rule", "constant multiple", "linearity"]
+    },
+    {
+      "id": "trigonometric-derivatives",
+      "name": "Trigonometric derivatives",
+      "prerequisites": ["derivative-definition", "limits-and-continuity"],
+      "keywords": ["sine", "cosine", "tangent", "trigonometric derivative"]
+    },
+    {
+      "id": "exponential-logarithmic-derivatives",
+      "name": "Exponential and logarithmic derivatives",
+      "prerequisites": ["derivative-definition", "limits-and-continuity"],
+      "keywords": ["exponential", "natural logarithm", "e", "ln"]
+    },
+    {
+      "id": "product-rule",
+      "name": "Product rule",
+      "prerequisites": ["power-rule", "sum-and-constant-rules"],
+      "keywords": ["product rule", "differentiate product", "two factors"]
+    },
+    {
+      "id": "quotient-rule",
+      "name": "Quotient rule",
+      "prerequisites": ["product-rule", "power-rule"],
+      "keywords": ["quotient rule", "numerator", "denominator", "differentiate quotient"]
+    },
+    {
+      "id": "chain-rule",
+      "name": "Chain rule",
+      "prerequisites": ["power-rule", "function-composition"],
+      "keywords": ["chain rule", "inner derivative", "composite function"]
+    },
+    {
+      "id": "implicit-differentiation",
+      "name": "Implicit differentiation",
+      "prerequisites": ["chain-rule", "product-rule"],
+      "keywords": ["implicit", "dy/dx", "related variables"]
+    }
   ],
   "exercises": [
     {
@@ -17,7 +85,11 @@
       "variable": "x",
       "interval": { "lower": -1.0, "upper": 1.0 },
       "seed": 42,
-      "allowedFunctions": ["sqrt", "sin", "cos", "tan", "exp", "ln"]
+      "allowedFunctions": ["sqrt", "sin", "cos", "tan", "exp", "ln"],
+      "errorTemplates": [
+        { "errorId": "E4", "conceptId": "power-rule", "expression": "x" },
+        { "errorId": "E4", "conceptId": "power-rule", "expression": "2*x^2" }
+      ]
     },
     {
       "id": "product-x-sin-x",
@@ -29,7 +101,13 @@
       "variable": "x",
       "interval": { "lower": -1.0, "upper": 1.0 },
       "seed": 42,
-      "allowedFunctions": ["sin", "cos"]
+      "allowedFunctions": ["sin", "cos"],
+      "errorTemplates": [
+        { "errorId": "E2", "conceptId": "product-rule", "expression": "cos(x)" },
+        { "errorId": "E2", "conceptId": "product-rule", "expression": "sin(x) + cos(x)" },
+        { "errorId": "E3", "conceptId": "trigonometric-derivatives", "expression": "sin(x) - x*cos(x)" },
+        { "errorId": "E4", "conceptId": "power-rule", "expression": "x*sin(x) + x^2*cos(x)" }
+      ]
     },
     {
       "id": "quotient-sin-x-over-x",
@@ -41,7 +119,13 @@
       "variable": "x",
       "interval": { "lower": 0.5, "upper": 2.0 },
       "seed": 42,
-      "allowedFunctions": ["sin", "cos"]
+      "allowedFunctions": ["sin", "cos"],
+      "errorTemplates": [
+        { "errorId": "E2", "conceptId": "quotient-rule", "expression": "(cos(x)*x + sin(x))/x^2" },
+        { "errorId": "E2", "conceptId": "quotient-rule", "expression": "cos(x)" },
+        { "errorId": "E3", "conceptId": "trigonometric-derivatives", "expression": "(-cos(x)*x - sin(x))/x^2" },
+        { "errorId": "E4", "conceptId": "power-rule", "expression": "(cos(x)*x - sin(x)*x)/x^2" }
+      ]
     },
     {
       "id": "composition-sin-x-squared",
@@ -54,7 +138,12 @@
       "outerVariable": "t",
       "interval": { "lower": -1.0, "upper": 1.0 },
       "seed": 42,
-      "allowedFunctions": ["sin", "cos"]
+      "allowedFunctions": ["sin", "cos"],
+      "errorTemplates": [
+        { "errorId": "E1", "conceptId": "chain-rule", "expression": "cos(x^2)" },
+        { "errorId": "E3", "conceptId": "trigonometric-derivatives", "expression": "-cos(x^2)*2*x" },
+        { "errorId": "E4", "conceptId": "power-rule", "expression": "cos(x^2)*x" }
+      ]
     }
   ]
 }

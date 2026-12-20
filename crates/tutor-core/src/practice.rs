@@ -4,7 +4,7 @@
 //! to the M2 numerical checker, and one committed SQLite row records each
 //! submission.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
@@ -22,7 +22,7 @@ use crate::math::{
 /// Built-in reviewed exercise catalog bundled into the core library.
 const BUILTIN_CATALOG_JSON: &str = include_str!("../../../content/derivatives.json");
 /// Catalog schema version understood by this build.
-const SUPPORTED_CATALOG_VERSION: u32 = 1;
+const SUPPORTED_CATALOG_VERSION: u32 = 2;
 
 /// Supported practice input forms.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -65,7 +65,62 @@ impl From<PracticeInterval> for Interval {
     }
 }
 
-/// A reviewed concept declaration.
+/// Stable E1-E4 error hypothesis identifiers from the specification.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum ErrorId {
+    /// Missing the inner-function derivative (chain rule).
+    #[serde(rename = "E1")]
+    E1,
+    /// Incorrect product or quotient rule.
+    #[serde(rename = "E2")]
+    E2,
+    /// Incorrect sign in a trigonometric derivative.
+    #[serde(rename = "E3")]
+    E3,
+    /// Incorrect power rule.
+    #[serde(rename = "E4")]
+    E4,
+}
+
+impl ErrorId {
+    /// Parses one stable `E1`..`E4` identifier.
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "E1" => Some(Self::E1),
+            "E2" => Some(Self::E2),
+            "E3" => Some(Self::E3),
+            "E4" => Some(Self::E4),
+            _ => None,
+        }
+    }
+
+    /// Stable identifier stored in content and hypotheses.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::E1 => "E1",
+            Self::E2 => "E2",
+            Self::E3 => "E3",
+            Self::E4 => "E4",
+        }
+    }
+
+    /// Concept IDs this error may implicate, matching the specification table.
+    pub fn accepted_concepts(self) -> &'static [&'static str] {
+        match self {
+            Self::E1 => &["chain-rule"],
+            Self::E2 => &["product-rule", "quotient-rule"],
+            Self::E3 => &["trigonometric-derivatives"],
+            Self::E4 => &["power-rule"],
+        }
+    }
+
+    /// Whether a concept is a valid hypothesis target for this error.
+    pub fn accepts_concept(self, concept_id: &str) -> bool {
+        self.accepted_concepts().contains(&concept_id)
+    }
+}
+
+/// A reviewed concept declaration with prerequisite and retrieval metadata.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Concept {
@@ -73,6 +128,22 @@ pub struct Concept {
     pub id: String,
     /// English concept name.
     pub name: String,
+    /// Direct prerequisite concept IDs in content order.
+    pub prerequisites: Vec<String>,
+    /// Retrieval keywords for this concept.
+    pub keywords: Vec<String>,
+}
+
+/// One exercise-specific typical incorrect-answer template.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ErrorTemplate {
+    /// E1-E4 error hypothesis supported by this template.
+    pub error_id: ErrorId,
+    /// Concept implicated when a learner response matches this template.
+    pub concept_id: String,
+    /// Validated canonical expression text for numerical comparison.
+    pub expression: String,
 }
 
 /// A validated practice exercise served to the UI.
@@ -81,7 +152,7 @@ pub struct Concept {
 pub struct PracticeExercise {
     /// Stable exercise identifier.
     pub id: String,
-    /// Stable concept identifier.
+    /// Stable concept identifier; the single skill measured by this exercise.
     pub concept_id: String,
     /// Resolved concept name.
     pub concept_name: String,
@@ -105,6 +176,8 @@ pub struct PracticeExercise {
     pub seed: u64,
     /// Exercise-approved function subset.
     pub allowed_functions: Vec<String>,
+    /// Exercise-specific E1-E4 incorrect-answer templates.
+    pub error_templates: Vec<ErrorTemplate>,
 }
 
 /// Validated ordered catalog of concepts and exercises.
@@ -175,6 +248,44 @@ pub enum CatalogError {
     /// Duplicate exercise ID.
     #[error("duplicate exercise id: {0}")]
     DuplicateExerciseId(String),
+    /// Invalid concept metadata.
+    #[error("concept {concept_id} is invalid: {message}")]
+    InvalidConcept {
+        /// Concept ID.
+        concept_id: String,
+        /// Clear reason for the failure.
+        message: String,
+    },
+    /// Concept repeats one direct prerequisite.
+    #[error("concept {concept_id} repeats prerequisite {prerequisite_id}")]
+    DuplicatePrerequisite {
+        /// Concept declaring the duplicate.
+        concept_id: String,
+        /// Repeated prerequisite ID.
+        prerequisite_id: String,
+    },
+    /// Concept references a prerequisite not declared in the catalog.
+    #[error("concept {concept_id} references unknown prerequisite {prerequisite_id}")]
+    UnknownPrerequisite {
+        /// Concept declaring the reference.
+        concept_id: String,
+        /// Missing prerequisite ID.
+        prerequisite_id: String,
+    },
+    /// Concept repeats a retrieval keyword.
+    #[error("concept {concept_id} repeats keyword {keyword}")]
+    DuplicateKeyword {
+        /// Concept declaring the duplicate.
+        concept_id: String,
+        /// Repeated keyword.
+        keyword: String,
+    },
+    /// Concept prerequisites contain a directed cycle.
+    #[error("prerequisite cycle: {}", cycle.join(" -> "))]
+    PrerequisiteCycle {
+        /// Cycle path with the repeated starting concept at the end.
+        cycle: Vec<String>,
+    },
     /// Exercise references a concept not declared in the catalog.
     #[error("exercise {exercise_id} references unknown concept {concept_id}")]
     UnknownConcept {
@@ -182,6 +293,60 @@ pub enum CatalogError {
         exercise_id: String,
         /// Missing concept ID.
         concept_id: String,
+    },
+    /// Exercise error template uses an identifier outside E1-E4.
+    #[error("exercise {exercise_id} uses invalid error id {error_id}")]
+    InvalidErrorId {
+        /// Exercise declaring the template.
+        exercise_id: String,
+        /// Rejected error ID.
+        error_id: String,
+    },
+    /// Error template references a concept not declared in the catalog.
+    #[error(
+        "exercise {exercise_id} error template {error_id} references unknown concept {concept_id}"
+    )]
+    UnknownTemplateConcept {
+        /// Exercise declaring the template.
+        exercise_id: String,
+        /// E1-E4 error ID.
+        error_id: String,
+        /// Missing concept ID.
+        concept_id: String,
+    },
+    /// Error template links an error ID to a concept that does not match its specification category.
+    #[error("exercise {exercise_id} error template {error_id} cannot target concept {concept_id}")]
+    MismatchedErrorConcept {
+        /// Exercise declaring the template.
+        exercise_id: String,
+        /// E1-E4 error ID.
+        error_id: String,
+        /// Disallowed concept ID.
+        concept_id: String,
+    },
+    /// Error template expression failed normalization and grammar validation.
+    #[error("exercise {exercise_id} error template {error_id} is invalid: {message}")]
+    InvalidErrorTemplate {
+        /// Exercise ID.
+        exercise_id: String,
+        /// E1-E4 error ID.
+        error_id: String,
+        /// Clear reason for the failure.
+        message: String,
+    },
+    /// Exercise repeats the same normalized template link.
+    #[error(
+        "exercise {exercise_id} repeats error template {error_id} for concept {concept_id}: {expression}"
+    )]
+    DuplicateErrorTemplate {
+        /// Exercise declaring the duplicate.
+        exercise_id: String,
+        /// E1-E4 error ID.
+        error_id: String,
+        /// Target concept ID.
+        concept_id: String,
+        /// Normalized repeated expression.
+        expression: String,
     },
     /// Exercise declares an unsupported function.
     #[error("exercise {exercise_id} uses unknown function {function}")]
@@ -225,9 +390,20 @@ struct RawCatalog {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct RawConcept {
     id: String,
     name: String,
+    prerequisites: Vec<String>,
+    keywords: Vec<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawErrorTemplate {
+    error_id: String,
+    concept_id: String,
+    expression: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -245,6 +421,7 @@ struct RawExercise {
     interval: PracticeInterval,
     seed: u64,
     allowed_functions: Vec<String>,
+    error_templates: Vec<RawErrorTemplate>,
 }
 
 /// Parses and validates the bundled local exercise catalog.
@@ -276,20 +453,49 @@ pub fn parse_catalog(json: &str) -> Result<ExerciseCatalog, CatalogError> {
             });
         }
         if raw_concept.name.trim().is_empty() {
-            return Err(CatalogError::InvalidExercise {
-                exercise_id: raw_concept.id.clone(),
+            return Err(CatalogError::InvalidConcept {
+                concept_id: raw_concept.id,
                 message: "concept name is empty".to_string(),
             });
         }
         if concept_names.contains_key(&raw_concept.id) {
             return Err(CatalogError::DuplicateConceptId(raw_concept.id));
         }
+        if raw_concept.keywords.is_empty() {
+            return Err(CatalogError::InvalidConcept {
+                concept_id: raw_concept.id,
+                message: "at least one keyword is required".to_string(),
+            });
+        }
+        let mut seen_keywords = BTreeSet::new();
+        let mut keywords = Vec::with_capacity(raw_concept.keywords.len());
+        for raw_keyword in raw_concept.keywords {
+            let keyword = raw_keyword.trim().to_string();
+            if keyword.is_empty() {
+                return Err(CatalogError::InvalidConcept {
+                    concept_id: raw_concept.id,
+                    message: "keyword is empty".to_string(),
+                });
+            }
+            if !seen_keywords.insert(keyword.to_ascii_lowercase()) {
+                return Err(CatalogError::DuplicateKeyword {
+                    concept_id: raw_concept.id,
+                    keyword,
+                });
+            }
+            keywords.push(keyword);
+        }
         concept_names.insert(raw_concept.id.clone(), raw_concept.name.clone());
         concepts.push(Concept {
             id: raw_concept.id,
             name: raw_concept.name,
+            prerequisites: raw_concept.prerequisites,
+            keywords,
         });
     }
+
+    validate_concept_prerequisites(&concepts, &concept_names)?;
+    validate_prerequisite_cycles(&concepts)?;
 
     let mut exercises = Vec::with_capacity(raw.exercises.len());
     let mut seen_exercises = BTreeMap::new();
@@ -305,6 +511,83 @@ pub fn parse_catalog(json: &str) -> Result<ExerciseCatalog, CatalogError> {
         concepts,
         exercises,
     })
+}
+
+fn validate_concept_prerequisites(
+    concepts: &[Concept],
+    concept_names: &BTreeMap<String, String>,
+) -> Result<(), CatalogError> {
+    for concept in concepts {
+        let mut seen = BTreeSet::new();
+        for prerequisite in &concept.prerequisites {
+            if !seen.insert(prerequisite.as_str()) {
+                return Err(CatalogError::DuplicatePrerequisite {
+                    concept_id: concept.id.clone(),
+                    prerequisite_id: prerequisite.clone(),
+                });
+            }
+            if !concept_names.contains_key(prerequisite) {
+                return Err(CatalogError::UnknownPrerequisite {
+                    concept_id: concept.id.clone(),
+                    prerequisite_id: prerequisite.clone(),
+                });
+            }
+        }
+    }
+    Ok(())
+}
+
+fn validate_prerequisite_cycles(concepts: &[Concept]) -> Result<(), CatalogError> {
+    let index_by_id: BTreeMap<&str, usize> = concepts
+        .iter()
+        .enumerate()
+        .map(|(index, concept)| (concept.id.as_str(), index))
+        .collect();
+    let mut state = vec![0u8; concepts.len()];
+    let mut path = Vec::new();
+    for index in 0..concepts.len() {
+        if state[index] == 0 {
+            visit_prerequisite(index, concepts, &index_by_id, &mut state, &mut path)?;
+        }
+    }
+    Ok(())
+}
+
+fn visit_prerequisite(
+    index: usize,
+    concepts: &[Concept],
+    index_by_id: &BTreeMap<&str, usize>,
+    state: &mut [u8],
+    path: &mut Vec<usize>,
+) -> Result<(), CatalogError> {
+    state[index] = 1;
+    path.push(index);
+    let concept = &concepts[index];
+    for prerequisite in &concept.prerequisites {
+        let next = index_by_id
+            .get(prerequisite.as_str())
+            .copied()
+            .ok_or_else(|| CatalogError::UnknownPrerequisite {
+                concept_id: concept.id.clone(),
+                prerequisite_id: prerequisite.clone(),
+            })?;
+        match state[next] {
+            0 => visit_prerequisite(next, concepts, index_by_id, state, path)?,
+            1 => {
+                let start = path.iter().position(|&entry| entry == next).unwrap_or(0);
+                let mut cycle: Vec<String> = path[start..]
+                    .iter()
+                    .map(|&entry| concepts[entry].id.clone())
+                    .collect();
+                cycle.push(concepts[next].id.clone());
+                return Err(CatalogError::PrerequisiteCycle { cycle });
+            }
+            _ => {}
+        }
+    }
+    path.pop();
+    state[index] = 2;
+    Ok(())
 }
 
 fn validate_exercise(
@@ -406,6 +689,63 @@ fn validate_exercise(
         }
     }
 
+    if raw.error_templates.is_empty() {
+        return Err(CatalogError::InvalidExercise {
+            exercise_id: raw.id.clone(),
+            message: "at least one error template is required".to_string(),
+        });
+    }
+    let mut error_templates = Vec::with_capacity(raw.error_templates.len());
+    let mut seen_templates = BTreeSet::new();
+    for raw_template in raw.error_templates {
+        let error_id =
+            ErrorId::parse(&raw_template.error_id).ok_or_else(|| CatalogError::InvalidErrorId {
+                exercise_id: raw.id.clone(),
+                error_id: raw_template.error_id.clone(),
+            })?;
+        if !concept_names.contains_key(&raw_template.concept_id) {
+            return Err(CatalogError::UnknownTemplateConcept {
+                exercise_id: raw.id.clone(),
+                error_id: error_id.as_str().to_string(),
+                concept_id: raw_template.concept_id,
+            });
+        }
+        if !error_id.accepts_concept(&raw_template.concept_id) {
+            return Err(CatalogError::MismatchedErrorConcept {
+                exercise_id: raw.id.clone(),
+                error_id: error_id.as_str().to_string(),
+                concept_id: raw_template.concept_id,
+            });
+        }
+        let normalized =
+            normalize_expression(&raw_template.expression, &grammar).map_err(|error| {
+                CatalogError::InvalidErrorTemplate {
+                    exercise_id: raw.id.clone(),
+                    error_id: error_id.as_str().to_string(),
+                    message: format!("invalid template expression: {error}"),
+                }
+            })?;
+        let expression = normalized.into_string();
+        let duplicate_key = (
+            error_id,
+            raw_template.concept_id.clone(),
+            expression.clone(),
+        );
+        if !seen_templates.insert(duplicate_key) {
+            return Err(CatalogError::DuplicateErrorTemplate {
+                exercise_id: raw.id.clone(),
+                error_id: error_id.as_str().to_string(),
+                concept_id: raw_template.concept_id,
+                expression,
+            });
+        }
+        error_templates.push(ErrorTemplate {
+            error_id,
+            concept_id: raw_template.concept_id,
+            expression,
+        });
+    }
+
     Ok(PracticeExercise {
         id: raw.id,
         concept_id: raw.concept_id,
@@ -420,6 +760,7 @@ fn validate_exercise(
         interval: raw.interval,
         seed: raw.seed,
         allowed_functions: raw.allowed_functions,
+        error_templates,
     })
 }
 

@@ -1,5 +1,5 @@
 Module: M4
 State: BUILD
-Next actor: DeepSeek, Developer, implement M4 T1
+Next actor: Codex, Architect and Reviewer, review the T1 handoff and coordinate T2
 Branch: feat/m4-learner-model
-Notes: Owner approved the M4 design on 2026-12-20. DeepSeek may begin T1 on this branch. M3 is merged at f88eed3 and released as tag m3.
+Notes: T1 derivative schema extension and prerequisite graph validation are complete on 2026-12-20 (see docs/modules/M4/t1-handoff.md); full workspace gates pass. Next task after review: T2 BKT calculation and atomic attempt/mastery/event persistence. M4 is not DONE.
