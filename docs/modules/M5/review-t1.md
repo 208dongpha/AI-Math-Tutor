@@ -15,3 +15,13 @@ Require variable-free numeric expressions for scalar questions (limits, point ev
 For `derivative-definition-linear-quotient`, submit `(3*(2+h)+1-7)/h`. This equals 3 over the declared nonzero domain. The prompt uses h but the configured variable is x, so the grammar rejects h. Align the grammar with the question and cover both the equivalent quotient and a wrong expression. This is a formula simplification exercise.
 
 The 24 prompts and parallel example answers were checked against their mathematics. Selection uses inclusive mastery and stable ties. Existing tests do not cover these two cases. Return both red and green evidence for independent review.
+
+## Re-review at 7f5ccb1
+
+R01 and R02 closed. The six scalar cases reject variable expressions and retain numeric arithmetic. The difference quotient now accepts h and rejects the incorrect expression. Independent workspace tests, fmt, Clippy, frontend lint, typecheck and build exited 0.
+
+### M5-T1-R03 — major, open
+
+Introduced in `c60c020`. Submit `x` to `composition-evaluate-at-point` or `implicit-circle-slope`. Expected field guidance without an answer. Actual feedback in `scalar_variable_unverified` at tutor.rs:1047 offers `19.0` and `-6/8`. The scalar regression at tutor_content.rs:872–873 explicitly verifies those values for these respective items. This exposes correct answers before a scored attempt.
+
+Remove numeric examples from the guidance. Keep Unverified, the answer field and clear instructions. Cover both disclosures with a failing regression first. No change to accepted arithmetic is needed.
