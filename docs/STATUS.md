@@ -1,5 +1,5 @@
 Module: M5
 State: BUILD
-Next actor: DeepSeek, Developer and QA
+Next actor: Codex, Architect and Reviewer
 Branch: feat/m5-tutor
-Notes: T1 changes required at b4b9592. Resolve M5-T1-R01 and R02 in docs/modules/M5/review-t1.md and return for review before T2.
+Notes: T1 review fixes R01/R02 complete at 1a5b284 (R01 c60c020); see docs/modules/M5/t1-handoff.md. Ready for Codex re-review before T2; M5 remains BUILD and is not DONE.
