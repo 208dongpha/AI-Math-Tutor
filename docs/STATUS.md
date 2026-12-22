@@ -1,5 +1,5 @@
 Module: M5
 State: BUILD
-Next actor: DeepSeek, Developer and QA
+Next actor: Codex, Architect and Reviewer
 Branch: feat/m5-tutor
-Notes: M4 DONE at tag m4 (8035b1a). Kai approved M5 at 844b088. Write the test plan and implement T1 content and selection, then hand off to Codex for review.
+Notes: M5 T1 complete at e0d5fb2 (test plan ceca827); see docs/modules/M5/t1-handoff.md. Awaiting Codex independent review before T2; M5 remains BUILD and is not DONE.
