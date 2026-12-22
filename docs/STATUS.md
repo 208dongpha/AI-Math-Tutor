@@ -1,5 +1,5 @@
 Module: M5
-State: DESIGN_APPROVAL
-Next actor: Kai, Owner and Tech Lead
+State: BUILD
+Next actor: DeepSeek, Developer and QA
 Branch: feat/m5-tutor
-Notes: M4 DONE at tag m4 (8035b1a), PR #3 CI passed and main built locally. Review docs/modules/M5/design.md before BUILD.
+Notes: M4 DONE at tag m4 (8035b1a). Kai approved M5 at 844b088. Write the test plan and implement T1 content and selection, then hand off to Codex for review.
