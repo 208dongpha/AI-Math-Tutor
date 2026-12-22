@@ -327,12 +327,14 @@ fn expression_items_use_declared_safe_domains_and_equivalence() {
             TutorGrading::Expression {
                 target,
                 variable,
+                scalar,
                 domain,
                 seed,
                 allowed_functions,
             } => {
                 assert_eq!(target.replace(' ', ""), expected_target);
                 assert_eq!(variable, "x");
+                assert!(*scalar);
                 assert_eq!(
                     *domain,
                     tutor_core::practice::PracticeInterval {
@@ -775,4 +777,106 @@ fn rejects_invalid_grading_definitions() {
         Err(TutorContentError::InvalidGrading { item_id, message })
             if item_id == "power-cube" && message.contains("not sufficiently defined")
     ));
+}
+
+#[test]
+fn scalar_flags_cover_scalar_questions_and_invalid_scalar_content_is_rejected() {
+    let catalog = built_in_tutor_catalog().expect("built-in tutor catalog");
+    let mut scalar_ids = Vec::new();
+    let mut formula_ids = Vec::new();
+    for item in catalog.items() {
+        if let TutorGrading::Expression { scalar, .. } = &item.grading {
+            if *scalar {
+                scalar_ids.push(item.id.as_str());
+            } else {
+                formula_ids.push(item.id.as_str());
+            }
+        }
+    }
+    assert_eq!(
+        scalar_ids,
+        [
+            "limit-removable-hole",
+            "limit-infinity-rational",
+            "composition-evaluate-at-point",
+            "derivative-definition-tangent-slope",
+            "implicit-circle-slope",
+            "implicit-product-slope",
+        ]
+    );
+    assert_eq!(
+        formula_ids,
+        [
+            "algebra-expand-square",
+            "algebra-factor-difference",
+            "composition-build-formula",
+            "derivative-definition-linear-quotient",
+        ]
+    );
+
+    let mut value = tutor_value();
+    item_mut(&mut value, "limit-infinity-rational")["grading"]
+        .as_object_mut()
+        .expect("expression grading")
+        .remove("scalar");
+    assert!(matches!(
+        parse_value(&value),
+        Err(TutorContentError::InvalidJson(_))
+    ));
+
+    let mut value = tutor_value();
+    item_mut(&mut value, "limit-removable-hole")["grading"]["target"] = json!("x + 4");
+    assert!(matches!(
+        parse_value(&value),
+        Err(TutorContentError::InvalidGrading { item_id, message })
+            if item_id == "limit-removable-hole"
+                && message.contains("scalar target must be variable-free")
+    ));
+}
+
+#[test]
+fn scalar_items_reject_variable_expressions_that_are_numerically_close() {
+    let catalog = built_in_tutor_catalog().expect("built-in tutor catalog");
+    let scalar_cases = [
+        ("limit-removable-hole", "4 + x/10000000"),
+        ("limit-infinity-rational", "3 + x/10000000"),
+        ("composition-evaluate-at-point", "19 + x/10000000"),
+        ("derivative-definition-tangent-slope", "6 + x/10000000"),
+        ("implicit-circle-slope", "-3/4 + x/10000000"),
+        ("implicit-product-slope", "-3/2 + x/10000000"),
+    ];
+    for (item_id, sneaky) in scalar_cases {
+        let verdict = grade_tutor_answer(&catalog, item_id, &answer(sneaky))
+            .unwrap_or_else(|error| panic!("{item_id} grading failed: {error}"));
+        match verdict {
+            PracticeVerdict::Unverified { field, message, .. } => {
+                assert_eq!(
+                    field.as_deref(),
+                    Some("answer"),
+                    "{item_id} must identify the answer field"
+                );
+                let lower = message.to_ascii_lowercase();
+                assert!(
+                    lower.contains("numeric") && lower.contains("variable"),
+                    "{item_id} needs actionable scalar feedback, got {message:?}"
+                );
+            }
+            other => {
+                panic!("{item_id} must not verify variable expression {sneaky}, got {other:?}")
+            }
+        }
+    }
+
+    for (item_id, numeric) in [
+        ("limit-infinity-rational", "6/2"),
+        ("composition-evaluate-at-point", "19.0"),
+        ("implicit-circle-slope", "-6/8"),
+    ] {
+        let verdict = grade_tutor_answer(&catalog, item_id, &answer(numeric))
+            .unwrap_or_else(|error| panic!("{item_id} numeric grading failed: {error}"));
+        assert!(
+            matches!(verdict, PracticeVerdict::Verified { .. }),
+            "{item_id} must accept variable-free arithmetic {numeric}, got {verdict:?}"
+        );
+    }
 }

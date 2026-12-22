@@ -13,8 +13,8 @@ use thiserror::Error;
 use crate::mastery::BktParameters;
 use crate::math::{
     Decomposition, DecompositionVerdict, DerivativeVerdict, ExpressionGrammar, ExpressionVerdict,
-    Interval, MathContext, SUPPORTED_FUNCTIONS, UnverifiedReason, check_decomposition,
-    check_derivative, check_expression_equivalence, normalize_expression,
+    Interval, MathContext, MathInputError, SUPPORTED_FUNCTIONS, UnverifiedReason,
+    check_decomposition, check_derivative, check_expression_equivalence, normalize_expression,
 };
 use crate::practice::{
     Concept, ExerciseCatalog, InputForm, PracticeAnswers, PracticeInterval, PracticeVerdict,
@@ -78,6 +78,8 @@ pub enum TutorGrading {
         target: String,
         /// Exercise variable.
         variable: String,
+        /// Whether the answer must be a variable-free numeric expression.
+        scalar: bool,
         /// Finite declared domain for comparing expressions.
         domain: PracticeInterval,
         /// Deterministic sampling seed.
@@ -325,6 +327,7 @@ enum RawTutorGrading {
     Expression {
         target: String,
         variable: String,
+        scalar: bool,
         domain: PracticeInterval,
         seed: u64,
         allowed_functions: Vec<String>,
@@ -470,6 +473,21 @@ fn is_valid_stable_id(id: &str) -> bool {
             || character == '-'
             || character == '_'
     })
+}
+
+fn normalized_uses_variable(normalized: &str, variable: &str) -> bool {
+    let mut identifier = String::new();
+    for character in normalized.chars() {
+        if character.is_ascii_alphanumeric() || character == '_' {
+            identifier.push(character);
+        } else {
+            if identifier == variable {
+                return true;
+            }
+            identifier.clear();
+        }
+    }
+    identifier == variable
 }
 
 fn validate_allowed_functions(
@@ -620,6 +638,7 @@ fn validate_grading(
         RawTutorGrading::Expression {
             target,
             variable,
+            scalar,
             domain,
             seed,
             allowed_functions,
@@ -633,6 +652,12 @@ fn validate_grading(
                     message: format!("invalid target: {error}"),
                 }
             })?;
+            if scalar && normalized_uses_variable(normalized_target.as_str(), &variable) {
+                return Err(TutorContentError::InvalidGrading {
+                    item_id: item_id.to_string(),
+                    message: "scalar target must be variable-free".to_string(),
+                });
+            }
             validate_interval(item_id, "domain", domain)?;
             let context = MathContext::new(
                 variable.clone(),
@@ -644,6 +669,7 @@ fn validate_grading(
             Ok(TutorGrading::Expression {
                 target: normalized_target.into_string(),
                 variable,
+                scalar,
                 domain,
                 seed,
                 allowed_functions,
@@ -1012,6 +1038,17 @@ fn from_decomposition_verdict(
     }
 }
 
+fn scalar_variable_unverified(variable: &str) -> PracticeVerdict {
+    PracticeVerdict::Unverified {
+        stage: None,
+        reason: UnverifiedReason::Input(MathInputError::UnsupportedSymbol(variable.to_string())),
+        field: Some("answer".to_string()),
+        message: format!(
+            "This question expects a single number. Enter a numeric expression without variables (remove {variable}); for example -6/8 or 19.0."
+        ),
+    }
+}
+
 fn from_expression_verdict(
     verdict: ExpressionVerdict,
     invalid_field: Option<String>,
@@ -1132,6 +1169,7 @@ pub fn grade_tutor_answer(
         TutorGrading::Expression {
             target,
             variable,
+            scalar,
             domain,
             seed,
             allowed_functions,
@@ -1142,8 +1180,15 @@ pub fn grade_tutor_answer(
                 Interval::new(domain.lower, domain.upper),
                 *seed,
             );
+            let raw_answer = answer("answer");
+            if *scalar
+                && normalize_expression(raw_answer, &context.grammar())
+                    .is_ok_and(|normalized| normalized_uses_variable(normalized.as_str(), variable))
+            {
+                return Ok(scalar_variable_unverified(variable));
+            }
             Ok(from_expression_verdict(
-                check_expression_equivalence(target, answer("answer"), &context),
+                check_expression_equivalence(target, raw_answer, &context),
                 invalid_field,
             ))
         }
