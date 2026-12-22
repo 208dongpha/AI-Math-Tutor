@@ -13,6 +13,7 @@ pub mod mastery;
 pub mod math;
 pub mod metrics;
 pub mod practice;
+pub mod tutor;
 
 pub use classify::{ErrorHypothesis, classify_error, serialize_hypothesis_ids};
 pub use config::{
@@ -47,6 +48,12 @@ pub use practice::{
     PracticeSubmission, PracticeVerdict, built_in_catalog, display_math_from_normalized,
     parse_catalog, preview_practice_answer, submit_practice_answer,
     submit_practice_answer_with_hint, unverified_reason_message,
+};
+pub use tutor::{
+    MIN_ITEMS_PER_SKILL, SUPPORTED_TUTOR_CATALOG_VERSION, TutorAnswers, TutorCatalog,
+    TutorContentError, TutorGrading, TutorGradingError, TutorHints, TutorItem, TutorItemSummary,
+    TutorSelection, TutorSelectionError, WorkedExample, built_in_tutor_catalog, grade_tutor_answer,
+    parse_tutor_catalog, select_next_tutor_item,
 };
 
 /// Version reported by the crate manifest.

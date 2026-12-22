@@ -1,0 +1,817 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "algebra-expand-square",
+      "conceptId": "algebraic-manipulation",
+      "title": "Expand a binomial square",
+      "prompt": "Simplify (x + 2)^2.",
+      "grading": {
+        "kind": "expression",
+        "target": "x^2 + 4*x + 4",
+        "variable": "x",
+        "domain": {
+          "lower": -1.0,
+          "upper": 1.0
+        },
+        "seed": 42,
+        "allowedFunctions": []
+      },
+      "hints": {
+        "guidingQuestion": "How do you expand (a + b)^2 without dropping the middle term?",
+        "ruleReminder": "Use (a + b)^2 = a^2 + 2ab + b^2, then combine like terms."
+      },
+      "workedExample": {
+        "title": "Worked example: expand (x + 5)^2",
+        "prompt": "Simplify (x + 5)^2.",
+        "steps": [
+          "Write the square as (x + 5)(x + 5).",
+          "Multiply: x^2 + 5x + 5x + 25.",
+          "Combine like terms: x^2 + 10x + 25."
+        ],
+        "answer": "x^2 + 10*x + 25"
+      }
+    },
+    {
+      "id": "algebra-factor-difference",
+      "conceptId": "algebraic-manipulation",
+      "title": "Simplify a difference of squares quotient",
+      "prompt": "Simplify (x^2 - 9)/(x - 3) for x not equal to 3.",
+      "grading": {
+        "kind": "expression",
+        "target": "x + 3",
+        "variable": "x",
+        "domain": {
+          "lower": 1.0,
+          "upper": 2.0
+        },
+        "seed": 42,
+        "allowedFunctions": []
+      },
+      "hints": {
+        "guidingQuestion": "What factorization turns x^2 - 9 into a difference of squares?",
+        "ruleReminder": "Use x^2 - a^2 = (x - a)(x + a), then cancel the common factor x - 3 for x not equal to 3."
+      },
+      "workedExample": {
+        "title": "Worked example: simplify (x^2 - 16)/(x - 4)",
+        "prompt": "Simplify (x^2 - 16)/(x - 4) for x not equal to 4.",
+        "steps": [
+          "Factor x^2 - 16 as (x - 4)(x + 4).",
+          "Cancel the common factor x - 4 for x not equal to 4.",
+          "Write the simplified expression x + 4."
+        ],
+        "answer": "x + 4"
+      }
+    },
+    {
+      "id": "limit-removable-hole",
+      "conceptId": "limits-and-continuity",
+      "title": "Limit at a removable hole",
+      "prompt": "Evaluate the limit as x approaches 2 of (x^2 - 4)/(x - 2).",
+      "grading": {
+        "kind": "expression",
+        "target": "4",
+        "variable": "x",
+        "domain": {
+          "lower": 3.0,
+          "upper": 4.0
+        },
+        "seed": 42,
+        "allowedFunctions": []
+      },
+      "hints": {
+        "guidingQuestion": "What happens after you factor x^2 - 4 and cancel x - 2 for x not equal to 2?",
+        "ruleReminder": "Simplify the rational expression algebraically first, then substitute the limiting x-value into the simplified expression."
+      },
+      "workedExample": {
+        "title": "Worked example: limit at a removable hole",
+        "prompt": "Evaluate the limit as x approaches 3 of (x^2 - 9)/(x - 3).",
+        "steps": [
+          "Factor x^2 - 9 as (x - 3)(x + 3).",
+          "For x not equal to 3, cancel x - 3 to obtain x + 3.",
+          "Substitute x = 3 into x + 3 to get 6."
+        ],
+        "answer": "6"
+      }
+    },
+    {
+      "id": "limit-infinity-rational",
+      "conceptId": "limits-and-continuity",
+      "title": "Limit of a rational expression at infinity",
+      "prompt": "Evaluate the limit as x approaches infinity of (3*x^2 + 2)/(x^2 - 1).",
+      "grading": {
+        "kind": "expression",
+        "target": "3",
+        "variable": "x",
+        "domain": {
+          "lower": 2.0,
+          "upper": 3.0
+        },
+        "seed": 42,
+        "allowedFunctions": []
+      },
+      "hints": {
+        "guidingQuestion": "Compare the highest power of x in the numerator and denominator.",
+        "ruleReminder": "Divide numerator and denominator by the highest power of x; lower-order terms tend to zero as x approaches infinity."
+      },
+      "workedExample": {
+        "title": "Worked example: rational limit at infinity",
+        "prompt": "Evaluate the limit as x approaches infinity of (5*x^2 + 1)/(x^2 + 4).",
+        "steps": [
+          "Divide every term by x^2 to get (5 + 1/x^2)/(1 + 4/x^2).",
+          "As x approaches infinity, 1/x^2 and 4/x^2 approach zero.",
+          "The limit is 5/1 = 5."
+        ],
+        "answer": "5"
+      }
+    },
+    {
+      "id": "composition-evaluate-at-point",
+      "conceptId": "function-composition",
+      "title": "Evaluate a composition at a point",
+      "prompt": "If f(x) = 2*x + 1 and g(x) = x^2, find f(g(3)).",
+      "grading": {
+        "kind": "expression",
+        "target": "19",
+        "variable": "x",
+        "domain": {
+          "lower": 1.0,
+          "upper": 2.0
+        },
+        "seed": 42,
+        "allowedFunctions": []
+      },
+      "hints": {
+        "guidingQuestion": "Which function do you evaluate first inside f(g(3))?",
+        "ruleReminder": "Evaluate the inner function g(3) first, then substitute that result into the outer function f."
+      },
+      "workedExample": {
+        "title": "Worked example: evaluate f(g(2))",
+        "prompt": "If f(x) = 3*x - 1 and g(x) = x^2, find f(g(2)).",
+        "steps": [
+          "Evaluate the inner function: g(2) = 2^2 = 4.",
+          "Substitute 4 into f: f(4) = 3*4 - 1.",
+          "Simplify to 11."
+        ],
+        "answer": "11"
+      }
+    },
+    {
+      "id": "composition-build-formula",
+      "conceptId": "function-composition",
+      "title": "Build a composite formula",
+      "prompt": "If f(x) = x + 1 and g(x) = 3*x, write an expression for f(g(x)).",
+      "grading": {
+        "kind": "expression",
+        "target": "3*x + 1",
+        "variable": "x",
+        "domain": {
+          "lower": -1.0,
+          "upper": 1.0
+        },
+        "seed": 42,
+        "allowedFunctions": []
+      },
+      "hints": {
+        "guidingQuestion": "What expression does g(x) supply as the input to f?",
+        "ruleReminder": "Substitute the entire expression g(x) wherever the outer function f uses its input variable."
+      },
+      "workedExample": {
+        "title": "Worked example: build f(g(x))",
+        "prompt": "If f(x) = 2*x + 5 and g(x) = 4*x, write an expression for f(g(x)).",
+        "steps": [
+          "Write f(g(x)) = 2*(g(x)) + 5.",
+          "Substitute g(x) = 4*x to get 2*(4*x) + 5.",
+          "Simplify to 8*x + 5."
+        ],
+        "answer": "8*x + 5"
+      }
+    },
+    {
+      "id": "derivative-definition-linear-quotient",
+      "conceptId": "derivative-definition",
+      "title": "Simplify a linear difference quotient",
+      "prompt": "For f(x) = 3*x + 1, simplify (f(2 + h) - f(2))/h for h not equal to 0.",
+      "grading": {
+        "kind": "expression",
+        "target": "3",
+        "variable": "x",
+        "domain": {
+          "lower": 1.0,
+          "upper": 2.0
+        },
+        "seed": 42,
+        "allowedFunctions": []
+      },
+      "hints": {
+        "guidingQuestion": "Substitute 2 + h and 2 into f, then combine the numerator before dividing by h.",
+        "ruleReminder": "For a linear function f(x) = m*x + b, the difference quotient simplifies to the constant slope m for h not equal to 0."
+      },
+      "workedExample": {
+        "title": "Worked example: linear difference quotient",
+        "prompt": "For f(x) = 5*x - 2, simplify (f(1 + h) - f(1))/h for h not equal to 0.",
+        "steps": [
+          "Compute f(1 + h) = 5*(1 + h) - 2 = 3 + 5*h.",
+          "Subtract f(1) = 3 to get 5*h.",
+          "Divide by h for h not equal to 0 to get 5."
+        ],
+        "answer": "5"
+      }
+    },
+    {
+      "id": "derivative-definition-tangent-slope",
+      "conceptId": "derivative-definition",
+      "title": "Tangent slope from the derivative definition",
+      "prompt": "Use the definition of the derivative to find the slope of f(x) = x^2 at x = 3.",
+      "grading": {
+        "kind": "expression",
+        "target": "6",
+        "variable": "x",
+        "domain": {
+          "lower": 1.0,
+          "upper": 2.0
+        },
+        "seed": 42,
+        "allowedFunctions": []
+      },
+      "hints": {
+        "guidingQuestion": "Write the difference quotient ((3 + h)^2 - 3^2)/h and simplify before letting h approach zero.",
+        "ruleReminder": "For f(x) = x^2, the difference quotient at x = a simplifies to 2*a + h, whose limit as h approaches 0 is 2*a."
+      },
+      "workedExample": {
+        "title": "Worked example: tangent slope from the definition",
+        "prompt": "Use the definition of the derivative to find the slope of f(x) = x^2 at x = 5.",
+        "steps": [
+          "Write ((5 + h)^2 - 25)/h.",
+          "Expand the numerator to 10*h + h^2.",
+          "Divide by h to get 10 + h, then let h approach zero to obtain 10."
+        ],
+        "answer": "10"
+      }
+    },
+    {
+      "id": "direct-square",
+      "conceptId": "power-rule",
+      "title": "Derivative of x squared",
+      "prompt": "Find the derivative of f(x) = x^2.",
+      "grading": {
+        "kind": "derivative",
+        "inputForm": "direct",
+        "function": "x^2",
+        "variable": "x",
+        "interval": {
+          "lower": -1.0,
+          "upper": 1.0
+        },
+        "seed": 42,
+        "allowedFunctions": [
+          "sqrt",
+          "sin",
+          "cos",
+          "tan",
+          "exp",
+          "ln"
+        ]
+      },
+      "hints": {
+        "guidingQuestion": "Which exponent rule applies to x^n when n = 2?",
+        "ruleReminder": "Power rule: the derivative of x^n is n*x^(n-1) for constant n."
+      },
+      "workedExample": {
+        "title": "Worked example: derivative of x^4",
+        "prompt": "Find the derivative of f(x) = x^4.",
+        "steps": [
+          "Identify n = 4 in x^n.",
+          "Multiply by 4 and subtract one from the exponent to get 4*x^(4-1).",
+          "Simplify to 4*x^3."
+        ],
+        "answer": "4*x^3"
+      }
+    },
+    {
+      "id": "power-cube",
+      "conceptId": "power-rule",
+      "title": "Derivative of x cubed",
+      "prompt": "Find the derivative of f(x) = x^3.",
+      "grading": {
+        "kind": "derivative",
+        "inputForm": "direct",
+        "function": "x^3",
+        "variable": "x",
+        "interval": {
+          "lower": -1.0,
+          "upper": 1.0
+        },
+        "seed": 42,
+        "allowedFunctions": [
+          "sqrt",
+          "sin",
+          "cos",
+          "tan",
+          "exp",
+          "ln"
+        ]
+      },
+      "hints": {
+        "guidingQuestion": "What is the exponent n in x^3, and what does the power rule do with it?",
+        "ruleReminder": "Power rule: the derivative of x^n is n*x^(n-1)."
+      },
+      "workedExample": {
+        "title": "Worked example: derivative of x^5",
+        "prompt": "Find the derivative of f(x) = x^5.",
+        "steps": [
+          "Identify n = 5.",
+          "Bring down 5 and reduce the exponent by one.",
+          "Write the result 5*x^4."
+        ],
+        "answer": "5*x^4"
+      }
+    },
+    {
+      "id": "sum-polynomial-quadratic",
+      "conceptId": "sum-and-constant-rules",
+      "title": "Derivative of a quadratic with a constant",
+      "prompt": "Find the derivative of f(x) = 3*x^2 + 2*x + 1.",
+      "grading": {
+        "kind": "derivative",
+        "inputForm": "direct",
+        "function": "3*x^2 + 2*x + 1",
+        "variable": "x",
+        "interval": {
+          "lower": -1.0,
+          "upper": 1.0
+        },
+        "seed": 42,
+        "allowedFunctions": [
+          "sqrt",
+          "sin",
+          "cos",
+          "tan",
+          "exp",
+          "ln"
+        ]
+      },
+      "hints": {
+        "guidingQuestion": "Which rule applies separately to each term, and what happens to the constant 1?",
+        "ruleReminder": "Differentiate term by term; the derivative of a constant is 0 and the derivative of c*x^n is c*n*x^(n-1)."
+      },
+      "workedExample": {
+        "title": "Worked example: derivative of 4*x^2 - 3*x + 7",
+        "prompt": "Find the derivative of f(x) = 4*x^2 - 3*x + 7.",
+        "steps": [
+          "Differentiate 4*x^2 to get 8*x.",
+          "Differentiate -3*x to get -3.",
+          "The derivative of 7 is 0, so the result is 8*x - 3."
+        ],
+        "answer": "8*x - 3"
+      }
+    },
+    {
+      "id": "sum-cubic-constant",
+      "conceptId": "sum-and-constant-rules",
+      "title": "Derivative of a cubic with a constant",
+      "prompt": "Find the derivative of f(x) = 2*x^3 - 5.",
+      "grading": {
+        "kind": "derivative",
+        "inputForm": "direct",
+        "function": "2*x^3 - 5",
+        "variable": "x",
+        "interval": {
+          "lower": -1.0,
+          "upper": 1.0
+        },
+        "seed": 42,
+        "allowedFunctions": [
+          "sqrt",
+          "sin",
+          "cos",
+          "tan",
+          "exp",
+          "ln"
+        ]
+      },
+      "hints": {
+        "guidingQuestion": "Differentiate 2*x^3 and the constant -5 separately.",
+        "ruleReminder": "The constant multiple rule keeps 2 in front while the power rule reduces x^3; the constant derivative is zero."
+      },
+      "workedExample": {
+        "title": "Worked example: derivative of 5*x^4 + 9",
+        "prompt": "Find the derivative of f(x) = 5*x^4 + 9.",
+        "steps": [
+          "Keep the factor 5 and differentiate x^4 to get 4*x^3.",
+          "Multiply 5*4*x^3 to get 20*x^3.",
+          "The constant 9 differentiates to 0."
+        ],
+        "answer": "20*x^3"
+      }
+    },
+    {
+      "id": "trig-sine-derivative",
+      "conceptId": "trigonometric-derivatives",
+      "title": "Derivative of sine",
+      "prompt": "Find the derivative of f(x) = sin(x).",
+      "grading": {
+        "kind": "derivative",
+        "inputForm": "direct",
+        "function": "sin(x)",
+        "variable": "x",
+        "interval": {
+          "lower": -1.0,
+          "upper": 1.0
+        },
+        "seed": 42,
+        "allowedFunctions": [
+          "sin",
+          "cos"
+        ]
+      },
+      "hints": {
+        "guidingQuestion": "Which basic trigonometric derivative equals cosine?",
+        "ruleReminder": "The derivative of sin(x) with respect to x is cos(x)."
+      },
+      "workedExample": {
+        "title": "Worked example: derivative of 2*sin(x)",
+        "prompt": "Find the derivative of f(x) = 2*sin(x).",
+        "steps": [
+          "Differentiate sin(x) to get cos(x).",
+          "Keep the constant multiple 2.",
+          "Multiply to get 2*cos(x)."
+        ],
+        "answer": "2*cos(x)"
+      }
+    },
+    {
+      "id": "trig-cosine-derivative",
+      "conceptId": "trigonometric-derivatives",
+      "title": "Derivative of cosine",
+      "prompt": "Find the derivative of f(x) = cos(x).",
+      "grading": {
+        "kind": "derivative",
+        "inputForm": "direct",
+        "function": "cos(x)",
+        "variable": "x",
+        "interval": {
+          "lower": -1.0,
+          "upper": 1.0
+        },
+        "seed": 42,
+        "allowedFunctions": [
+          "sin",
+          "cos"
+        ]
+      },
+      "hints": {
+        "guidingQuestion": "Which basic trigonometric derivative changes the sign of sine?",
+        "ruleReminder": "The derivative of cos(x) with respect to x is -sin(x)."
+      },
+      "workedExample": {
+        "title": "Worked example: derivative of -2*cos(x)",
+        "prompt": "Find the derivative of f(x) = -2*cos(x).",
+        "steps": [
+          "Differentiate cos(x) to get -sin(x).",
+          "Multiply by the constant -2.",
+          "Simplify to 2*sin(x)."
+        ],
+        "answer": "2*sin(x)"
+      }
+    },
+    {
+      "id": "exp-natural-derivative",
+      "conceptId": "exponential-logarithmic-derivatives",
+      "title": "Derivative of the natural exponential",
+      "prompt": "Find the derivative of f(x) = exp(x).",
+      "grading": {
+        "kind": "derivative",
+        "inputForm": "direct",
+        "function": "exp(x)",
+        "variable": "x",
+        "interval": {
+          "lower": -1.0,
+          "upper": 1.0
+        },
+        "seed": 42,
+        "allowedFunctions": [
+          "exp"
+        ]
+      },
+      "hints": {
+        "guidingQuestion": "Which function is its own derivative?",
+        "ruleReminder": "The derivative of exp(x) with respect to x is exp(x)."
+      },
+      "workedExample": {
+        "title": "Worked example: derivative of 4*exp(x)",
+        "prompt": "Find the derivative of f(x) = 4*exp(x).",
+        "steps": [
+          "Differentiate exp(x) to get exp(x).",
+          "Keep the constant multiple 4.",
+          "Simplify to 4*exp(x)."
+        ],
+        "answer": "4*exp(x)"
+      }
+    },
+    {
+      "id": "log-natural-derivative",
+      "conceptId": "exponential-logarithmic-derivatives",
+      "title": "Derivative of the natural logarithm",
+      "prompt": "Find the derivative of f(x) = ln(x) for x > 0.",
+      "grading": {
+        "kind": "derivative",
+        "inputForm": "direct",
+        "function": "ln(x)",
+        "variable": "x",
+        "interval": {
+          "lower": 0.5,
+          "upper": 2.0
+        },
+        "seed": 42,
+        "allowedFunctions": [
+          "ln"
+        ]
+      },
+      "hints": {
+        "guidingQuestion": "Which power of x appears in the derivative of ln(x)?",
+        "ruleReminder": "For x > 0, the derivative of ln(x) with respect to x is 1/x."
+      },
+      "workedExample": {
+        "title": "Worked example: derivative of 3*ln(x)",
+        "prompt": "Find the derivative of f(x) = 3*ln(x) for x > 0.",
+        "steps": [
+          "Differentiate ln(x) to get 1/x.",
+          "Keep the constant multiple 3.",
+          "Multiply to get 3/x."
+        ],
+        "answer": "3/x"
+      }
+    },
+    {
+      "id": "product-x-sin-x",
+      "conceptId": "product-rule",
+      "title": "Derivative of x sin(x)",
+      "prompt": "Find the derivative of f(x) = x sin(x) using the product rule.",
+      "grading": {
+        "kind": "derivative",
+        "inputForm": "product",
+        "function": "x*sin(x)",
+        "variable": "x",
+        "interval": {
+          "lower": -1.0,
+          "upper": 1.0
+        },
+        "seed": 42,
+        "allowedFunctions": [
+          "sin",
+          "cos"
+        ]
+      },
+      "hints": {
+        "guidingQuestion": "Write the product rule in terms of two factors and their derivatives before substituting.",
+        "ruleReminder": "Product rule: (u*v)' = u'*v + u*v'."
+      },
+      "workedExample": {
+        "title": "Worked example: derivative of x*cos(x)",
+        "prompt": "Find the derivative of f(x) = x*cos(x).",
+        "steps": [
+          "Take u = x and v = cos(x).",
+          "Then u' = 1 and v' = -sin(x).",
+          "Apply u'*v + u*v' to get cos(x) - x*sin(x)."
+        ],
+        "answer": "cos(x) - x*sin(x)"
+      }
+    },
+    {
+      "id": "product-x-exp",
+      "conceptId": "product-rule",
+      "title": "Derivative of x times exp(x)",
+      "prompt": "Find the derivative of f(x) = x*exp(x).",
+      "grading": {
+        "kind": "derivative",
+        "inputForm": "direct",
+        "function": "x*exp(x)",
+        "variable": "x",
+        "interval": {
+          "lower": -1.0,
+          "upper": 1.0
+        },
+        "seed": 42,
+        "allowedFunctions": [
+          "exp"
+        ]
+      },
+      "hints": {
+        "guidingQuestion": "Apply the product rule with u = x and v = exp(x).",
+        "ruleReminder": "Product rule: (u*v)' = u'*v + u*v'; the derivative of x is 1 and the derivative of exp(x) is exp(x)."
+      },
+      "workedExample": {
+        "title": "Worked example: derivative of 2*x*exp(x)",
+        "prompt": "Find the derivative of f(x) = 2*x*exp(x).",
+        "steps": [
+          "Take u = 2*x and v = exp(x).",
+          "Then u' = 2 and v' = exp(x).",
+          "Apply u'*v + u*v' to get 2*exp(x) + 2*x*exp(x)."
+        ],
+        "answer": "2*exp(x) + 2*x*exp(x)"
+      }
+    },
+    {
+      "id": "quotient-sin-x-over-x",
+      "conceptId": "quotient-rule",
+      "title": "Derivative of sin(x) / x",
+      "prompt": "Find the derivative of f(x) = sin(x) / x using the quotient rule.",
+      "grading": {
+        "kind": "derivative",
+        "inputForm": "quotient",
+        "function": "sin(x)/x",
+        "variable": "x",
+        "interval": {
+          "lower": 0.5,
+          "upper": 2.0
+        },
+        "seed": 42,
+        "allowedFunctions": [
+          "sin",
+          "cos"
+        ]
+      },
+      "hints": {
+        "guidingQuestion": "State the quotient rule and identify u and v before differentiating.",
+        "ruleReminder": "Quotient rule: (u/v)' = (u'*v - u*v')/v^2."
+      },
+      "workedExample": {
+        "title": "Worked example: derivative of cos(x)/x",
+        "prompt": "Find the derivative of f(x) = cos(x)/x.",
+        "steps": [
+          "Take u = cos(x) and v = x.",
+          "Then u' = -sin(x) and v' = 1.",
+          "Apply (u'*v - u*v')/v^2 to get (-sin(x)*x - cos(x))/x^2."
+        ],
+        "answer": "(-sin(x)*x - cos(x))/x^2"
+      }
+    },
+    {
+      "id": "quotient-x-squared-over-exp",
+      "conceptId": "quotient-rule",
+      "title": "Derivative of x squared over exp(x)",
+      "prompt": "Find the derivative of f(x) = x^2/exp(x).",
+      "grading": {
+        "kind": "derivative",
+        "inputForm": "direct",
+        "function": "x^2/exp(x)",
+        "variable": "x",
+        "interval": {
+          "lower": -1.0,
+          "upper": 1.0
+        },
+        "seed": 42,
+        "allowedFunctions": [
+          "exp"
+        ]
+      },
+      "hints": {
+        "guidingQuestion": "Use the quotient rule with u = x^2 and v = exp(x).",
+        "ruleReminder": "Quotient rule: (u/v)' = (u'*v - u*v')/v^2; here u' = 2*x and v' = exp(x)."
+      },
+      "workedExample": {
+        "title": "Worked example: derivative of x/exp(x)",
+        "prompt": "Find the derivative of f(x) = x/exp(x).",
+        "steps": [
+          "Take u = x and v = exp(x), so u' = 1 and v' = exp(x).",
+          "Apply (u'*v - u*v')/v^2 to get (exp(x) - x*exp(x))/exp(x)^2.",
+          "Cancel one exp(x) factor to obtain (1 - x)/exp(x)."
+        ],
+        "answer": "(1 - x)/exp(x)"
+      }
+    },
+    {
+      "id": "composition-sin-x-squared",
+      "conceptId": "chain-rule",
+      "title": "Derivative of sin(x^2)",
+      "prompt": "Find the derivative of f(x) = sin(x^2) using the chain rule.",
+      "grading": {
+        "kind": "derivative",
+        "inputForm": "composition",
+        "function": "sin(x^2)",
+        "variable": "x",
+        "interval": {
+          "lower": -1.0,
+          "upper": 1.0
+        },
+        "seed": 42,
+        "allowedFunctions": [
+          "sin",
+          "cos"
+        ],
+        "outerVariable": "t"
+      },
+      "hints": {
+        "guidingQuestion": "What are the outer function h(t) and inner function g(x) in sin(x^2)?",
+        "ruleReminder": "Chain rule: the derivative of h(g(x)) is h'(g(x))*g'(x)."
+      },
+      "workedExample": {
+        "title": "Worked example: derivative of cos(x^2)",
+        "prompt": "Find the derivative of f(x) = cos(x^2).",
+        "steps": [
+          "Identify outer h(t) = cos(t) and inner g(x) = x^2.",
+          "Differentiate outer: h'(t) = -sin(t); differentiate inner: g'(x) = 2*x.",
+          "Multiply h'(g(x))*g'(x) to get -sin(x^2)*2*x."
+        ],
+        "answer": "-sin(x^2)*2*x"
+      }
+    },
+    {
+      "id": "chain-exp-square",
+      "conceptId": "chain-rule",
+      "title": "Derivative of exp(x squared)",
+      "prompt": "Find the derivative of f(x) = exp(x^2).",
+      "grading": {
+        "kind": "derivative",
+        "inputForm": "direct",
+        "function": "exp(x^2)",
+        "variable": "x",
+        "interval": {
+          "lower": -1.0,
+          "upper": 1.0
+        },
+        "seed": 42,
+        "allowedFunctions": [
+          "exp"
+        ]
+      },
+      "hints": {
+        "guidingQuestion": "Identify the outer exponential function and the inner x^2 before applying the chain rule.",
+        "ruleReminder": "Chain rule: the derivative of exp(g(x)) is exp(g(x))*g'(x)."
+      },
+      "workedExample": {
+        "title": "Worked example: derivative of exp(3*x)",
+        "prompt": "Find the derivative of f(x) = exp(3*x).",
+        "steps": [
+          "Identify outer exp(t) and inner g(x) = 3*x.",
+          "The derivative of the outer function stays exp(t); g'(x) = 3.",
+          "Multiply to get 3*exp(3*x)."
+        ],
+        "answer": "3*exp(3*x)"
+      }
+    },
+    {
+      "id": "implicit-circle-slope",
+      "conceptId": "implicit-differentiation",
+      "title": "Implicit slope on a circle",
+      "prompt": "For x^2 + y^2 = 25, find dy/dx at the point (3, 4).",
+      "grading": {
+        "kind": "expression",
+        "target": "-3/4",
+        "variable": "x",
+        "domain": {
+          "lower": 1.0,
+          "upper": 2.0
+        },
+        "seed": 42,
+        "allowedFunctions": []
+      },
+      "hints": {
+        "guidingQuestion": "Differentiate both sides with respect to x, remembering that y is a function of x.",
+        "ruleReminder": "For x^2 + y^2 = r^2, 2*x + 2*y*(dy/dx) = 0, so dy/dx = -x/y at a point."
+      },
+      "workedExample": {
+        "title": "Worked example: implicit slope on a circle",
+        "prompt": "For x^2 + y^2 = 50, find dy/dx at the point (5, 5).",
+        "steps": [
+          "Differentiate x^2 + y^2 = 50 with respect to x to get 2*x + 2*y*(dy/dx) = 0.",
+          "Solve for dy/dx = -x/y.",
+          "Substitute x = 5 and y = 5 to get -1."
+        ],
+        "answer": "-1"
+      }
+    },
+    {
+      "id": "implicit-product-slope",
+      "conceptId": "implicit-differentiation",
+      "title": "Implicit slope from a product",
+      "prompt": "For x*y = 6, find dy/dx at the point (2, 3).",
+      "grading": {
+        "kind": "expression",
+        "target": "-3/2",
+        "variable": "x",
+        "domain": {
+          "lower": 1.0,
+          "upper": 2.0
+        },
+        "seed": 42,
+        "allowedFunctions": []
+      },
+      "hints": {
+        "guidingQuestion": "Differentiate x*y with the product rule, treating y as a function of x.",
+        "ruleReminder": "For x*y = c, y + x*(dy/dx) = 0, so dy/dx = -y/x at a point."
+      },
+      "workedExample": {
+        "title": "Worked example: implicit slope from a product",
+        "prompt": "For x*y = 12, find dy/dx at the point (3, 4).",
+        "steps": [
+          "Differentiate x*y = 12 with respect to x using the product rule to get y + x*(dy/dx) = 0.",
+          "Solve for dy/dx = -y/x.",
+          "Substitute x = 3 and y = 4 to get -4/3."
+        ],
+        "answer": "-4/3"
+      }
+    }
+  ]
+}
