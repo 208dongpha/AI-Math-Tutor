@@ -1,5 +1,5 @@
-Module: M4
-State: SIGNOFF
+Module: M5
+State: DESIGN_APPROVAL
 Next actor: Kai, Owner and Tech Lead
-Branch: feat/m4-learner-model
-Notes: Kai approved M4 on 2026-12-22 after independent review. See docs/modules/M4/signoff.md. Confirm Windows CI and complete the Owner merge before M5.
+Branch: feat/m5-tutor
+Notes: M4 DONE at tag m4 (8035b1a), PR #3 CI passed and main built locally. Review docs/modules/M5/design.md before BUILD.
