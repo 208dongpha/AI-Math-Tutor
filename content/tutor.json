@@ -201,7 +201,7 @@
       "grading": {
         "kind": "expression",
         "target": "3",
-        "variable": "x",
+        "variable": "h",
         "scalar": false,
         "domain": {
           "lower": 1.0,

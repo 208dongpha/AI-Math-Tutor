@@ -880,3 +880,53 @@ fn scalar_items_reject_variable_expressions_that_are_numerically_close() {
         );
     }
 }
+
+#[test]
+fn difference_quotient_simplification_accepts_h_expression_and_rejects_wrong_answer() {
+    let catalog = built_in_tutor_catalog().expect("built-in tutor catalog");
+    let correct = grade_tutor_answer(
+        &catalog,
+        "derivative-definition-linear-quotient",
+        &answer("(3*(2+h)+1-7)/h"),
+    )
+    .expect("grade equivalent h quotient");
+    assert!(
+        matches!(correct, PracticeVerdict::Verified { .. }),
+        "equivalent h quotient must verify, got {correct:?}"
+    );
+    let wrong = grade_tutor_answer(
+        &catalog,
+        "derivative-definition-linear-quotient",
+        &answer("(3*(2+h)+1-7)"),
+    )
+    .expect("grade wrong h expression");
+    assert!(
+        matches!(wrong, PracticeVerdict::Incorrect { .. }),
+        "wrong h expression must be Incorrect, got {wrong:?}"
+    );
+    let wrong_variable = grade_tutor_answer(
+        &catalog,
+        "derivative-definition-linear-quotient",
+        &answer("(3*(2+x)+1-7)/x"),
+    )
+    .expect("grade expression with wrong variable");
+    match wrong_variable {
+        PracticeVerdict::Unverified { field, .. } => {
+            assert_eq!(field.as_deref(), Some("answer"));
+        }
+        other => panic!("answer using x must be Unverified for h grammar, got {other:?}"),
+    }
+
+    let item = catalog
+        .get("derivative-definition-linear-quotient")
+        .expect("difference quotient item");
+    match &item.grading {
+        TutorGrading::Expression {
+            variable, scalar, ..
+        } => {
+            assert_eq!(variable, "h");
+            assert!(!*scalar);
+        }
+        other => panic!("difference quotient must use expression grading, got {other:?}"),
+    }
+}
