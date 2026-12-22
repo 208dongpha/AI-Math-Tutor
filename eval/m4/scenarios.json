@@ -1,0 +1,2201 @@
+{
+  "version": 1,
+  "description": "Twenty deterministic synthetic M4 diagnosis scenarios with hand-authored expected outcomes. Expected labels are independent of implementation output; synthetic results do not measure learner improvement.",
+  "scenarios": [
+    {
+      "id": "S01",
+      "description": "Power-rule hypothesis with its prerequisite mastered; direct gap in two probes.",
+      "startingConceptId": "power-rule",
+      "graph": [
+        {
+          "id": "algebraic-manipulation",
+          "prerequisites": []
+        },
+        {
+          "id": "limits-and-continuity",
+          "prerequisites": [
+            "algebraic-manipulation"
+          ]
+        },
+        {
+          "id": "function-composition",
+          "prerequisites": [
+            "algebraic-manipulation"
+          ]
+        },
+        {
+          "id": "derivative-definition",
+          "prerequisites": [
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "power-rule",
+          "prerequisites": [
+            "derivative-definition"
+          ]
+        },
+        {
+          "id": "sum-and-constant-rules",
+          "prerequisites": [
+            "power-rule"
+          ]
+        },
+        {
+          "id": "trigonometric-derivatives",
+          "prerequisites": [
+            "derivative-definition",
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "exponential-logarithmic-derivatives",
+          "prerequisites": [
+            "derivative-definition",
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "product-rule",
+          "prerequisites": [
+            "power-rule",
+            "sum-and-constant-rules"
+          ]
+        },
+        {
+          "id": "quotient-rule",
+          "prerequisites": [
+            "product-rule",
+            "power-rule"
+          ]
+        },
+        {
+          "id": "chain-rule",
+          "prerequisites": [
+            "power-rule",
+            "function-composition"
+          ]
+        },
+        {
+          "id": "implicit-differentiation",
+          "prerequisites": [
+            "chain-rule",
+            "product-rule"
+          ]
+        }
+      ],
+      "mastery": {
+        "derivative-definition": 0.95
+      },
+      "errorHypotheses": [
+        {
+          "errorId": "E4",
+          "conceptId": "power-rule"
+        }
+      ],
+      "outcomeQueues": {
+        "power-rule": [
+          "incorrect",
+          "incorrect"
+        ]
+      },
+      "expected": {
+        "outcome": "gap",
+        "conceptId": "power-rule"
+      }
+    },
+    {
+      "id": "S02",
+      "description": "Chain-rule hypothesis with an unmet function-composition prerequisite; baseline starts at quotient-rule and finds product-rule instead.",
+      "startingConceptId": "quotient-rule",
+      "graph": [
+        {
+          "id": "algebraic-manipulation",
+          "prerequisites": []
+        },
+        {
+          "id": "limits-and-continuity",
+          "prerequisites": [
+            "algebraic-manipulation"
+          ]
+        },
+        {
+          "id": "function-composition",
+          "prerequisites": [
+            "algebraic-manipulation"
+          ]
+        },
+        {
+          "id": "derivative-definition",
+          "prerequisites": [
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "power-rule",
+          "prerequisites": [
+            "derivative-definition"
+          ]
+        },
+        {
+          "id": "sum-and-constant-rules",
+          "prerequisites": [
+            "power-rule"
+          ]
+        },
+        {
+          "id": "trigonometric-derivatives",
+          "prerequisites": [
+            "derivative-definition",
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "exponential-logarithmic-derivatives",
+          "prerequisites": [
+            "derivative-definition",
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "product-rule",
+          "prerequisites": [
+            "power-rule",
+            "sum-and-constant-rules"
+          ]
+        },
+        {
+          "id": "quotient-rule",
+          "prerequisites": [
+            "product-rule",
+            "power-rule"
+          ]
+        },
+        {
+          "id": "chain-rule",
+          "prerequisites": [
+            "power-rule",
+            "function-composition"
+          ]
+        },
+        {
+          "id": "implicit-differentiation",
+          "prerequisites": [
+            "chain-rule",
+            "product-rule"
+          ]
+        }
+      ],
+      "mastery": {
+        "power-rule": 0.95,
+        "function-composition": 0.6,
+        "algebraic-manipulation": 0.95,
+        "product-rule": 0.4,
+        "sum-and-constant-rules": 0.95
+      },
+      "errorHypotheses": [
+        {
+          "errorId": "E1",
+          "conceptId": "chain-rule"
+        }
+      ],
+      "outcomeQueues": {
+        "chain-rule": [
+          "incorrect",
+          "incorrect"
+        ],
+        "function-composition": [
+          "incorrect",
+          "incorrect"
+        ],
+        "quotient-rule": [
+          "incorrect",
+          "incorrect"
+        ],
+        "product-rule": [
+          "incorrect",
+          "incorrect"
+        ]
+      },
+      "expected": {
+        "outcome": "gap",
+        "conceptId": "function-composition"
+      }
+    },
+    {
+      "id": "S03",
+      "description": "Unsorted E2/E3 hypotheses resolve to product-rule first in T3 order; baseline starts at trigonometric-derivatives.",
+      "startingConceptId": "trigonometric-derivatives",
+      "graph": [
+        {
+          "id": "algebraic-manipulation",
+          "prerequisites": []
+        },
+        {
+          "id": "limits-and-continuity",
+          "prerequisites": [
+            "algebraic-manipulation"
+          ]
+        },
+        {
+          "id": "function-composition",
+          "prerequisites": [
+            "algebraic-manipulation"
+          ]
+        },
+        {
+          "id": "derivative-definition",
+          "prerequisites": [
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "power-rule",
+          "prerequisites": [
+            "derivative-definition"
+          ]
+        },
+        {
+          "id": "sum-and-constant-rules",
+          "prerequisites": [
+            "power-rule"
+          ]
+        },
+        {
+          "id": "trigonometric-derivatives",
+          "prerequisites": [
+            "derivative-definition",
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "exponential-logarithmic-derivatives",
+          "prerequisites": [
+            "derivative-definition",
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "product-rule",
+          "prerequisites": [
+            "power-rule",
+            "sum-and-constant-rules"
+          ]
+        },
+        {
+          "id": "quotient-rule",
+          "prerequisites": [
+            "product-rule",
+            "power-rule"
+          ]
+        },
+        {
+          "id": "chain-rule",
+          "prerequisites": [
+            "power-rule",
+            "function-composition"
+          ]
+        },
+        {
+          "id": "implicit-differentiation",
+          "prerequisites": [
+            "chain-rule",
+            "product-rule"
+          ]
+        }
+      ],
+      "mastery": {
+        "power-rule": 0.95,
+        "sum-and-constant-rules": 0.95,
+        "derivative-definition": 0.95,
+        "limits-and-continuity": 0.95
+      },
+      "errorHypotheses": [
+        {
+          "errorId": "E3",
+          "conceptId": "trigonometric-derivatives"
+        },
+        {
+          "errorId": "E2",
+          "conceptId": "product-rule"
+        }
+      ],
+      "outcomeQueues": {
+        "product-rule": [
+          "incorrect",
+          "incorrect"
+        ],
+        "trigonometric-derivatives": [
+          "incorrect",
+          "incorrect"
+        ]
+      },
+      "expected": {
+        "outcome": "gap",
+        "conceptId": "product-rule"
+      }
+    },
+    {
+      "id": "S04",
+      "description": "Same-error E2 hypotheses tie and resolve by concept ID to product-rule before quotient-rule; baseline starts at quotient-rule.",
+      "startingConceptId": "quotient-rule",
+      "graph": [
+        {
+          "id": "algebraic-manipulation",
+          "prerequisites": []
+        },
+        {
+          "id": "limits-and-continuity",
+          "prerequisites": [
+            "algebraic-manipulation"
+          ]
+        },
+        {
+          "id": "function-composition",
+          "prerequisites": [
+            "algebraic-manipulation"
+          ]
+        },
+        {
+          "id": "derivative-definition",
+          "prerequisites": [
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "power-rule",
+          "prerequisites": [
+            "derivative-definition"
+          ]
+        },
+        {
+          "id": "sum-and-constant-rules",
+          "prerequisites": [
+            "power-rule"
+          ]
+        },
+        {
+          "id": "trigonometric-derivatives",
+          "prerequisites": [
+            "derivative-definition",
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "exponential-logarithmic-derivatives",
+          "prerequisites": [
+            "derivative-definition",
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "product-rule",
+          "prerequisites": [
+            "power-rule",
+            "sum-and-constant-rules"
+          ]
+        },
+        {
+          "id": "quotient-rule",
+          "prerequisites": [
+            "product-rule",
+            "power-rule"
+          ]
+        },
+        {
+          "id": "chain-rule",
+          "prerequisites": [
+            "power-rule",
+            "function-composition"
+          ]
+        },
+        {
+          "id": "implicit-differentiation",
+          "prerequisites": [
+            "chain-rule",
+            "product-rule"
+          ]
+        }
+      ],
+      "mastery": {
+        "power-rule": 0.95,
+        "sum-and-constant-rules": 0.95,
+        "product-rule": 0.95
+      },
+      "errorHypotheses": [
+        {
+          "errorId": "E2",
+          "conceptId": "quotient-rule"
+        },
+        {
+          "errorId": "E2",
+          "conceptId": "product-rule"
+        }
+      ],
+      "outcomeQueues": {
+        "product-rule": [
+          "incorrect",
+          "incorrect"
+        ],
+        "quotient-rule": [
+          "incorrect",
+          "incorrect"
+        ]
+      },
+      "expected": {
+        "outcome": "gap",
+        "conceptId": "product-rule"
+      }
+    },
+    {
+      "id": "S05",
+      "description": "Chain-rule prerequisites power-rule and function-composition tie at 0.6; concept-ID tie break descends to function-composition.",
+      "startingConceptId": "chain-rule",
+      "graph": [
+        {
+          "id": "algebraic-manipulation",
+          "prerequisites": []
+        },
+        {
+          "id": "limits-and-continuity",
+          "prerequisites": [
+            "algebraic-manipulation"
+          ]
+        },
+        {
+          "id": "function-composition",
+          "prerequisites": [
+            "algebraic-manipulation"
+          ]
+        },
+        {
+          "id": "derivative-definition",
+          "prerequisites": [
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "power-rule",
+          "prerequisites": [
+            "derivative-definition"
+          ]
+        },
+        {
+          "id": "sum-and-constant-rules",
+          "prerequisites": [
+            "power-rule"
+          ]
+        },
+        {
+          "id": "trigonometric-derivatives",
+          "prerequisites": [
+            "derivative-definition",
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "exponential-logarithmic-derivatives",
+          "prerequisites": [
+            "derivative-definition",
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "product-rule",
+          "prerequisites": [
+            "power-rule",
+            "sum-and-constant-rules"
+          ]
+        },
+        {
+          "id": "quotient-rule",
+          "prerequisites": [
+            "product-rule",
+            "power-rule"
+          ]
+        },
+        {
+          "id": "chain-rule",
+          "prerequisites": [
+            "power-rule",
+            "function-composition"
+          ]
+        },
+        {
+          "id": "implicit-differentiation",
+          "prerequisites": [
+            "chain-rule",
+            "product-rule"
+          ]
+        }
+      ],
+      "mastery": {
+        "power-rule": 0.6,
+        "function-composition": 0.6,
+        "algebraic-manipulation": 0.95
+      },
+      "errorHypotheses": [
+        {
+          "errorId": "E1",
+          "conceptId": "chain-rule"
+        }
+      ],
+      "outcomeQueues": {
+        "chain-rule": [
+          "incorrect",
+          "incorrect"
+        ],
+        "function-composition": [
+          "incorrect",
+          "incorrect"
+        ]
+      },
+      "expected": {
+        "outcome": "gap",
+        "conceptId": "function-composition"
+      }
+    },
+    {
+      "id": "S06",
+      "description": "Chain-rule hypothesis chooses the lower-mastery power-rule prerequisite (0.4 vs 0.6); baseline starts directly at power-rule.",
+      "startingConceptId": "power-rule",
+      "graph": [
+        {
+          "id": "algebraic-manipulation",
+          "prerequisites": []
+        },
+        {
+          "id": "limits-and-continuity",
+          "prerequisites": [
+            "algebraic-manipulation"
+          ]
+        },
+        {
+          "id": "function-composition",
+          "prerequisites": [
+            "algebraic-manipulation"
+          ]
+        },
+        {
+          "id": "derivative-definition",
+          "prerequisites": [
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "power-rule",
+          "prerequisites": [
+            "derivative-definition"
+          ]
+        },
+        {
+          "id": "sum-and-constant-rules",
+          "prerequisites": [
+            "power-rule"
+          ]
+        },
+        {
+          "id": "trigonometric-derivatives",
+          "prerequisites": [
+            "derivative-definition",
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "exponential-logarithmic-derivatives",
+          "prerequisites": [
+            "derivative-definition",
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "product-rule",
+          "prerequisites": [
+            "power-rule",
+            "sum-and-constant-rules"
+          ]
+        },
+        {
+          "id": "quotient-rule",
+          "prerequisites": [
+            "product-rule",
+            "power-rule"
+          ]
+        },
+        {
+          "id": "chain-rule",
+          "prerequisites": [
+            "power-rule",
+            "function-composition"
+          ]
+        },
+        {
+          "id": "implicit-differentiation",
+          "prerequisites": [
+            "chain-rule",
+            "product-rule"
+          ]
+        }
+      ],
+      "mastery": {
+        "power-rule": 0.4,
+        "function-composition": 0.6,
+        "derivative-definition": 0.95,
+        "algebraic-manipulation": 0.95
+      },
+      "errorHypotheses": [
+        {
+          "errorId": "E1",
+          "conceptId": "chain-rule"
+        }
+      ],
+      "outcomeQueues": {
+        "chain-rule": [
+          "incorrect",
+          "incorrect"
+        ],
+        "power-rule": [
+          "incorrect",
+          "incorrect"
+        ]
+      },
+      "expected": {
+        "outcome": "gap",
+        "conceptId": "power-rule"
+      }
+    },
+    {
+      "id": "S07",
+      "description": "Recursive descent chain-rule to function-composition to algebraic-manipulation; gap completes on probe six.",
+      "startingConceptId": "chain-rule",
+      "graph": [
+        {
+          "id": "algebraic-manipulation",
+          "prerequisites": []
+        },
+        {
+          "id": "limits-and-continuity",
+          "prerequisites": [
+            "algebraic-manipulation"
+          ]
+        },
+        {
+          "id": "function-composition",
+          "prerequisites": [
+            "algebraic-manipulation"
+          ]
+        },
+        {
+          "id": "derivative-definition",
+          "prerequisites": [
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "power-rule",
+          "prerequisites": [
+            "derivative-definition"
+          ]
+        },
+        {
+          "id": "sum-and-constant-rules",
+          "prerequisites": [
+            "power-rule"
+          ]
+        },
+        {
+          "id": "trigonometric-derivatives",
+          "prerequisites": [
+            "derivative-definition",
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "exponential-logarithmic-derivatives",
+          "prerequisites": [
+            "derivative-definition",
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "product-rule",
+          "prerequisites": [
+            "power-rule",
+            "sum-and-constant-rules"
+          ]
+        },
+        {
+          "id": "quotient-rule",
+          "prerequisites": [
+            "product-rule",
+            "power-rule"
+          ]
+        },
+        {
+          "id": "chain-rule",
+          "prerequisites": [
+            "power-rule",
+            "function-composition"
+          ]
+        },
+        {
+          "id": "implicit-differentiation",
+          "prerequisites": [
+            "chain-rule",
+            "product-rule"
+          ]
+        }
+      ],
+      "mastery": {
+        "power-rule": 0.95,
+        "function-composition": 0.6,
+        "algebraic-manipulation": 0.3
+      },
+      "errorHypotheses": [
+        {
+          "errorId": "E1",
+          "conceptId": "chain-rule"
+        }
+      ],
+      "outcomeQueues": {
+        "chain-rule": [
+          "incorrect",
+          "incorrect"
+        ],
+        "function-composition": [
+          "incorrect",
+          "incorrect"
+        ],
+        "algebraic-manipulation": [
+          "incorrect",
+          "incorrect"
+        ]
+      },
+      "expected": {
+        "outcome": "gap",
+        "conceptId": "algebraic-manipulation"
+      }
+    },
+    {
+      "id": "S08",
+      "description": "Incorrect, Correct, Correct, Correct, Unverified, Incorrect for product-rule; second cumulative Incorrect on probe six yields Gap.",
+      "startingConceptId": "product-rule",
+      "graph": [
+        {
+          "id": "algebraic-manipulation",
+          "prerequisites": []
+        },
+        {
+          "id": "limits-and-continuity",
+          "prerequisites": [
+            "algebraic-manipulation"
+          ]
+        },
+        {
+          "id": "function-composition",
+          "prerequisites": [
+            "algebraic-manipulation"
+          ]
+        },
+        {
+          "id": "derivative-definition",
+          "prerequisites": [
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "power-rule",
+          "prerequisites": [
+            "derivative-definition"
+          ]
+        },
+        {
+          "id": "sum-and-constant-rules",
+          "prerequisites": [
+            "power-rule"
+          ]
+        },
+        {
+          "id": "trigonometric-derivatives",
+          "prerequisites": [
+            "derivative-definition",
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "exponential-logarithmic-derivatives",
+          "prerequisites": [
+            "derivative-definition",
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "product-rule",
+          "prerequisites": [
+            "power-rule",
+            "sum-and-constant-rules"
+          ]
+        },
+        {
+          "id": "quotient-rule",
+          "prerequisites": [
+            "product-rule",
+            "power-rule"
+          ]
+        },
+        {
+          "id": "chain-rule",
+          "prerequisites": [
+            "power-rule",
+            "function-composition"
+          ]
+        },
+        {
+          "id": "implicit-differentiation",
+          "prerequisites": [
+            "chain-rule",
+            "product-rule"
+          ]
+        }
+      ],
+      "mastery": {
+        "power-rule": 0.95,
+        "sum-and-constant-rules": 0.95
+      },
+      "errorHypotheses": [
+        {
+          "errorId": "E2",
+          "conceptId": "product-rule"
+        }
+      ],
+      "outcomeQueues": {
+        "product-rule": [
+          "incorrect",
+          "correct",
+          "correct",
+          "correct",
+          "unverified",
+          "incorrect"
+        ]
+      },
+      "expected": {
+        "outcome": "gap",
+        "conceptId": "product-rule"
+      }
+    },
+    {
+      "id": "S09",
+      "description": "One Incorrect followed by five Unverified outcomes exhausts the six-question budget without a gap.",
+      "startingConceptId": "power-rule",
+      "graph": [
+        {
+          "id": "algebraic-manipulation",
+          "prerequisites": []
+        },
+        {
+          "id": "limits-and-continuity",
+          "prerequisites": [
+            "algebraic-manipulation"
+          ]
+        },
+        {
+          "id": "function-composition",
+          "prerequisites": [
+            "algebraic-manipulation"
+          ]
+        },
+        {
+          "id": "derivative-definition",
+          "prerequisites": [
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "power-rule",
+          "prerequisites": [
+            "derivative-definition"
+          ]
+        },
+        {
+          "id": "sum-and-constant-rules",
+          "prerequisites": [
+            "power-rule"
+          ]
+        },
+        {
+          "id": "trigonometric-derivatives",
+          "prerequisites": [
+            "derivative-definition",
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "exponential-logarithmic-derivatives",
+          "prerequisites": [
+            "derivative-definition",
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "product-rule",
+          "prerequisites": [
+            "power-rule",
+            "sum-and-constant-rules"
+          ]
+        },
+        {
+          "id": "quotient-rule",
+          "prerequisites": [
+            "product-rule",
+            "power-rule"
+          ]
+        },
+        {
+          "id": "chain-rule",
+          "prerequisites": [
+            "power-rule",
+            "function-composition"
+          ]
+        },
+        {
+          "id": "implicit-differentiation",
+          "prerequisites": [
+            "chain-rule",
+            "product-rule"
+          ]
+        }
+      ],
+      "mastery": {
+        "derivative-definition": 0.95
+      },
+      "errorHypotheses": [
+        {
+          "errorId": "E4",
+          "conceptId": "power-rule"
+        }
+      ],
+      "outcomeQueues": {
+        "power-rule": [
+          "incorrect",
+          "unverified",
+          "unverified",
+          "unverified",
+          "unverified",
+          "unverified"
+        ]
+      },
+      "expected": {
+        "outcome": "inconclusive",
+        "reason": "budgetExhausted"
+      }
+    },
+    {
+      "id": "S10",
+      "description": "Wrong product-rule hypothesis gets six Correct outcomes while the actual power-rule gap is found by baseline starting at power-rule.",
+      "startingConceptId": "power-rule",
+      "graph": [
+        {
+          "id": "algebraic-manipulation",
+          "prerequisites": []
+        },
+        {
+          "id": "limits-and-continuity",
+          "prerequisites": [
+            "algebraic-manipulation"
+          ]
+        },
+        {
+          "id": "function-composition",
+          "prerequisites": [
+            "algebraic-manipulation"
+          ]
+        },
+        {
+          "id": "derivative-definition",
+          "prerequisites": [
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "power-rule",
+          "prerequisites": [
+            "derivative-definition"
+          ]
+        },
+        {
+          "id": "sum-and-constant-rules",
+          "prerequisites": [
+            "power-rule"
+          ]
+        },
+        {
+          "id": "trigonometric-derivatives",
+          "prerequisites": [
+            "derivative-definition",
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "exponential-logarithmic-derivatives",
+          "prerequisites": [
+            "derivative-definition",
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "product-rule",
+          "prerequisites": [
+            "power-rule",
+            "sum-and-constant-rules"
+          ]
+        },
+        {
+          "id": "quotient-rule",
+          "prerequisites": [
+            "product-rule",
+            "power-rule"
+          ]
+        },
+        {
+          "id": "chain-rule",
+          "prerequisites": [
+            "power-rule",
+            "function-composition"
+          ]
+        },
+        {
+          "id": "implicit-differentiation",
+          "prerequisites": [
+            "chain-rule",
+            "product-rule"
+          ]
+        }
+      ],
+      "mastery": {
+        "derivative-definition": 0.95,
+        "power-rule": 0.8
+      },
+      "errorHypotheses": [
+        {
+          "errorId": "E2",
+          "conceptId": "product-rule"
+        }
+      ],
+      "outcomeQueues": {
+        "product-rule": [
+          "correct",
+          "correct",
+          "correct",
+          "correct",
+          "correct",
+          "correct"
+        ],
+        "power-rule": [
+          "incorrect",
+          "incorrect"
+        ]
+      },
+      "expected": {
+        "outcome": "gap",
+        "conceptId": "power-rule"
+      }
+    },
+    {
+      "id": "S11",
+      "description": "No error hypotheses: approved M4 contract returns Inconclusive(NoHypotheses) without probing; baseline still starts from algebraic-manipulation.",
+      "startingConceptId": "algebraic-manipulation",
+      "graph": [
+        {
+          "id": "algebraic-manipulation",
+          "prerequisites": []
+        },
+        {
+          "id": "limits-and-continuity",
+          "prerequisites": [
+            "algebraic-manipulation"
+          ]
+        },
+        {
+          "id": "function-composition",
+          "prerequisites": [
+            "algebraic-manipulation"
+          ]
+        },
+        {
+          "id": "derivative-definition",
+          "prerequisites": [
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "power-rule",
+          "prerequisites": [
+            "derivative-definition"
+          ]
+        },
+        {
+          "id": "sum-and-constant-rules",
+          "prerequisites": [
+            "power-rule"
+          ]
+        },
+        {
+          "id": "trigonometric-derivatives",
+          "prerequisites": [
+            "derivative-definition",
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "exponential-logarithmic-derivatives",
+          "prerequisites": [
+            "derivative-definition",
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "product-rule",
+          "prerequisites": [
+            "power-rule",
+            "sum-and-constant-rules"
+          ]
+        },
+        {
+          "id": "quotient-rule",
+          "prerequisites": [
+            "product-rule",
+            "power-rule"
+          ]
+        },
+        {
+          "id": "chain-rule",
+          "prerequisites": [
+            "power-rule",
+            "function-composition"
+          ]
+        },
+        {
+          "id": "implicit-differentiation",
+          "prerequisites": [
+            "chain-rule",
+            "product-rule"
+          ]
+        }
+      ],
+      "mastery": {},
+      "errorHypotheses": [],
+      "outcomeQueues": {
+        "algebraic-manipulation": [
+          "incorrect",
+          "incorrect"
+        ]
+      },
+      "expected": {
+        "outcome": "inconclusive",
+        "reason": "noHypotheses"
+      }
+    },
+    {
+      "id": "S12",
+      "description": "Product-rule cumulative evidence survives a Correct probe and reaches Gap on probe three; baseline starts at quotient-rule.",
+      "startingConceptId": "quotient-rule",
+      "graph": [
+        {
+          "id": "algebraic-manipulation",
+          "prerequisites": []
+        },
+        {
+          "id": "limits-and-continuity",
+          "prerequisites": [
+            "algebraic-manipulation"
+          ]
+        },
+        {
+          "id": "function-composition",
+          "prerequisites": [
+            "algebraic-manipulation"
+          ]
+        },
+        {
+          "id": "derivative-definition",
+          "prerequisites": [
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "power-rule",
+          "prerequisites": [
+            "derivative-definition"
+          ]
+        },
+        {
+          "id": "sum-and-constant-rules",
+          "prerequisites": [
+            "power-rule"
+          ]
+        },
+        {
+          "id": "trigonometric-derivatives",
+          "prerequisites": [
+            "derivative-definition",
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "exponential-logarithmic-derivatives",
+          "prerequisites": [
+            "derivative-definition",
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "product-rule",
+          "prerequisites": [
+            "power-rule",
+            "sum-and-constant-rules"
+          ]
+        },
+        {
+          "id": "quotient-rule",
+          "prerequisites": [
+            "product-rule",
+            "power-rule"
+          ]
+        },
+        {
+          "id": "chain-rule",
+          "prerequisites": [
+            "power-rule",
+            "function-composition"
+          ]
+        },
+        {
+          "id": "implicit-differentiation",
+          "prerequisites": [
+            "chain-rule",
+            "product-rule"
+          ]
+        }
+      ],
+      "mastery": {
+        "power-rule": 0.95,
+        "sum-and-constant-rules": 0.95,
+        "product-rule": 0.95
+      },
+      "errorHypotheses": [
+        {
+          "errorId": "E2",
+          "conceptId": "product-rule"
+        }
+      ],
+      "outcomeQueues": {
+        "product-rule": [
+          "incorrect",
+          "correct",
+          "incorrect"
+        ],
+        "quotient-rule": [
+          "incorrect",
+          "incorrect"
+        ]
+      },
+      "expected": {
+        "outcome": "gap",
+        "conceptId": "product-rule"
+      }
+    },
+    {
+      "id": "S13",
+      "description": "Correct prerequisite probes raise sum-and-constant-rules and power-rule over 0.95 via BKT between calls, yielding product-rule Gap in four probes; baseline quotient-rule sees six Correct outcomes.",
+      "startingConceptId": "quotient-rule",
+      "graph": [
+        {
+          "id": "algebraic-manipulation",
+          "prerequisites": []
+        },
+        {
+          "id": "limits-and-continuity",
+          "prerequisites": [
+            "algebraic-manipulation"
+          ]
+        },
+        {
+          "id": "function-composition",
+          "prerequisites": [
+            "algebraic-manipulation"
+          ]
+        },
+        {
+          "id": "derivative-definition",
+          "prerequisites": [
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "power-rule",
+          "prerequisites": [
+            "derivative-definition"
+          ]
+        },
+        {
+          "id": "sum-and-constant-rules",
+          "prerequisites": [
+            "power-rule"
+          ]
+        },
+        {
+          "id": "trigonometric-derivatives",
+          "prerequisites": [
+            "derivative-definition",
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "exponential-logarithmic-derivatives",
+          "prerequisites": [
+            "derivative-definition",
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "product-rule",
+          "prerequisites": [
+            "power-rule",
+            "sum-and-constant-rules"
+          ]
+        },
+        {
+          "id": "quotient-rule",
+          "prerequisites": [
+            "product-rule",
+            "power-rule"
+          ]
+        },
+        {
+          "id": "chain-rule",
+          "prerequisites": [
+            "power-rule",
+            "function-composition"
+          ]
+        },
+        {
+          "id": "implicit-differentiation",
+          "prerequisites": [
+            "chain-rule",
+            "product-rule"
+          ]
+        }
+      ],
+      "mastery": {
+        "power-rule": 0.94,
+        "sum-and-constant-rules": 0.9,
+        "product-rule": 0.8
+      },
+      "errorHypotheses": [
+        {
+          "errorId": "E2",
+          "conceptId": "product-rule"
+        }
+      ],
+      "outcomeQueues": {
+        "product-rule": [
+          "incorrect",
+          "incorrect"
+        ],
+        "sum-and-constant-rules": [
+          "correct"
+        ],
+        "power-rule": [
+          "correct"
+        ],
+        "quotient-rule": [
+          "correct",
+          "correct",
+          "correct",
+          "correct",
+          "correct",
+          "correct"
+        ]
+      },
+      "expected": {
+        "outcome": "gap",
+        "conceptId": "product-rule"
+      }
+    },
+    {
+      "id": "S14",
+      "description": "Both direct prerequisites of chain-rule are exactly 0.95; inclusive threshold yields Gap after two Incorrect probes.",
+      "startingConceptId": "chain-rule",
+      "graph": [
+        {
+          "id": "algebraic-manipulation",
+          "prerequisites": []
+        },
+        {
+          "id": "limits-and-continuity",
+          "prerequisites": [
+            "algebraic-manipulation"
+          ]
+        },
+        {
+          "id": "function-composition",
+          "prerequisites": [
+            "algebraic-manipulation"
+          ]
+        },
+        {
+          "id": "derivative-definition",
+          "prerequisites": [
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "power-rule",
+          "prerequisites": [
+            "derivative-definition"
+          ]
+        },
+        {
+          "id": "sum-and-constant-rules",
+          "prerequisites": [
+            "power-rule"
+          ]
+        },
+        {
+          "id": "trigonometric-derivatives",
+          "prerequisites": [
+            "derivative-definition",
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "exponential-logarithmic-derivatives",
+          "prerequisites": [
+            "derivative-definition",
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "product-rule",
+          "prerequisites": [
+            "power-rule",
+            "sum-and-constant-rules"
+          ]
+        },
+        {
+          "id": "quotient-rule",
+          "prerequisites": [
+            "product-rule",
+            "power-rule"
+          ]
+        },
+        {
+          "id": "chain-rule",
+          "prerequisites": [
+            "power-rule",
+            "function-composition"
+          ]
+        },
+        {
+          "id": "implicit-differentiation",
+          "prerequisites": [
+            "chain-rule",
+            "product-rule"
+          ]
+        }
+      ],
+      "mastery": {
+        "power-rule": 0.95,
+        "function-composition": 0.95
+      },
+      "errorHypotheses": [
+        {
+          "errorId": "E1",
+          "conceptId": "chain-rule"
+        }
+      ],
+      "outcomeQueues": {
+        "chain-rule": [
+          "incorrect",
+          "incorrect"
+        ]
+      },
+      "expected": {
+        "outcome": "gap",
+        "conceptId": "chain-rule"
+      }
+    },
+    {
+      "id": "S15",
+      "description": "Power-rule prerequisite 0.949999 is below threshold, so chain-rule descends to power-rule; baseline starts at function-composition.",
+      "startingConceptId": "function-composition",
+      "graph": [
+        {
+          "id": "algebraic-manipulation",
+          "prerequisites": []
+        },
+        {
+          "id": "limits-and-continuity",
+          "prerequisites": [
+            "algebraic-manipulation"
+          ]
+        },
+        {
+          "id": "function-composition",
+          "prerequisites": [
+            "algebraic-manipulation"
+          ]
+        },
+        {
+          "id": "derivative-definition",
+          "prerequisites": [
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "power-rule",
+          "prerequisites": [
+            "derivative-definition"
+          ]
+        },
+        {
+          "id": "sum-and-constant-rules",
+          "prerequisites": [
+            "power-rule"
+          ]
+        },
+        {
+          "id": "trigonometric-derivatives",
+          "prerequisites": [
+            "derivative-definition",
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "exponential-logarithmic-derivatives",
+          "prerequisites": [
+            "derivative-definition",
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "product-rule",
+          "prerequisites": [
+            "power-rule",
+            "sum-and-constant-rules"
+          ]
+        },
+        {
+          "id": "quotient-rule",
+          "prerequisites": [
+            "product-rule",
+            "power-rule"
+          ]
+        },
+        {
+          "id": "chain-rule",
+          "prerequisites": [
+            "power-rule",
+            "function-composition"
+          ]
+        },
+        {
+          "id": "implicit-differentiation",
+          "prerequisites": [
+            "chain-rule",
+            "product-rule"
+          ]
+        }
+      ],
+      "mastery": {
+        "power-rule": 0.949999,
+        "function-composition": 0.95,
+        "derivative-definition": 0.95,
+        "algebraic-manipulation": 0.95
+      },
+      "errorHypotheses": [
+        {
+          "errorId": "E1",
+          "conceptId": "chain-rule"
+        }
+      ],
+      "outcomeQueues": {
+        "chain-rule": [
+          "incorrect",
+          "incorrect"
+        ],
+        "power-rule": [
+          "incorrect",
+          "incorrect"
+        ],
+        "function-composition": [
+          "incorrect",
+          "incorrect"
+        ]
+      },
+      "expected": {
+        "outcome": "gap",
+        "conceptId": "power-rule"
+      }
+    },
+    {
+      "id": "S16",
+      "description": "Recursive descent reaches algebraic-manipulation but one Incorrect plus one Unverified for it at probe six leaves no gap.",
+      "startingConceptId": "chain-rule",
+      "graph": [
+        {
+          "id": "algebraic-manipulation",
+          "prerequisites": []
+        },
+        {
+          "id": "limits-and-continuity",
+          "prerequisites": [
+            "algebraic-manipulation"
+          ]
+        },
+        {
+          "id": "function-composition",
+          "prerequisites": [
+            "algebraic-manipulation"
+          ]
+        },
+        {
+          "id": "derivative-definition",
+          "prerequisites": [
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "power-rule",
+          "prerequisites": [
+            "derivative-definition"
+          ]
+        },
+        {
+          "id": "sum-and-constant-rules",
+          "prerequisites": [
+            "power-rule"
+          ]
+        },
+        {
+          "id": "trigonometric-derivatives",
+          "prerequisites": [
+            "derivative-definition",
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "exponential-logarithmic-derivatives",
+          "prerequisites": [
+            "derivative-definition",
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "product-rule",
+          "prerequisites": [
+            "power-rule",
+            "sum-and-constant-rules"
+          ]
+        },
+        {
+          "id": "quotient-rule",
+          "prerequisites": [
+            "product-rule",
+            "power-rule"
+          ]
+        },
+        {
+          "id": "chain-rule",
+          "prerequisites": [
+            "power-rule",
+            "function-composition"
+          ]
+        },
+        {
+          "id": "implicit-differentiation",
+          "prerequisites": [
+            "chain-rule",
+            "product-rule"
+          ]
+        }
+      ],
+      "mastery": {
+        "power-rule": 0.95,
+        "function-composition": 0.6,
+        "algebraic-manipulation": 0.3
+      },
+      "errorHypotheses": [
+        {
+          "errorId": "E1",
+          "conceptId": "chain-rule"
+        }
+      ],
+      "outcomeQueues": {
+        "chain-rule": [
+          "incorrect",
+          "incorrect"
+        ],
+        "function-composition": [
+          "incorrect",
+          "incorrect"
+        ],
+        "algebraic-manipulation": [
+          "incorrect",
+          "unverified"
+        ]
+      },
+      "expected": {
+        "outcome": "inconclusive",
+        "reason": "budgetExhausted"
+      }
+    },
+    {
+      "id": "S17",
+      "description": "First hypothesis branch product-rule consumes six Correct outcomes; M4 exhausts budget without testing second hypothesis, while baseline starts at trigonometric-derivatives and finds its gap.",
+      "startingConceptId": "trigonometric-derivatives",
+      "graph": [
+        {
+          "id": "algebraic-manipulation",
+          "prerequisites": []
+        },
+        {
+          "id": "limits-and-continuity",
+          "prerequisites": [
+            "algebraic-manipulation"
+          ]
+        },
+        {
+          "id": "function-composition",
+          "prerequisites": [
+            "algebraic-manipulation"
+          ]
+        },
+        {
+          "id": "derivative-definition",
+          "prerequisites": [
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "power-rule",
+          "prerequisites": [
+            "derivative-definition"
+          ]
+        },
+        {
+          "id": "sum-and-constant-rules",
+          "prerequisites": [
+            "power-rule"
+          ]
+        },
+        {
+          "id": "trigonometric-derivatives",
+          "prerequisites": [
+            "derivative-definition",
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "exponential-logarithmic-derivatives",
+          "prerequisites": [
+            "derivative-definition",
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "product-rule",
+          "prerequisites": [
+            "power-rule",
+            "sum-and-constant-rules"
+          ]
+        },
+        {
+          "id": "quotient-rule",
+          "prerequisites": [
+            "product-rule",
+            "power-rule"
+          ]
+        },
+        {
+          "id": "chain-rule",
+          "prerequisites": [
+            "power-rule",
+            "function-composition"
+          ]
+        },
+        {
+          "id": "implicit-differentiation",
+          "prerequisites": [
+            "chain-rule",
+            "product-rule"
+          ]
+        }
+      ],
+      "mastery": {
+        "power-rule": 0.95,
+        "sum-and-constant-rules": 0.95,
+        "derivative-definition": 0.95,
+        "limits-and-continuity": 0.95
+      },
+      "errorHypotheses": [
+        {
+          "errorId": "E2",
+          "conceptId": "product-rule"
+        },
+        {
+          "errorId": "E3",
+          "conceptId": "trigonometric-derivatives"
+        }
+      ],
+      "outcomeQueues": {
+        "product-rule": [
+          "correct",
+          "correct",
+          "correct",
+          "correct",
+          "correct",
+          "correct"
+        ],
+        "trigonometric-derivatives": [
+          "incorrect",
+          "incorrect"
+        ]
+      },
+      "expected": {
+        "outcome": "gap",
+        "conceptId": "trigonometric-derivatives"
+      }
+    },
+    {
+      "id": "S18",
+      "description": "Power-rule hypothesis finds Gap in two probes; baseline starting at exponential-logarithmic-derivatives sees six Correct outcomes.",
+      "startingConceptId": "exponential-logarithmic-derivatives",
+      "graph": [
+        {
+          "id": "algebraic-manipulation",
+          "prerequisites": []
+        },
+        {
+          "id": "limits-and-continuity",
+          "prerequisites": [
+            "algebraic-manipulation"
+          ]
+        },
+        {
+          "id": "function-composition",
+          "prerequisites": [
+            "algebraic-manipulation"
+          ]
+        },
+        {
+          "id": "derivative-definition",
+          "prerequisites": [
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "power-rule",
+          "prerequisites": [
+            "derivative-definition"
+          ]
+        },
+        {
+          "id": "sum-and-constant-rules",
+          "prerequisites": [
+            "power-rule"
+          ]
+        },
+        {
+          "id": "trigonometric-derivatives",
+          "prerequisites": [
+            "derivative-definition",
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "exponential-logarithmic-derivatives",
+          "prerequisites": [
+            "derivative-definition",
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "product-rule",
+          "prerequisites": [
+            "power-rule",
+            "sum-and-constant-rules"
+          ]
+        },
+        {
+          "id": "quotient-rule",
+          "prerequisites": [
+            "product-rule",
+            "power-rule"
+          ]
+        },
+        {
+          "id": "chain-rule",
+          "prerequisites": [
+            "power-rule",
+            "function-composition"
+          ]
+        },
+        {
+          "id": "implicit-differentiation",
+          "prerequisites": [
+            "chain-rule",
+            "product-rule"
+          ]
+        }
+      ],
+      "mastery": {
+        "derivative-definition": 0.95,
+        "limits-and-continuity": 0.95
+      },
+      "errorHypotheses": [
+        {
+          "errorId": "E4",
+          "conceptId": "power-rule"
+        }
+      ],
+      "outcomeQueues": {
+        "power-rule": [
+          "incorrect",
+          "incorrect"
+        ],
+        "exponential-logarithmic-derivatives": [
+          "correct",
+          "correct",
+          "correct",
+          "correct",
+          "correct",
+          "correct"
+        ]
+      },
+      "expected": {
+        "outcome": "gap",
+        "conceptId": "power-rule"
+      }
+    },
+    {
+      "id": "S19",
+      "description": "Product-rule descends to unmet sum-and-constant-rules (0.6 vs power-rule 0.95) and returns Gap there; baseline starts at sum-and-constant-rules.",
+      "startingConceptId": "sum-and-constant-rules",
+      "graph": [
+        {
+          "id": "algebraic-manipulation",
+          "prerequisites": []
+        },
+        {
+          "id": "limits-and-continuity",
+          "prerequisites": [
+            "algebraic-manipulation"
+          ]
+        },
+        {
+          "id": "function-composition",
+          "prerequisites": [
+            "algebraic-manipulation"
+          ]
+        },
+        {
+          "id": "derivative-definition",
+          "prerequisites": [
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "power-rule",
+          "prerequisites": [
+            "derivative-definition"
+          ]
+        },
+        {
+          "id": "sum-and-constant-rules",
+          "prerequisites": [
+            "power-rule"
+          ]
+        },
+        {
+          "id": "trigonometric-derivatives",
+          "prerequisites": [
+            "derivative-definition",
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "exponential-logarithmic-derivatives",
+          "prerequisites": [
+            "derivative-definition",
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "product-rule",
+          "prerequisites": [
+            "power-rule",
+            "sum-and-constant-rules"
+          ]
+        },
+        {
+          "id": "quotient-rule",
+          "prerequisites": [
+            "product-rule",
+            "power-rule"
+          ]
+        },
+        {
+          "id": "chain-rule",
+          "prerequisites": [
+            "power-rule",
+            "function-composition"
+          ]
+        },
+        {
+          "id": "implicit-differentiation",
+          "prerequisites": [
+            "chain-rule",
+            "product-rule"
+          ]
+        }
+      ],
+      "mastery": {
+        "power-rule": 0.95,
+        "sum-and-constant-rules": 0.6
+      },
+      "errorHypotheses": [
+        {
+          "errorId": "E2",
+          "conceptId": "product-rule"
+        }
+      ],
+      "outcomeQueues": {
+        "product-rule": [
+          "incorrect",
+          "incorrect"
+        ],
+        "sum-and-constant-rules": [
+          "incorrect",
+          "incorrect"
+        ]
+      },
+      "expected": {
+        "outcome": "gap",
+        "conceptId": "sum-and-constant-rules"
+      }
+    },
+    {
+      "id": "S20",
+      "description": "Product-rule reaches Gap on probe five despite two Unverified outcomes; baseline starts at power-rule and reaches power-rule Gap in three.",
+      "startingConceptId": "power-rule",
+      "graph": [
+        {
+          "id": "algebraic-manipulation",
+          "prerequisites": []
+        },
+        {
+          "id": "limits-and-continuity",
+          "prerequisites": [
+            "algebraic-manipulation"
+          ]
+        },
+        {
+          "id": "function-composition",
+          "prerequisites": [
+            "algebraic-manipulation"
+          ]
+        },
+        {
+          "id": "derivative-definition",
+          "prerequisites": [
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "power-rule",
+          "prerequisites": [
+            "derivative-definition"
+          ]
+        },
+        {
+          "id": "sum-and-constant-rules",
+          "prerequisites": [
+            "power-rule"
+          ]
+        },
+        {
+          "id": "trigonometric-derivatives",
+          "prerequisites": [
+            "derivative-definition",
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "exponential-logarithmic-derivatives",
+          "prerequisites": [
+            "derivative-definition",
+            "limits-and-continuity"
+          ]
+        },
+        {
+          "id": "product-rule",
+          "prerequisites": [
+            "power-rule",
+            "sum-and-constant-rules"
+          ]
+        },
+        {
+          "id": "quotient-rule",
+          "prerequisites": [
+            "product-rule",
+            "power-rule"
+          ]
+        },
+        {
+          "id": "chain-rule",
+          "prerequisites": [
+            "power-rule",
+            "function-composition"
+          ]
+        },
+        {
+          "id": "implicit-differentiation",
+          "prerequisites": [
+            "chain-rule",
+            "product-rule"
+          ]
+        }
+      ],
+      "mastery": {
+        "power-rule": 0.95,
+        "sum-and-constant-rules": 0.95,
+        "derivative-definition": 0.95
+      },
+      "errorHypotheses": [
+        {
+          "errorId": "E2",
+          "conceptId": "product-rule"
+        }
+      ],
+      "outcomeQueues": {
+        "product-rule": [
+          "unverified",
+          "incorrect",
+          "correct",
+          "unverified",
+          "incorrect"
+        ],
+        "power-rule": [
+          "incorrect",
+          "unverified",
+          "incorrect"
+        ]
+      },
+      "expected": {
+        "outcome": "gap",
+        "conceptId": "product-rule"
+      }
+    }
+  ]
+}

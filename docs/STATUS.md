@@ -1,5 +1,5 @@
-Module: M3
-State: DONE
-Next actor: Architect (Codex), prepare M4 learner model design
-Branch: feat/m3-practice
-Notes: Kai accepted M3 after testing the Practice UI. Independent review found no blocker/major issues and Windows PR CI run 50612251050 passed on 2883e78. The minor keyboard-focus observation remains documented in docs/modules/M3/review.md.
+Module: M4
+State: SIGNOFF
+Next actor: Kai, Owner and Tech Lead
+Branch: feat/m4-learner-model
+Notes: Kai approved M4 on 2026-12-22 after independent review. See docs/modules/M4/signoff.md. Confirm Windows CI and complete the Owner merge before M5.

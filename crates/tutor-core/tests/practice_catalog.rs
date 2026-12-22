@@ -1,7 +1,10 @@
+use std::collections::BTreeSet;
+
 use serde_json::{Value, json};
 
 use tutor_core::practice::{
-    CatalogError, InputForm, built_in_catalog, display_math_from_normalized, parse_catalog,
+    CatalogError, Concept, ErrorId, ExerciseCatalog, InputForm, built_in_catalog,
+    display_math_from_normalized, parse_catalog,
 };
 
 const CATALOG_JSON: &str = include_str!("../../../content/derivatives.json");
@@ -12,6 +15,22 @@ fn catalog_value() -> Value {
 
 fn parse_value(value: &Value) -> Result<tutor_core::practice::ExerciseCatalog, CatalogError> {
     parse_catalog(&serde_json::to_string(value).expect("serialize fixture"))
+}
+
+fn concept<'a>(catalog: &'a ExerciseCatalog, id: &str) -> &'a Concept {
+    catalog
+        .concepts()
+        .iter()
+        .find(|concept| concept.id == id)
+        .expect("declared concept")
+}
+
+fn prerequisite_ids<'a>(catalog: &'a ExerciseCatalog, id: &str) -> Vec<&'a str> {
+    concept(catalog, id)
+        .prerequisites
+        .iter()
+        .map(String::as_str)
+        .collect()
 }
 
 #[test]
@@ -53,7 +72,20 @@ fn builtin_catalog_has_all_four_forms_in_reproducible_order() {
             .iter()
             .map(|concept| concept.id.as_str())
             .collect::<Vec<_>>(),
-        ["power-rule", "product-rule", "quotient-rule", "chain-rule"]
+        [
+            "algebraic-manipulation",
+            "limits-and-continuity",
+            "function-composition",
+            "derivative-definition",
+            "power-rule",
+            "sum-and-constant-rules",
+            "trigonometric-derivatives",
+            "exponential-logarithmic-derivatives",
+            "product-rule",
+            "quotient-rule",
+            "chain-rule",
+            "implicit-differentiation"
+        ]
     );
     assert_eq!(
         catalog.get("direct-square").expect("direct exercise").seed,
@@ -109,7 +141,7 @@ fn rejects_duplicate_and_invalid_ids_and_references() {
         .push(first_concept);
     assert!(matches!(
         parse_value(&value),
-        Err(CatalogError::DuplicateConceptId(id)) if id == "power-rule"
+        Err(CatalogError::DuplicateConceptId(id)) if id == "algebraic-manipulation"
     ));
 
     let mut value = catalog_value();
@@ -237,9 +269,337 @@ fn rejects_missing_or_empty_sections_and_unsupported_version() {
         Err(CatalogError::UnsupportedVersion(99))
     ));
 
+    let mut value = catalog_value();
+    value["version"] = json!(1);
+    assert!(matches!(
+        parse_value(&value),
+        Err(CatalogError::UnsupportedVersion(1))
+    ));
+
     assert!(matches!(
         parse_catalog("{not json"),
         Err(CatalogError::InvalidJson(_))
+    ));
+}
+
+#[test]
+fn builtin_catalog_covers_derivative_prerequisite_graph_and_templates() {
+    let catalog = built_in_catalog().expect("built-in catalog");
+    assert_eq!(catalog.concepts().len(), 12);
+    for entry in catalog.concepts() {
+        assert!(
+            !entry.keywords.is_empty(),
+            "{} must have retrieval keywords",
+            entry.id
+        );
+        for prerequisite in &entry.prerequisites {
+            assert!(
+                catalog
+                    .concepts()
+                    .iter()
+                    .any(|candidate| candidate.id == *prerequisite),
+                "{} references unknown prerequisite {}",
+                entry.id,
+                prerequisite
+            );
+        }
+    }
+
+    assert_eq!(
+        prerequisite_ids(&catalog, "power-rule"),
+        ["derivative-definition"]
+    );
+    assert_eq!(
+        prerequisite_ids(&catalog, "sum-and-constant-rules"),
+        ["power-rule"]
+    );
+    assert_eq!(
+        prerequisite_ids(&catalog, "product-rule"),
+        ["power-rule", "sum-and-constant-rules"]
+    );
+    assert_eq!(
+        prerequisite_ids(&catalog, "quotient-rule"),
+        ["product-rule", "power-rule"]
+    );
+    assert_eq!(
+        prerequisite_ids(&catalog, "chain-rule"),
+        ["power-rule", "function-composition"]
+    );
+    assert_eq!(
+        prerequisite_ids(&catalog, "trigonometric-derivatives"),
+        ["derivative-definition", "limits-and-continuity"]
+    );
+    assert_eq!(
+        prerequisite_ids(&catalog, "implicit-differentiation"),
+        ["chain-rule", "product-rule"]
+    );
+    assert!(
+        concept(&catalog, "power-rule")
+            .keywords
+            .contains(&"power rule".to_string())
+    );
+
+    let expected_exercises = [
+        ("direct-square", "power-rule", InputForm::Direct, "x^2"),
+        (
+            "product-x-sin-x",
+            "product-rule",
+            InputForm::Product,
+            "x*sin(x)",
+        ),
+        (
+            "quotient-sin-x-over-x",
+            "quotient-rule",
+            InputForm::Quotient,
+            "sin(x)/x",
+        ),
+        (
+            "composition-sin-x-squared",
+            "chain-rule",
+            InputForm::Composition,
+            "sin(x^2)",
+        ),
+    ];
+    for (exercise_id, concept_id, input_form, function) in expected_exercises {
+        let exercise = catalog.get(exercise_id).expect("M3 exercise");
+        assert_eq!(exercise.concept_id, concept_id);
+        assert_eq!(exercise.input_form, input_form);
+        assert_eq!(exercise.function, function);
+        assert!(!exercise.error_templates.is_empty());
+    }
+
+    let mut seen_errors = BTreeSet::new();
+    for exercise in catalog.exercises() {
+        for template in &exercise.error_templates {
+            seen_errors.insert(template.error_id);
+            assert!(
+                template.error_id.accepts_concept(&template.concept_id),
+                "{} template {:?} targets {}",
+                exercise.id,
+                template.error_id,
+                template.concept_id
+            );
+            assert!(
+                catalog
+                    .concepts()
+                    .iter()
+                    .any(|candidate| candidate.id == template.concept_id)
+            );
+            assert!(!template.expression.is_empty());
+        }
+    }
+    assert_eq!(
+        seen_errors,
+        BTreeSet::from([ErrorId::E1, ErrorId::E2, ErrorId::E3, ErrorId::E4])
+    );
+
+    let direct_templates = &catalog
+        .get("direct-square")
+        .expect("direct exercise")
+        .error_templates;
+    assert!(direct_templates.iter().any(|template| {
+        template.error_id == ErrorId::E4
+            && template.concept_id == "power-rule"
+            && template.expression == "x"
+    }));
+    let composition_templates = &catalog
+        .get("composition-sin-x-squared")
+        .expect("composition exercise")
+        .error_templates;
+    assert!(composition_templates.iter().any(|template| {
+        template.error_id == ErrorId::E1 && template.expression == "cos(x ^ 2)"
+    }));
+
+    let serialized = serde_json::to_value(direct_templates).expect("serialize templates");
+    assert_eq!(serialized[0]["errorId"], "E4");
+    assert_eq!(serialized[0]["conceptId"], "power-rule");
+    assert_eq!(serialized[0]["expression"], "x");
+}
+
+#[test]
+fn rejects_invalid_concept_metadata_prerequisite_links_and_cycles() {
+    let mut value = catalog_value();
+    value["concepts"][0]["prerequisites"] = json!(["missing-concept"]);
+    assert!(matches!(
+        parse_value(&value),
+        Err(CatalogError::UnknownPrerequisite {
+            concept_id,
+            prerequisite_id
+        }) if concept_id == "algebraic-manipulation" && prerequisite_id == "missing-concept"
+    ));
+
+    let mut value = catalog_value();
+    value["concepts"][0]["prerequisites"] =
+        json!(["limits-and-continuity", "limits-and-continuity"]);
+    assert!(matches!(
+        parse_value(&value),
+        Err(CatalogError::DuplicatePrerequisite {
+            concept_id,
+            prerequisite_id
+        }) if concept_id == "algebraic-manipulation"
+            && prerequisite_id == "limits-and-continuity"
+    ));
+
+    let mut value = catalog_value();
+    value["concepts"][0]["keywords"] = json!([]);
+    assert!(matches!(
+        parse_value(&value),
+        Err(CatalogError::InvalidConcept {
+            concept_id,
+            message
+        }) if concept_id == "algebraic-manipulation" && message.contains("keyword")
+    ));
+
+    let mut value = catalog_value();
+    value["concepts"][0]["keywords"] = json!(["exponents", "  "]);
+    assert!(matches!(
+        parse_value(&value),
+        Err(CatalogError::InvalidConcept {
+            concept_id,
+            message
+        }) if concept_id == "algebraic-manipulation" && message.contains("keyword")
+    ));
+
+    let mut value = catalog_value();
+    value["concepts"][0]["keywords"] = json!(["exponents", "Exponents"]);
+    assert!(matches!(
+        parse_value(&value),
+        Err(CatalogError::DuplicateKeyword {
+            concept_id,
+            keyword
+        }) if concept_id == "algebraic-manipulation"
+            && keyword.eq_ignore_ascii_case("exponents")
+    ));
+
+    let mut value = catalog_value();
+    value["concepts"][0]
+        .as_object_mut()
+        .expect("concept object")
+        .remove("prerequisites");
+    assert!(matches!(
+        parse_value(&value),
+        Err(CatalogError::InvalidJson(_))
+    ));
+
+    let mut value = catalog_value();
+    value["exercises"][0]
+        .as_object_mut()
+        .expect("exercise object")
+        .remove("errorTemplates");
+    assert!(matches!(
+        parse_value(&value),
+        Err(CatalogError::InvalidJson(_))
+    ));
+
+    let mut value = catalog_value();
+    value["concepts"][4]["prerequisites"] = json!(["power-rule"]);
+    match parse_value(&value) {
+        Err(CatalogError::PrerequisiteCycle { cycle }) => {
+            assert_eq!(cycle, vec!["power-rule", "power-rule"]);
+        }
+        other => panic!("expected self prerequisite cycle, got {other:?}"),
+    }
+
+    let mut value = catalog_value();
+    value["concepts"][4]["prerequisites"] = json!(["product-rule"]);
+    match parse_value(&value) {
+        Err(CatalogError::PrerequisiteCycle { cycle }) => {
+            assert_eq!(cycle, vec!["power-rule", "product-rule", "power-rule"]);
+        }
+        other => panic!("expected power/product prerequisite cycle, got {other:?}"),
+    }
+}
+
+#[test]
+fn rejects_invalid_error_ids_references_templates_and_duplicate_links() {
+    let mut value = catalog_value();
+    value["exercises"][0]["errorTemplates"][0]["errorId"] = json!("E5");
+    assert!(matches!(
+        parse_value(&value),
+        Err(CatalogError::InvalidErrorId {
+            exercise_id,
+            error_id
+        }) if exercise_id == "direct-square" && error_id == "E5"
+    ));
+
+    let mut value = catalog_value();
+    value["exercises"][0]["errorTemplates"][0]["conceptId"] = json!("missing-skill");
+    assert!(matches!(
+        parse_value(&value),
+        Err(CatalogError::UnknownTemplateConcept {
+            exercise_id,
+            error_id,
+            concept_id
+        }) if exercise_id == "direct-square"
+            && error_id == "E4"
+            && concept_id == "missing-skill"
+    ));
+
+    let mut value = catalog_value();
+    value["exercises"][0]["errorTemplates"][0]["errorId"] = json!("E1");
+    assert!(matches!(
+        parse_value(&value),
+        Err(CatalogError::MismatchedErrorConcept {
+            exercise_id,
+            error_id,
+            concept_id
+        }) if exercise_id == "direct-square" && error_id == "E1" && concept_id == "power-rule"
+    ));
+
+    let mut value = catalog_value();
+    value["exercises"][0]["errorTemplates"][0]["expression"] = json!("x+");
+    assert!(matches!(
+        parse_value(&value),
+        Err(CatalogError::InvalidErrorTemplate {
+            exercise_id,
+            error_id,
+            message
+        }) if exercise_id == "direct-square"
+            && error_id == "E4"
+            && message.contains("invalid template expression")
+    ));
+
+    let mut value = catalog_value();
+    value["exercises"][0]["errorTemplates"]
+        .as_array_mut()
+        .expect("templates")
+        .push(json!({
+            "errorId": "E4",
+            "conceptId": "power-rule",
+            "expression": " x ",
+        }));
+    assert!(matches!(
+        parse_value(&value),
+        Err(CatalogError::DuplicateErrorTemplate {
+            exercise_id,
+            error_id,
+            concept_id,
+            expression
+        }) if exercise_id == "direct-square"
+            && error_id == "E4"
+            && concept_id == "power-rule"
+            && expression == "x"
+    ));
+
+    let mut value = catalog_value();
+    value["exercises"][0]["errorTemplates"] = json!([]);
+    assert!(matches!(
+        parse_value(&value),
+        Err(CatalogError::InvalidExercise {
+            exercise_id,
+            message
+        }) if exercise_id == "direct-square" && message.contains("error template")
+    ));
+
+    let mut value = catalog_value();
+    value["exercises"][1]["errorTemplates"][0]["expression"] = json!("abs(x)");
+    assert!(matches!(
+        parse_value(&value),
+        Err(CatalogError::InvalidErrorTemplate {
+            exercise_id,
+            error_id,
+            ..
+        }) if exercise_id == "product-x-sin-x" && error_id == "E2"
     ));
 }
 

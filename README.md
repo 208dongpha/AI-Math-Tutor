@@ -2,19 +2,25 @@
 
 A local-first adaptive math tutor with verified grading. When a student gets stuck, it looks for the **missing prerequisite** and reteaches it using the student's own study material.
 
-> **Status:** M1 foundation is complete and signed off (tag `m1`); M2 adds the core
-> deterministic math checker and is merged (tag `m2`). M3 adds Practice on
-> `feat/m3-practice`: a validated derivative exercise catalog, core preview/grading and
-> attempt persistence, thin Tauri commands, the guided Practice view and the Dusk
-> theme, and is awaiting independent review. M4 learner modelling, retrieval and MCP
-> remain later modules. See the [M1 walkthrough](docs/modules/M1/walkthrough.md),
+> **Status:** M1 foundation is complete and signed off (tag `m1`); M2 deterministic math
+> checker is merged (tag `m2`); M3 Practice is merged (tag `m3`). M4 adds the learner
+> model and bounded diagnosis on `feat/m4-learner-model` and is in `REVIEW` awaiting
+> independent sign-off: validated 12-concept prerequisite graph, deterministic BKT
+> mastery with atomic attempt/event persistence, E1-E4 error-hypothesis classification,
+> pure stepwise prerequisite diagnosis and a 20-scenario comparison against a
+> prerequisite-only baseline. M5 tutoring/hints, M6 retrieval, M7 image reading and M8
+> MCP remain later modules. See the
+> [M1 walkthrough](docs/modules/M1/walkthrough.md),
 > [performance record](docs/modules/M1/performance.md),
 > [M1 test report](docs/modules/M1/test-report.md),
 > [M2 walkthrough](docs/modules/M2/walkthrough.md),
 > [M2 test report](docs/modules/M2/test-report.md),
-> [M3 design](docs/modules/M3/design.md),
-> [M3 walkthrough](docs/modules/M3/walkthrough.md) and
-> [M3 test report](docs/modules/M3/test-report.md).
+> [M3 walkthrough](docs/modules/M3/walkthrough.md),
+> [M3 test report](docs/modules/M3/test-report.md),
+> [M4 design](docs/modules/M4/design.md),
+> [M4 walkthrough](docs/modules/M4/walkthrough.md),
+> [M4 test report](docs/modules/M4/test-report.md) and
+> [M4 evaluation evidence](eval/m4/evidence.md).
 
 ## Overview
 
@@ -63,6 +69,11 @@ Environment and local services:
   **Next exercise**. Practice works with Ollama stopped; attempts are saved to the local
   SQLite file. Dark mode uses the Dusk palette and Light mode keeps a readable
   purple-accented theme; see [M3 walkthrough](docs/modules/M3/walkthrough.md).
+- M4 evaluation (offline, no Ollama): run
+  `cargo run --locked -p tutor-core --example m4_eval` to regenerate
+  `eval/m4/evidence.{json,md}`, or add `-- --check` to verify committed evidence. See
+  [M4 walkthrough](docs/modules/M4/walkthrough.md) and
+  [M4 test report](docs/modules/M4/test-report.md).
 - Memory sampling helper: `scripts\measure-m1-ram.ps1` while a diagnostic is running.
 
 Stable error codes returned at the Tauri boundary include `INVALID_CONFIG`, `INVALID_INPUT`,
@@ -74,16 +85,13 @@ English guidance; raw upstream bodies and stack traces are never displayed.
 
 ## Target design (later modules)
 
-These are planned capabilities beyond M3 (M3 implements the first slice of verified
-grading and guided practice):
+M3 implements verified grading and guided practice; M4 implements the concept graph,
+BKT mastery, E1-E4 classification and bounded diagnosis. Remaining planned capabilities:
 
-- **Verified grading:** math code, not the LLM, decides whether an answer is right
-- **Guided input:** product, quotient and chain rule parts are checked one by one
-- **Gap diagnosis:** common error patterns, probe questions and a prerequisite graph
-- **Adaptive practice:** Bayesian Knowledge Tracing (BKT) estimates mastery per concept
-- **Study material search:** hybrid RAG with citations to the source
-- **Photo input:** reads printed expressions, confirmed by the student before grading
-- **MCP server:** exposes tutor tools to MCP clients
+- **Tutoring and hints:** state machine, probes, hints and reteaching (M5)
+- **Study material search:** hybrid RAG with citations to the source (M6)
+- **Photo input:** reads printed expressions, confirmed by the student before grading (M7)
+- **MCP server:** exposes tutor tools to MCP clients (M8)
 - **Local models:** inference runs through Ollama on your machine
 
 ## Tech stack
@@ -179,8 +187,10 @@ flowchart LR
 
 ```
 ai-tutor/
-├── content/            # validated derivative practice catalog (M3)
-├── crates/tutor-core/  # storage, config, Ollama adapter, metrics, M2 math checker, M3 practice
+├── content/            # validated derivative practice catalog (M3/M4)
+├── crates/tutor-core/  # storage, config, Ollama adapter, math checker, practice, M4 learner model
+├── crates/tutor-core/examples/m4_eval.rs  # deterministic M4 scenario evaluation harness entry point
+├── eval/m4/            # 20 hand-labeled scenarios, harness and emitted evidence
 ├── src-tauri/          # Tauri shell, managed state and thin commands
 ├── src/                # React interface, themes and KaTeX presentation
 ├── docs/               # specification and module evidence
@@ -188,5 +198,4 @@ ai-tutor/
 └── .github/workflows/  # Windows CI
 ```
 
-Planned later-module directories such as `tutor-cli/`, `mcp/` and `eval/` are not present
-yet.
+Planned later-module directories such as `tutor-cli/` and `mcp/` are not present yet.

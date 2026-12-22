@@ -1,0 +1,1238 @@
+{
+  "scenarioCount": 20,
+  "expectedGapCount": 17,
+  "expectedInconclusiveCount": 3,
+  "scenarios": [
+    {
+      "id": "S01",
+      "description": "Power-rule hypothesis with its prerequisite mastered; direct gap in two probes.",
+      "startingConceptId": "power-rule",
+      "expected": {
+        "outcome": "gap",
+        "conceptId": "power-rule"
+      },
+      "m4Model": {
+        "predicted": {
+          "outcome": "gap",
+          "conceptId": "power-rule"
+        },
+        "probes": [
+          {
+            "conceptId": "power-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "power-rule",
+            "outcome": "incorrect"
+          }
+        ],
+        "probeCount": 2,
+        "inconclusive": false,
+        "exactMatch": true
+      },
+      "baseline": {
+        "predicted": {
+          "outcome": "gap",
+          "conceptId": "power-rule"
+        },
+        "probes": [
+          {
+            "conceptId": "power-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "power-rule",
+            "outcome": "incorrect"
+          }
+        ],
+        "probeCount": 2,
+        "inconclusive": false,
+        "exactMatch": true
+      }
+    },
+    {
+      "id": "S02",
+      "description": "Chain-rule hypothesis with an unmet function-composition prerequisite; baseline starts at quotient-rule and finds product-rule instead.",
+      "startingConceptId": "quotient-rule",
+      "expected": {
+        "outcome": "gap",
+        "conceptId": "function-composition"
+      },
+      "m4Model": {
+        "predicted": {
+          "outcome": "gap",
+          "conceptId": "function-composition"
+        },
+        "probes": [
+          {
+            "conceptId": "chain-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "chain-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "function-composition",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "function-composition",
+            "outcome": "incorrect"
+          }
+        ],
+        "probeCount": 4,
+        "inconclusive": false,
+        "exactMatch": true
+      },
+      "baseline": {
+        "predicted": {
+          "outcome": "gap",
+          "conceptId": "product-rule"
+        },
+        "probes": [
+          {
+            "conceptId": "quotient-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "quotient-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "product-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "product-rule",
+            "outcome": "incorrect"
+          }
+        ],
+        "probeCount": 4,
+        "inconclusive": false,
+        "exactMatch": false
+      }
+    },
+    {
+      "id": "S03",
+      "description": "Unsorted E2/E3 hypotheses resolve to product-rule first in T3 order; baseline starts at trigonometric-derivatives.",
+      "startingConceptId": "trigonometric-derivatives",
+      "expected": {
+        "outcome": "gap",
+        "conceptId": "product-rule"
+      },
+      "m4Model": {
+        "predicted": {
+          "outcome": "gap",
+          "conceptId": "product-rule"
+        },
+        "probes": [
+          {
+            "conceptId": "product-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "product-rule",
+            "outcome": "incorrect"
+          }
+        ],
+        "probeCount": 2,
+        "inconclusive": false,
+        "exactMatch": true
+      },
+      "baseline": {
+        "predicted": {
+          "outcome": "gap",
+          "conceptId": "trigonometric-derivatives"
+        },
+        "probes": [
+          {
+            "conceptId": "trigonometric-derivatives",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "trigonometric-derivatives",
+            "outcome": "incorrect"
+          }
+        ],
+        "probeCount": 2,
+        "inconclusive": false,
+        "exactMatch": false
+      }
+    },
+    {
+      "id": "S04",
+      "description": "Same-error E2 hypotheses tie and resolve by concept ID to product-rule before quotient-rule; baseline starts at quotient-rule.",
+      "startingConceptId": "quotient-rule",
+      "expected": {
+        "outcome": "gap",
+        "conceptId": "product-rule"
+      },
+      "m4Model": {
+        "predicted": {
+          "outcome": "gap",
+          "conceptId": "product-rule"
+        },
+        "probes": [
+          {
+            "conceptId": "product-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "product-rule",
+            "outcome": "incorrect"
+          }
+        ],
+        "probeCount": 2,
+        "inconclusive": false,
+        "exactMatch": true
+      },
+      "baseline": {
+        "predicted": {
+          "outcome": "gap",
+          "conceptId": "quotient-rule"
+        },
+        "probes": [
+          {
+            "conceptId": "quotient-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "quotient-rule",
+            "outcome": "incorrect"
+          }
+        ],
+        "probeCount": 2,
+        "inconclusive": false,
+        "exactMatch": false
+      }
+    },
+    {
+      "id": "S05",
+      "description": "Chain-rule prerequisites power-rule and function-composition tie at 0.6; concept-ID tie break descends to function-composition.",
+      "startingConceptId": "chain-rule",
+      "expected": {
+        "outcome": "gap",
+        "conceptId": "function-composition"
+      },
+      "m4Model": {
+        "predicted": {
+          "outcome": "gap",
+          "conceptId": "function-composition"
+        },
+        "probes": [
+          {
+            "conceptId": "chain-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "chain-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "function-composition",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "function-composition",
+            "outcome": "incorrect"
+          }
+        ],
+        "probeCount": 4,
+        "inconclusive": false,
+        "exactMatch": true
+      },
+      "baseline": {
+        "predicted": {
+          "outcome": "gap",
+          "conceptId": "function-composition"
+        },
+        "probes": [
+          {
+            "conceptId": "chain-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "chain-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "function-composition",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "function-composition",
+            "outcome": "incorrect"
+          }
+        ],
+        "probeCount": 4,
+        "inconclusive": false,
+        "exactMatch": true
+      }
+    },
+    {
+      "id": "S06",
+      "description": "Chain-rule hypothesis chooses the lower-mastery power-rule prerequisite (0.4 vs 0.6); baseline starts directly at power-rule.",
+      "startingConceptId": "power-rule",
+      "expected": {
+        "outcome": "gap",
+        "conceptId": "power-rule"
+      },
+      "m4Model": {
+        "predicted": {
+          "outcome": "gap",
+          "conceptId": "power-rule"
+        },
+        "probes": [
+          {
+            "conceptId": "chain-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "chain-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "power-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "power-rule",
+            "outcome": "incorrect"
+          }
+        ],
+        "probeCount": 4,
+        "inconclusive": false,
+        "exactMatch": true
+      },
+      "baseline": {
+        "predicted": {
+          "outcome": "gap",
+          "conceptId": "power-rule"
+        },
+        "probes": [
+          {
+            "conceptId": "power-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "power-rule",
+            "outcome": "incorrect"
+          }
+        ],
+        "probeCount": 2,
+        "inconclusive": false,
+        "exactMatch": true
+      }
+    },
+    {
+      "id": "S07",
+      "description": "Recursive descent chain-rule to function-composition to algebraic-manipulation; gap completes on probe six.",
+      "startingConceptId": "chain-rule",
+      "expected": {
+        "outcome": "gap",
+        "conceptId": "algebraic-manipulation"
+      },
+      "m4Model": {
+        "predicted": {
+          "outcome": "gap",
+          "conceptId": "algebraic-manipulation"
+        },
+        "probes": [
+          {
+            "conceptId": "chain-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "chain-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "function-composition",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "function-composition",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "algebraic-manipulation",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "algebraic-manipulation",
+            "outcome": "incorrect"
+          }
+        ],
+        "probeCount": 6,
+        "inconclusive": false,
+        "exactMatch": true
+      },
+      "baseline": {
+        "predicted": {
+          "outcome": "gap",
+          "conceptId": "algebraic-manipulation"
+        },
+        "probes": [
+          {
+            "conceptId": "chain-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "chain-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "function-composition",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "function-composition",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "algebraic-manipulation",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "algebraic-manipulation",
+            "outcome": "incorrect"
+          }
+        ],
+        "probeCount": 6,
+        "inconclusive": false,
+        "exactMatch": true
+      }
+    },
+    {
+      "id": "S08",
+      "description": "Incorrect, Correct, Correct, Correct, Unverified, Incorrect for product-rule; second cumulative Incorrect on probe six yields Gap.",
+      "startingConceptId": "product-rule",
+      "expected": {
+        "outcome": "gap",
+        "conceptId": "product-rule"
+      },
+      "m4Model": {
+        "predicted": {
+          "outcome": "gap",
+          "conceptId": "product-rule"
+        },
+        "probes": [
+          {
+            "conceptId": "product-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "product-rule",
+            "outcome": "correct"
+          },
+          {
+            "conceptId": "product-rule",
+            "outcome": "correct"
+          },
+          {
+            "conceptId": "product-rule",
+            "outcome": "correct"
+          },
+          {
+            "conceptId": "product-rule",
+            "outcome": "unverified"
+          },
+          {
+            "conceptId": "product-rule",
+            "outcome": "incorrect"
+          }
+        ],
+        "probeCount": 6,
+        "inconclusive": false,
+        "exactMatch": true
+      },
+      "baseline": {
+        "predicted": {
+          "outcome": "gap",
+          "conceptId": "product-rule"
+        },
+        "probes": [
+          {
+            "conceptId": "product-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "product-rule",
+            "outcome": "correct"
+          },
+          {
+            "conceptId": "product-rule",
+            "outcome": "correct"
+          },
+          {
+            "conceptId": "product-rule",
+            "outcome": "correct"
+          },
+          {
+            "conceptId": "product-rule",
+            "outcome": "unverified"
+          },
+          {
+            "conceptId": "product-rule",
+            "outcome": "incorrect"
+          }
+        ],
+        "probeCount": 6,
+        "inconclusive": false,
+        "exactMatch": true
+      }
+    },
+    {
+      "id": "S09",
+      "description": "One Incorrect followed by five Unverified outcomes exhausts the six-question budget without a gap.",
+      "startingConceptId": "power-rule",
+      "expected": {
+        "outcome": "inconclusive",
+        "reason": "budgetExhausted"
+      },
+      "m4Model": {
+        "predicted": {
+          "outcome": "inconclusive",
+          "reason": "budgetExhausted"
+        },
+        "probes": [
+          {
+            "conceptId": "power-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "power-rule",
+            "outcome": "unverified"
+          },
+          {
+            "conceptId": "power-rule",
+            "outcome": "unverified"
+          },
+          {
+            "conceptId": "power-rule",
+            "outcome": "unverified"
+          },
+          {
+            "conceptId": "power-rule",
+            "outcome": "unverified"
+          },
+          {
+            "conceptId": "power-rule",
+            "outcome": "unverified"
+          }
+        ],
+        "probeCount": 6,
+        "inconclusive": true,
+        "exactMatch": true
+      },
+      "baseline": {
+        "predicted": {
+          "outcome": "inconclusive",
+          "reason": "budgetExhausted"
+        },
+        "probes": [
+          {
+            "conceptId": "power-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "power-rule",
+            "outcome": "unverified"
+          },
+          {
+            "conceptId": "power-rule",
+            "outcome": "unverified"
+          },
+          {
+            "conceptId": "power-rule",
+            "outcome": "unverified"
+          },
+          {
+            "conceptId": "power-rule",
+            "outcome": "unverified"
+          },
+          {
+            "conceptId": "power-rule",
+            "outcome": "unverified"
+          }
+        ],
+        "probeCount": 6,
+        "inconclusive": true,
+        "exactMatch": true
+      }
+    },
+    {
+      "id": "S10",
+      "description": "Wrong product-rule hypothesis gets six Correct outcomes while the actual power-rule gap is found by baseline starting at power-rule.",
+      "startingConceptId": "power-rule",
+      "expected": {
+        "outcome": "gap",
+        "conceptId": "power-rule"
+      },
+      "m4Model": {
+        "predicted": {
+          "outcome": "inconclusive",
+          "reason": "budgetExhausted"
+        },
+        "probes": [
+          {
+            "conceptId": "product-rule",
+            "outcome": "correct"
+          },
+          {
+            "conceptId": "product-rule",
+            "outcome": "correct"
+          },
+          {
+            "conceptId": "product-rule",
+            "outcome": "correct"
+          },
+          {
+            "conceptId": "product-rule",
+            "outcome": "correct"
+          },
+          {
+            "conceptId": "product-rule",
+            "outcome": "correct"
+          },
+          {
+            "conceptId": "product-rule",
+            "outcome": "correct"
+          }
+        ],
+        "probeCount": 6,
+        "inconclusive": true,
+        "exactMatch": false
+      },
+      "baseline": {
+        "predicted": {
+          "outcome": "gap",
+          "conceptId": "power-rule"
+        },
+        "probes": [
+          {
+            "conceptId": "power-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "power-rule",
+            "outcome": "incorrect"
+          }
+        ],
+        "probeCount": 2,
+        "inconclusive": false,
+        "exactMatch": true
+      }
+    },
+    {
+      "id": "S11",
+      "description": "No error hypotheses: approved M4 contract returns Inconclusive(NoHypotheses) without probing; baseline still starts from algebraic-manipulation.",
+      "startingConceptId": "algebraic-manipulation",
+      "expected": {
+        "outcome": "inconclusive",
+        "reason": "noHypotheses"
+      },
+      "m4Model": {
+        "predicted": {
+          "outcome": "inconclusive",
+          "reason": "noHypotheses"
+        },
+        "probes": [],
+        "probeCount": 0,
+        "inconclusive": true,
+        "exactMatch": true
+      },
+      "baseline": {
+        "predicted": {
+          "outcome": "gap",
+          "conceptId": "algebraic-manipulation"
+        },
+        "probes": [
+          {
+            "conceptId": "algebraic-manipulation",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "algebraic-manipulation",
+            "outcome": "incorrect"
+          }
+        ],
+        "probeCount": 2,
+        "inconclusive": false,
+        "exactMatch": false
+      }
+    },
+    {
+      "id": "S12",
+      "description": "Product-rule cumulative evidence survives a Correct probe and reaches Gap on probe three; baseline starts at quotient-rule.",
+      "startingConceptId": "quotient-rule",
+      "expected": {
+        "outcome": "gap",
+        "conceptId": "product-rule"
+      },
+      "m4Model": {
+        "predicted": {
+          "outcome": "gap",
+          "conceptId": "product-rule"
+        },
+        "probes": [
+          {
+            "conceptId": "product-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "product-rule",
+            "outcome": "correct"
+          },
+          {
+            "conceptId": "product-rule",
+            "outcome": "incorrect"
+          }
+        ],
+        "probeCount": 3,
+        "inconclusive": false,
+        "exactMatch": true
+      },
+      "baseline": {
+        "predicted": {
+          "outcome": "gap",
+          "conceptId": "quotient-rule"
+        },
+        "probes": [
+          {
+            "conceptId": "quotient-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "quotient-rule",
+            "outcome": "incorrect"
+          }
+        ],
+        "probeCount": 2,
+        "inconclusive": false,
+        "exactMatch": false
+      }
+    },
+    {
+      "id": "S13",
+      "description": "Correct prerequisite probes raise sum-and-constant-rules and power-rule over 0.95 via BKT between calls, yielding product-rule Gap in four probes; baseline quotient-rule sees six Correct outcomes.",
+      "startingConceptId": "quotient-rule",
+      "expected": {
+        "outcome": "gap",
+        "conceptId": "product-rule"
+      },
+      "m4Model": {
+        "predicted": {
+          "outcome": "gap",
+          "conceptId": "product-rule"
+        },
+        "probes": [
+          {
+            "conceptId": "product-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "product-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "sum-and-constant-rules",
+            "outcome": "correct"
+          },
+          {
+            "conceptId": "power-rule",
+            "outcome": "correct"
+          }
+        ],
+        "probeCount": 4,
+        "inconclusive": false,
+        "exactMatch": true
+      },
+      "baseline": {
+        "predicted": {
+          "outcome": "inconclusive",
+          "reason": "budgetExhausted"
+        },
+        "probes": [
+          {
+            "conceptId": "quotient-rule",
+            "outcome": "correct"
+          },
+          {
+            "conceptId": "quotient-rule",
+            "outcome": "correct"
+          },
+          {
+            "conceptId": "quotient-rule",
+            "outcome": "correct"
+          },
+          {
+            "conceptId": "quotient-rule",
+            "outcome": "correct"
+          },
+          {
+            "conceptId": "quotient-rule",
+            "outcome": "correct"
+          },
+          {
+            "conceptId": "quotient-rule",
+            "outcome": "correct"
+          }
+        ],
+        "probeCount": 6,
+        "inconclusive": true,
+        "exactMatch": false
+      }
+    },
+    {
+      "id": "S14",
+      "description": "Both direct prerequisites of chain-rule are exactly 0.95; inclusive threshold yields Gap after two Incorrect probes.",
+      "startingConceptId": "chain-rule",
+      "expected": {
+        "outcome": "gap",
+        "conceptId": "chain-rule"
+      },
+      "m4Model": {
+        "predicted": {
+          "outcome": "gap",
+          "conceptId": "chain-rule"
+        },
+        "probes": [
+          {
+            "conceptId": "chain-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "chain-rule",
+            "outcome": "incorrect"
+          }
+        ],
+        "probeCount": 2,
+        "inconclusive": false,
+        "exactMatch": true
+      },
+      "baseline": {
+        "predicted": {
+          "outcome": "gap",
+          "conceptId": "chain-rule"
+        },
+        "probes": [
+          {
+            "conceptId": "chain-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "chain-rule",
+            "outcome": "incorrect"
+          }
+        ],
+        "probeCount": 2,
+        "inconclusive": false,
+        "exactMatch": true
+      }
+    },
+    {
+      "id": "S15",
+      "description": "Power-rule prerequisite 0.949999 is below threshold, so chain-rule descends to power-rule; baseline starts at function-composition.",
+      "startingConceptId": "function-composition",
+      "expected": {
+        "outcome": "gap",
+        "conceptId": "power-rule"
+      },
+      "m4Model": {
+        "predicted": {
+          "outcome": "gap",
+          "conceptId": "power-rule"
+        },
+        "probes": [
+          {
+            "conceptId": "chain-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "chain-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "power-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "power-rule",
+            "outcome": "incorrect"
+          }
+        ],
+        "probeCount": 4,
+        "inconclusive": false,
+        "exactMatch": true
+      },
+      "baseline": {
+        "predicted": {
+          "outcome": "gap",
+          "conceptId": "function-composition"
+        },
+        "probes": [
+          {
+            "conceptId": "function-composition",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "function-composition",
+            "outcome": "incorrect"
+          }
+        ],
+        "probeCount": 2,
+        "inconclusive": false,
+        "exactMatch": false
+      }
+    },
+    {
+      "id": "S16",
+      "description": "Recursive descent reaches algebraic-manipulation but one Incorrect plus one Unverified for it at probe six leaves no gap.",
+      "startingConceptId": "chain-rule",
+      "expected": {
+        "outcome": "inconclusive",
+        "reason": "budgetExhausted"
+      },
+      "m4Model": {
+        "predicted": {
+          "outcome": "inconclusive",
+          "reason": "budgetExhausted"
+        },
+        "probes": [
+          {
+            "conceptId": "chain-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "chain-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "function-composition",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "function-composition",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "algebraic-manipulation",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "algebraic-manipulation",
+            "outcome": "unverified"
+          }
+        ],
+        "probeCount": 6,
+        "inconclusive": true,
+        "exactMatch": true
+      },
+      "baseline": {
+        "predicted": {
+          "outcome": "inconclusive",
+          "reason": "budgetExhausted"
+        },
+        "probes": [
+          {
+            "conceptId": "chain-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "chain-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "function-composition",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "function-composition",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "algebraic-manipulation",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "algebraic-manipulation",
+            "outcome": "unverified"
+          }
+        ],
+        "probeCount": 6,
+        "inconclusive": true,
+        "exactMatch": true
+      }
+    },
+    {
+      "id": "S17",
+      "description": "First hypothesis branch product-rule consumes six Correct outcomes; M4 exhausts budget without testing second hypothesis, while baseline starts at trigonometric-derivatives and finds its gap.",
+      "startingConceptId": "trigonometric-derivatives",
+      "expected": {
+        "outcome": "gap",
+        "conceptId": "trigonometric-derivatives"
+      },
+      "m4Model": {
+        "predicted": {
+          "outcome": "inconclusive",
+          "reason": "budgetExhausted"
+        },
+        "probes": [
+          {
+            "conceptId": "product-rule",
+            "outcome": "correct"
+          },
+          {
+            "conceptId": "product-rule",
+            "outcome": "correct"
+          },
+          {
+            "conceptId": "product-rule",
+            "outcome": "correct"
+          },
+          {
+            "conceptId": "product-rule",
+            "outcome": "correct"
+          },
+          {
+            "conceptId": "product-rule",
+            "outcome": "correct"
+          },
+          {
+            "conceptId": "product-rule",
+            "outcome": "correct"
+          }
+        ],
+        "probeCount": 6,
+        "inconclusive": true,
+        "exactMatch": false
+      },
+      "baseline": {
+        "predicted": {
+          "outcome": "gap",
+          "conceptId": "trigonometric-derivatives"
+        },
+        "probes": [
+          {
+            "conceptId": "trigonometric-derivatives",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "trigonometric-derivatives",
+            "outcome": "incorrect"
+          }
+        ],
+        "probeCount": 2,
+        "inconclusive": false,
+        "exactMatch": true
+      }
+    },
+    {
+      "id": "S18",
+      "description": "Power-rule hypothesis finds Gap in two probes; baseline starting at exponential-logarithmic-derivatives sees six Correct outcomes.",
+      "startingConceptId": "exponential-logarithmic-derivatives",
+      "expected": {
+        "outcome": "gap",
+        "conceptId": "power-rule"
+      },
+      "m4Model": {
+        "predicted": {
+          "outcome": "gap",
+          "conceptId": "power-rule"
+        },
+        "probes": [
+          {
+            "conceptId": "power-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "power-rule",
+            "outcome": "incorrect"
+          }
+        ],
+        "probeCount": 2,
+        "inconclusive": false,
+        "exactMatch": true
+      },
+      "baseline": {
+        "predicted": {
+          "outcome": "inconclusive",
+          "reason": "budgetExhausted"
+        },
+        "probes": [
+          {
+            "conceptId": "exponential-logarithmic-derivatives",
+            "outcome": "correct"
+          },
+          {
+            "conceptId": "exponential-logarithmic-derivatives",
+            "outcome": "correct"
+          },
+          {
+            "conceptId": "exponential-logarithmic-derivatives",
+            "outcome": "correct"
+          },
+          {
+            "conceptId": "exponential-logarithmic-derivatives",
+            "outcome": "correct"
+          },
+          {
+            "conceptId": "exponential-logarithmic-derivatives",
+            "outcome": "correct"
+          },
+          {
+            "conceptId": "exponential-logarithmic-derivatives",
+            "outcome": "correct"
+          }
+        ],
+        "probeCount": 6,
+        "inconclusive": true,
+        "exactMatch": false
+      }
+    },
+    {
+      "id": "S19",
+      "description": "Product-rule descends to unmet sum-and-constant-rules (0.6 vs power-rule 0.95) and returns Gap there; baseline starts at sum-and-constant-rules.",
+      "startingConceptId": "sum-and-constant-rules",
+      "expected": {
+        "outcome": "gap",
+        "conceptId": "sum-and-constant-rules"
+      },
+      "m4Model": {
+        "predicted": {
+          "outcome": "gap",
+          "conceptId": "sum-and-constant-rules"
+        },
+        "probes": [
+          {
+            "conceptId": "product-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "product-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "sum-and-constant-rules",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "sum-and-constant-rules",
+            "outcome": "incorrect"
+          }
+        ],
+        "probeCount": 4,
+        "inconclusive": false,
+        "exactMatch": true
+      },
+      "baseline": {
+        "predicted": {
+          "outcome": "gap",
+          "conceptId": "sum-and-constant-rules"
+        },
+        "probes": [
+          {
+            "conceptId": "sum-and-constant-rules",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "sum-and-constant-rules",
+            "outcome": "incorrect"
+          }
+        ],
+        "probeCount": 2,
+        "inconclusive": false,
+        "exactMatch": true
+      }
+    },
+    {
+      "id": "S20",
+      "description": "Product-rule reaches Gap on probe five despite two Unverified outcomes; baseline starts at power-rule and reaches power-rule Gap in three.",
+      "startingConceptId": "power-rule",
+      "expected": {
+        "outcome": "gap",
+        "conceptId": "product-rule"
+      },
+      "m4Model": {
+        "predicted": {
+          "outcome": "gap",
+          "conceptId": "product-rule"
+        },
+        "probes": [
+          {
+            "conceptId": "product-rule",
+            "outcome": "unverified"
+          },
+          {
+            "conceptId": "product-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "product-rule",
+            "outcome": "correct"
+          },
+          {
+            "conceptId": "product-rule",
+            "outcome": "unverified"
+          },
+          {
+            "conceptId": "product-rule",
+            "outcome": "incorrect"
+          }
+        ],
+        "probeCount": 5,
+        "inconclusive": false,
+        "exactMatch": true
+      },
+      "baseline": {
+        "predicted": {
+          "outcome": "gap",
+          "conceptId": "power-rule"
+        },
+        "probes": [
+          {
+            "conceptId": "power-rule",
+            "outcome": "incorrect"
+          },
+          {
+            "conceptId": "power-rule",
+            "outcome": "unverified"
+          },
+          {
+            "conceptId": "power-rule",
+            "outcome": "incorrect"
+          }
+        ],
+        "probeCount": 3,
+        "inconclusive": false,
+        "exactMatch": false
+      }
+    }
+  ],
+  "m4Model": {
+    "scenarioCount": 20,
+    "expectedGapCount": 17,
+    "exactGapMatches": 15,
+    "exactGapAccuracy": 0.8823529411764706,
+    "exactOutcomeMatches": 18,
+    "exactOutcomeAccuracy": 0.9,
+    "totalProbes": 78,
+    "meanProbes": 3.9,
+    "inconclusiveCount": 5,
+    "inconclusiveRate": 0.25
+  },
+  "baseline": {
+    "scenarioCount": 20,
+    "expectedGapCount": 17,
+    "exactGapMatches": 9,
+    "exactGapAccuracy": 0.5294117647058824,
+    "exactOutcomeMatches": 11,
+    "exactOutcomeAccuracy": 0.55,
+    "totalProbes": 69,
+    "meanProbes": 3.45,
+    "inconclusiveCount": 4,
+    "inconclusiveRate": 0.2
+  }
+}

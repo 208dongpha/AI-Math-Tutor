@@ -3,37 +3,50 @@
 //! This crate must never depend on Tauri: the desktop layer stays thin and the
 //! same rules are reused by every entry point.
 
+pub mod classify;
 pub mod config;
 pub mod db;
+pub mod diagnose;
 pub mod error;
 pub mod llm;
+pub mod mastery;
 pub mod math;
 pub mod metrics;
 pub mod practice;
 
+pub use classify::{ErrorHypothesis, classify_error, serialize_hypothesis_ids};
 pub use config::{
     APP_DIR_NAME, DB_FILE_NAME, DB_PATH_ENV, resolve_database_path, resolve_database_path_from_env,
 };
 pub use db::{Database, DatabaseHealth, DatabaseOptions, SCHEMA_VERSION};
+pub use diagnose::{
+    ConceptGraph, Diagnosis, InconclusiveReason, MAX_DIAGNOSIS_PROBES, ProbeOutcome, ProbeRecord,
+    diagnose,
+};
 pub use error::{ConfigError, DbError, LlmError};
 pub use llm::{
     DEFAULT_MODEL, DIAGNOSTIC_PROMPT, GenerationRequest, GenerationResult, LlmClient, ModelInfo,
     OLLAMA_BASE_URL, OllamaClient, OllamaConfig, OllamaStatus, SUPPORTED_MODELS,
     is_supported_model, ollama_status, run_diagnostic,
 };
+pub use mastery::{
+    BKT_PARAM_VERSION, BktParameters, MasteryError, MasteryUpdate, Observation, update_mastery,
+};
 pub use math::{
     Counterexample, DEFAULT_ABSOLUTE_TOLERANCE, DEFAULT_RELATIVE_TOLERANCE, Decomposition,
-    DecompositionStage, DecompositionVerdict, DerivativeVerdict, ExpressionGrammar, Interval,
-    MAX_EXPRESSION_LENGTH, MAX_NESTING_DEPTH, MIN_VALID_SAMPLES, MathContext, MathInputError,
-    NormalizedExpression, NumericEvidence, ObservedValue, SAMPLE_COUNT, SUPPORTED_FUNCTIONS,
-    UnverifiedReason, check_decomposition, check_derivative, normalize_expression,
+    DecompositionStage, DecompositionVerdict, DerivativeVerdict, ExpressionGrammar,
+    ExpressionVerdict, Interval, MAX_EXPRESSION_LENGTH, MAX_NESTING_DEPTH, MIN_VALID_SAMPLES,
+    MathContext, MathInputError, NormalizedExpression, NumericEvidence, ObservedValue,
+    SAMPLE_COUNT, SUPPORTED_FUNCTIONS, UnverifiedReason, check_decomposition, check_derivative,
+    check_expression_equivalence, normalize_expression,
 };
 pub use metrics::{GenerationMetrics, tokens_per_second};
 pub use practice::{
-    CatalogError, Concept, ExerciseCatalog, FieldPreview, InputForm, PracticeAnswers,
-    PracticeError, PracticeExercise, PracticeInterval, PracticePreview, PracticeSubmission,
-    PracticeVerdict, built_in_catalog, display_math_from_normalized, parse_catalog,
-    preview_practice_answer, submit_practice_answer, unverified_reason_message,
+    CatalogError, Concept, ErrorId, ErrorTemplate, ExerciseCatalog, FieldPreview, InputForm,
+    PracticeAnswers, PracticeError, PracticeExercise, PracticeInterval, PracticePreview,
+    PracticeSubmission, PracticeVerdict, built_in_catalog, display_math_from_normalized,
+    parse_catalog, preview_practice_answer, submit_practice_answer,
+    submit_practice_answer_with_hint, unverified_reason_message,
 };
 
 /// Version reported by the crate manifest.
