@@ -14,6 +14,7 @@ pub mod mastery;
 pub mod math;
 pub mod metrics;
 pub mod practice;
+pub mod session;
 pub mod tutor;
 
 pub use classify::{ErrorHypothesis, classify_error, serialize_hypothesis_ids};
@@ -49,6 +50,10 @@ pub use practice::{
     PracticeSubmission, PracticeVerdict, built_in_catalog, display_math_from_normalized,
     parse_catalog, preview_practice_answer, submit_practice_answer,
     submit_practice_answer_with_hint, unverified_reason_message,
+};
+pub use session::{
+    ActiveProbe, TutorPhase, TutorSessionError, TutorSessionSnapshot, TutorSubmission,
+    restart_tutor_session, start_or_resume_tutor, submit_tutor_answer,
 };
 pub use tutor::{
     MIN_ITEMS_PER_SKILL, SUPPORTED_TUTOR_CATALOG_VERSION, TutorAnswers, TutorCatalog,
