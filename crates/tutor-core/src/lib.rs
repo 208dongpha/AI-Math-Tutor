@@ -3,6 +3,7 @@
 //! This crate must never depend on Tauri: the desktop layer stays thin and the
 //! same rules are reused by every entry point.
 
+mod attempt;
 pub mod classify;
 pub mod config;
 pub mod db;

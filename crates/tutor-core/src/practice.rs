@@ -6,14 +6,16 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+use crate::attempt::{
+    AttemptRecord, AttemptWriteError, insert_attempt_with_mastery, observation_for_verdict,
+};
 use crate::classify::{classify_error, serialize_hypothesis_ids};
 use crate::db::{Database, map_rusqlite_error};
 use crate::error::DbError;
-use crate::mastery::{BKT_PARAM_VERSION, BktParameters, MasteryError, Observation, update_mastery};
+use crate::mastery::MasteryError;
 use crate::math::{
     Counterexample, Decomposition, DecompositionStage, DecompositionVerdict, DerivativeVerdict,
     ExpressionGrammar, Interval, MIN_VALID_SAMPLES, MathContext, MathInputError, NumericEvidence,
@@ -1234,11 +1236,10 @@ fn grade_exercise(exercise: &PracticeExercise, answers: &PracticeAnswers) -> Pra
     }
 }
 
-fn mastery_observation(verdict: &PracticeVerdict) -> Option<Observation> {
-    match verdict {
-        PracticeVerdict::Verified { .. } => Some(Observation::Correct),
-        PracticeVerdict::Incorrect { .. } => Some(Observation::Incorrect),
-        PracticeVerdict::Unverified { .. } => None,
+fn map_attempt_write_error(error: AttemptWriteError) -> PracticeError {
+    match error {
+        AttemptWriteError::Storage(error) => PracticeError::Storage(error),
+        AttemptWriteError::Mastery(error) => PracticeError::Mastery(error),
     }
 }
 
@@ -1256,69 +1257,25 @@ fn persist_attempt(
     let evidence_json =
         serde_json::to_string(verdict).map_err(|_| PracticeError::SerializationFailed)?;
     let verdict_name = verdict.verdict_name();
-    let observation = mastery_observation(verdict);
+    let observation = observation_for_verdict(verdict);
     let hypotheses = classify_error(exercise, answers, verdict);
     let error_ids =
         serialize_hypothesis_ids(&hypotheses).map_err(|_| PracticeError::SerializationFailed)?;
-    let hint_level_value = i64::from(hint_level);
     let attempt_id =
         database.with_connection_error(|connection| -> Result<i64, PracticeError> {
             let transaction = connection.transaction().map_err(map_rusqlite_error)?;
-            transaction
-                .execute(
-                    "INSERT INTO attempts \
-                 (concept_id, exercise, answer, verdict, evidence, hint_level, error_ids) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-                    params![
-                        exercise.concept_id.as_str(),
-                        exercise_json.as_str(),
-                        answer_json.as_str(),
-                        verdict_name,
-                        evidence_json.as_str(),
-                        hint_level_value,
-                        error_ids.as_deref(),
-                    ],
-                )
-                .map_err(map_rusqlite_error)?;
-            let attempt_id = transaction.last_insert_rowid();
-
-            if let Some(observation) = observation {
-                let parameters = BktParameters::approved_defaults();
-                let stored_prior: Option<f64> = transaction
-                    .query_row(
-                        "SELECT probability FROM mastery WHERE concept_id = ?1",
-                        [exercise.concept_id.as_str()],
-                        |row| row.get(0),
-                    )
-                    .optional()
-                    .map_err(map_rusqlite_error)?;
-                let prior = stored_prior.unwrap_or(parameters.prior);
-                let update = update_mastery(prior, observation, hint_level, &parameters)?;
-                transaction
-                    .execute(
-                        "INSERT INTO mastery (concept_id, probability) VALUES (?1, ?2) \
-                     ON CONFLICT(concept_id) DO UPDATE SET \
-                     probability = excluded.probability, \
-                     updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')",
-                        params![exercise.concept_id.as_str(), update.posterior],
-                    )
-                    .map_err(map_rusqlite_error)?;
-                transaction
-                    .execute(
-                        "INSERT INTO mastery_events \
-                     (attempt_id, concept_id, prior, posterior, param_version) \
-                     VALUES (?1, ?2, ?3, ?4, ?5)",
-                        params![
-                            attempt_id,
-                            exercise.concept_id.as_str(),
-                            update.prior,
-                            update.posterior,
-                            BKT_PARAM_VERSION,
-                        ],
-                    )
-                    .map_err(map_rusqlite_error)?;
-            }
-
+            let record = AttemptRecord {
+                concept_id: exercise.concept_id.as_str(),
+                exercise_json: exercise_json.as_str(),
+                answer_json: answer_json.as_str(),
+                verdict_name,
+                evidence_json: evidence_json.as_str(),
+                hint_level,
+                error_ids: error_ids.as_deref(),
+                observation,
+            };
+            let attempt_id = insert_attempt_with_mastery(&transaction, &record)
+                .map_err(map_attempt_write_error)?;
             transaction.commit().map_err(map_rusqlite_error)?;
             Ok(attempt_id)
         })?;
