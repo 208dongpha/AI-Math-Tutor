@@ -18,6 +18,7 @@ use crate::db::{Database, map_rusqlite_error};
 use crate::diagnose::ProbeRecord;
 use crate::error::DbError;
 use crate::mastery::MasteryError;
+use crate::math::{DecompositionStage, NumericEvidence, UnverifiedReason};
 use crate::practice::{PracticeVerdict, built_in_catalog};
 use crate::tutor::{
     TutorAnswers, TutorCatalog, TutorGradingError, TutorItemSummary, TutorSelection,
@@ -96,14 +97,76 @@ pub struct TutorSessionSnapshot {
     pub active_probe: Option<ActiveProbe>,
 }
 
+/// Safe public verdict returned by a tutor submission.
+///
+/// Incorrect feedback identifies the outcome and optional guided stage without
+/// serializing M2 counterexample evidence, so authored expected answers are not
+/// disclosed. Full evidence stays in SQLite; Practice keeps its existing type.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "status", rename_all = "camelCase")]
+pub enum TutorVerdict {
+    /// Numerically matched; evidence carries only valid sample count.
+    Verified {
+        /// Numeric sample evidence.
+        evidence: NumericEvidence,
+    },
+    /// Sampled mismatch; counterexample expected values are intentionally omitted.
+    Incorrect {
+        /// Guided stage when the item uses a decomposition form.
+        stage: Option<DecompositionStage>,
+    },
+    /// The checker could not verify the submission; field feedback is retained.
+    Unverified {
+        /// Guided stage when the item uses a decomposition form.
+        stage: Option<DecompositionStage>,
+        /// Structured M2 reason.
+        reason: UnverifiedReason,
+        /// Learner field related to invalid input, when known.
+        field: Option<String>,
+        /// Safe English guidance for the UI.
+        message: String,
+    },
+}
+
+impl TutorVerdict {
+    /// Stable verdict label matching Practice labels.
+    pub fn verdict_name(&self) -> &'static str {
+        match self {
+            Self::Verified { .. } => "Verified",
+            Self::Incorrect { .. } => "Incorrect",
+            Self::Unverified { .. } => "Unverified",
+        }
+    }
+
+    fn from_practice(verdict: &PracticeVerdict) -> Self {
+        match verdict {
+            PracticeVerdict::Verified { evidence } => Self::Verified {
+                evidence: evidence.clone(),
+            },
+            PracticeVerdict::Incorrect { stage, .. } => Self::Incorrect { stage: *stage },
+            PracticeVerdict::Unverified {
+                stage,
+                reason,
+                field,
+                message,
+            } => Self::Unverified {
+                stage: *stage,
+                reason: reason.clone(),
+                field: field.clone(),
+                message: message.clone(),
+            },
+        }
+    }
+}
+
 /// Result of one committed tutor submission.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TutorSubmission {
     /// SQLite attempt row ID.
     pub attempt_id: i64,
-    /// M2/M4 verdict for the submitted answers.
-    pub verdict: PracticeVerdict,
+    /// Safe public M2/M4 verdict for the submitted answers.
+    pub verdict: TutorVerdict,
     /// Committed session snapshot after the transition.
     pub session: TutorSessionSnapshot,
 }
@@ -811,7 +874,7 @@ pub fn submit_tutor_answer(
     let session = build_snapshot(catalog, &updated)?;
     Ok(TutorSubmission {
         attempt_id,
-        verdict,
+        verdict: TutorVerdict::from_practice(&verdict),
         session,
     })
 }

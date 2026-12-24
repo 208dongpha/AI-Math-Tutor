@@ -2,12 +2,13 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use rusqlite::{OptionalExtension, params};
+use serde_json::Value;
 use tempfile::TempDir;
 use tutor_core::db::Database;
 use tutor_core::mastery::{BktParameters, Observation, update_mastery};
-use tutor_core::practice::PracticeVerdict;
+use tutor_core::practice::{built_in_catalog, submit_practice_answer};
 use tutor_core::session::{
-    TutorPhase, TutorSessionError, TutorSessionSnapshot, restart_tutor_session,
+    TutorPhase, TutorSessionError, TutorSessionSnapshot, TutorVerdict, restart_tutor_session,
     start_or_resume_tutor, submit_tutor_answer,
 };
 use tutor_core::tutor::{
@@ -321,7 +322,7 @@ fn unverified_keeps_exercise_and_counters_without_mastery_update() {
     .expect("unverified submission");
     assert_eq!(submission.attempt_id, 1);
     match &submission.verdict {
-        PracticeVerdict::Unverified { field, .. } => {
+        TutorVerdict::Unverified { field, .. } => {
             assert_eq!(field.as_deref(), Some("answer"));
         }
         other => panic!("expected Unverified, got {other:?}"),
@@ -375,7 +376,7 @@ fn incorrect_hints_and_third_incorrect_persist_diagnosis_state() {
 
         let first = submit_tutor_answer(&database, &catalog, session_id, start.revision, &wrong)
             .expect("first incorrect");
-        assert!(matches!(first.verdict, PracticeVerdict::Incorrect { .. }));
+        assert!(matches!(first.verdict, TutorVerdict::Incorrect { .. }));
         assert_eq!(first.attempt_id, 1);
         assert_eq!(first.session.revision, 2);
         assert_eq!(first.session.hint_level, 1);
@@ -403,7 +404,7 @@ fn incorrect_hints_and_third_incorrect_persist_diagnosis_state() {
         .expect("unverified after hint");
         assert!(matches!(
             unverified.verdict,
-            PracticeVerdict::Unverified { .. }
+            TutorVerdict::Unverified { .. }
         ));
         assert_eq!(unverified.session.revision, 3);
         assert_eq!(unverified.session.hint_level, 1);
@@ -422,7 +423,7 @@ fn incorrect_hints_and_third_incorrect_persist_diagnosis_state() {
             &wrong,
         )
         .expect("second incorrect");
-        assert!(matches!(second.verdict, PracticeVerdict::Incorrect { .. }));
+        assert!(matches!(second.verdict, TutorVerdict::Incorrect { .. }));
         assert_eq!(second.session.revision, 4);
         assert_eq!(second.session.hint_level, 2);
         assert_eq!(second.session.wrong_count, 2);
@@ -440,7 +441,7 @@ fn incorrect_hints_and_third_incorrect_persist_diagnosis_state() {
 
         let third = submit_tutor_answer(&database, &catalog, session_id, resumed.revision, &wrong)
             .expect("third incorrect");
-        assert!(matches!(third.verdict, PracticeVerdict::Incorrect { .. }));
+        assert!(matches!(third.verdict, TutorVerdict::Incorrect { .. }));
         assert_eq!(third.attempt_id, 4);
         assert_eq!(third.session.revision, 5);
         assert_eq!(third.session.phase, TutorPhase::Diagnosis);
@@ -621,7 +622,7 @@ fn correct_applies_hint_aware_bkt_rotates_items_and_resumes() {
             &answer("x^2 + 4*x + 4"),
         )
         .expect("first correct");
-        assert!(matches!(first.verdict, PracticeVerdict::Verified { .. }));
+        assert!(matches!(first.verdict, TutorVerdict::Verified { .. }));
         let first_posterior =
             update_mastery(parameters.prior, Observation::Correct, 0, &parameters)
                 .expect("first BKT update")
@@ -650,7 +651,7 @@ fn correct_applies_hint_aware_bkt_rotates_items_and_resumes() {
             &answer("x - 3"),
         )
         .expect("wrong after rotation");
-        assert!(matches!(wrong.verdict, PracticeVerdict::Incorrect { .. }));
+        assert!(matches!(wrong.verdict, TutorVerdict::Incorrect { .. }));
         assert_eq!(wrong.session.hint_level, 1);
         assert_eq!(wrong.session.wrong_count, 1);
         let after_wrong = update_mastery(first_posterior, Observation::Incorrect, 0, &parameters)
@@ -671,7 +672,7 @@ fn correct_applies_hint_aware_bkt_rotates_items_and_resumes() {
         .expect("hinted correct");
         assert!(matches!(
             hinted_correct.verdict,
-            PracticeVerdict::Verified { .. }
+            TutorVerdict::Verified { .. }
         ));
         assert_eq!(hinted_correct.attempt_id, 3);
         let hinted_posterior = update_mastery(after_wrong, Observation::Correct, 1, &parameters)
@@ -1093,6 +1094,140 @@ fn content_mismatch_requires_explicit_restart_preserving_learning_history() {
     assert_eq!(row_count(&reopened, "attempts"), 1);
     assert_eq!(row_count(&reopened, "mastery"), 1);
     assert_eq!(row_count(&reopened, "mastery_events"), 1);
+}
+
+fn json_has_key(value: &Value, key: &str) -> bool {
+    match value {
+        Value::Object(object) => {
+            object.contains_key(key) || object.values().any(|child| json_has_key(child, key))
+        }
+        Value::Array(array) => array.iter().any(|child| json_has_key(child, key)),
+        _ => false,
+    }
+}
+
+fn attempt_evidence(database: &Database, attempt_id: i64) -> Value {
+    let text: String = database
+        .with_connection(|connection| {
+            connection.query_row(
+                "SELECT evidence FROM attempts WHERE id = ?1",
+                [attempt_id],
+                |row| row.get(0),
+            )
+        })
+        .expect("attempt evidence");
+    serde_json::from_str(&text).expect("evidence JSON")
+}
+
+#[test]
+fn tutor_incorrect_submission_redacts_expected_counterexample_from_public_json() {
+    let catalog = built_in_tutor_catalog().expect("tutor catalog");
+    let mut findings = Vec::new();
+    for (concept_id, item_id, expected) in [
+        ("limits-and-continuity", "limit-removable-hole", 4.0),
+        ("implicit-differentiation", "implicit-circle-slope", -0.75),
+    ] {
+        let (_directory, path) = temporary_database();
+        let database = Database::open(&path).expect("database");
+        seed_mastery(&database, &catalog, 0.95, &[(concept_id, 0.3)]);
+        let start = start_or_resume_tutor(&database, &catalog).expect("start");
+        if start.item.as_ref().map(|item| item.id.as_str()) != Some(item_id) {
+            findings.push(format!("{item_id} was not selected"));
+            continue;
+        }
+        let submission = submit_tutor_answer(
+            &database,
+            &catalog,
+            start.session_id,
+            start.revision,
+            &answer("0"),
+        )
+        .expect("incorrect scalar submission");
+        let serialized = serde_json::to_value(&submission).expect("serialize submission");
+        if serialized["verdict"]["status"] != "incorrect" {
+            findings.push(format!(
+                "{item_id} status changed: {}",
+                serialized["verdict"]
+            ));
+        }
+        if serialized["verdict"].get("evidence").is_some() {
+            findings.push(format!(
+                "{item_id} serialized verdict includes evidence: {}",
+                serialized["verdict"]
+            ));
+        }
+        if json_has_key(&serialized, "expected") {
+            findings.push(format!(
+                "{item_id} serialized submission includes expected: {}",
+                serialized["verdict"]
+            ));
+        }
+        let evidence = attempt_evidence(&database, submission.attempt_id);
+        if evidence["status"] != "incorrect" {
+            findings.push(format!(
+                "{item_id} SQLite evidence status changed: {evidence}"
+            ));
+        }
+        let stored_expected = evidence["evidence"]["expected"].as_f64();
+        if stored_expected != Some(expected) {
+            findings.push(format!(
+                "{item_id} SQLite evidence lost expected {expected}: {evidence}"
+            ));
+        }
+    }
+    assert!(
+        findings.is_empty(),
+        "tutor submission public disclosure regression: {}",
+        findings.join("; ")
+    );
+}
+
+#[test]
+fn tutor_unverified_submission_preserves_actionable_field_feedback() {
+    let (_directory, path) = temporary_database();
+    let database = Database::open(&path).expect("database");
+    let catalog = built_in_tutor_catalog().expect("tutor catalog");
+    seed_mastery(&database, &catalog, 0.95, &[("limits-and-continuity", 0.3)]);
+    let start = start_or_resume_tutor(&database, &catalog).expect("start");
+    assert_eq!(
+        start.item.as_ref().map(|item| item.id.as_str()),
+        Some("limit-removable-hole")
+    );
+    let submission = submit_tutor_answer(
+        &database,
+        &catalog,
+        start.session_id,
+        start.revision,
+        &answer("x"),
+    )
+    .expect("scalar variable answer");
+    let serialized = serde_json::to_value(&submission).expect("serialize submission");
+    assert_eq!(serialized["verdict"]["status"], "unverified");
+    assert_eq!(serialized["verdict"]["field"], "answer");
+    let message = serialized["verdict"]["message"]
+        .as_str()
+        .expect("verdict message");
+    let lower = message.to_ascii_lowercase();
+    assert!(lower.contains("numeric") && lower.contains("variable"));
+    assert!(!json_has_key(&serialized, "expected"));
+    let evidence = attempt_evidence(&database, submission.attempt_id);
+    assert_eq!(evidence["status"], "unverified");
+    assert_eq!(evidence["field"], "answer");
+}
+
+#[test]
+fn practice_submission_keeps_full_counterexample_evidence() {
+    let (_directory, path) = temporary_database();
+    let database = Database::open(&path).expect("database");
+    let catalog = built_in_catalog().expect("practice catalog");
+    let submission = submit_practice_answer(&database, &catalog, "direct-square", &answer("x"))
+        .expect("incorrect practice submission");
+    let serialized = serde_json::to_value(&submission).expect("serialize practice submission");
+    assert_eq!(serialized["verdict"]["status"], "incorrect");
+    assert!(serialized["verdict"]["evidence"]["expected"].is_number());
+    let evidence = attempt_evidence(&database, submission.attempt_id);
+    assert_eq!(evidence["status"], "incorrect");
+    assert!(evidence["evidence"]["expected"].is_number());
 }
 
 #[test]

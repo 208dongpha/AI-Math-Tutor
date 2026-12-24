@@ -53,7 +53,7 @@ pub use practice::{
 };
 pub use session::{
     ActiveProbe, TutorPhase, TutorSessionError, TutorSessionSnapshot, TutorSubmission,
-    restart_tutor_session, start_or_resume_tutor, submit_tutor_answer,
+    TutorVerdict, restart_tutor_session, start_or_resume_tutor, submit_tutor_answer,
 };
 pub use tutor::{
     MIN_ITEMS_PER_SKILL, SUPPORTED_TUTOR_CATALOG_VERSION, TutorAnswers, TutorCatalog,
