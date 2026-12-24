@@ -1,5 +1,5 @@
 Module: M5
 State: BUILD
-Next actor: DeepSeek, Developer and QA
+Next actor: Codex, Architect and Reviewer
 Branch: feat/m5-tutor
-Notes: T1 approved at 6cc0f84. Implement T2 session transitions and persistence per docs/modules/M5/design.md. Return to Codex before T3.
+Notes: M5 T2 complete at 95abdcd (schema migration b7766bf, shared attempt helper 28dc046); see docs/modules/M5/t2-handoff.md. Ready for Codex review before T3; M5 remains BUILD and is not DONE.
