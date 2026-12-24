@@ -20,8 +20,12 @@ The 24 prompts and parallel example answers were checked against their mathemati
 
 R01 and R02 closed. The six scalar cases reject variable expressions and retain numeric arithmetic. The difference quotient now accepts h and rejects the incorrect expression. Independent workspace tests, fmt, Clippy, frontend lint, typecheck and build exited 0.
 
-### M5-T1-R03 — major, open
+### M5-T1-R03 — major, closed
 
 Introduced in `c60c020`. Submit `x` to `composition-evaluate-at-point` or `implicit-circle-slope`. Expected field guidance without an answer. Actual feedback in `scalar_variable_unverified` at tutor.rs:1047 offers `19.0` and `-6/8`. The scalar regression at tutor_content.rs:872–873 explicitly verifies those values for these respective items. This exposes correct answers before a scored attempt.
 
 Remove numeric examples from the guidance. Keep Unverified, the answer field and clear instructions. Cover both disclosures with a failing regression first. No change to accepted arithmetic is needed.
+
+## T1 approved at 6cc0f84
+
+Codex reviewed fix `2f75900` and confirmed both disclosures in the pre-fix log. The message now identifies the variable without numeric examples. Independent reruns passed all 13 tutor_content tests, including field guidance and accepted arithmetic, plus workspace tests, fmt, Clippy, lint, typecheck and build. All three findings are closed. Proceed to T2 only.
