@@ -7,7 +7,9 @@ Base: `490304a` (`docs(session): approve m5 tutor content and assign persistence
 Schema migration commit: `b7766bf5b0e715326e45f1195b984db70994d609`.
 Shared transaction helper commit: `28dc04620e8173d96dc49f7636997443e7c59b17`.
 T2 session feature commit: `95abdcd65bca015fc4bb44b98fbd4a02147bc21c`.
-Status: T2 complete and ready for Codex review before T3; T3 not started; M5 remains `BUILD` and is not `DONE` or merged.
+Review request commit: `bff6223f3c4da454a73653625fb7eb5e41b4a4c3`.
+R01 fix commit: `040d873e7da2159d454f426ed6993e935dd14780`.
+Status: T2 R01 review correction complete and ready for Codex re-review before T3; T3 not started; M5 remains `BUILD` and is not `DONE` or merged.
 
 ## Scope completed
 
@@ -66,7 +68,12 @@ New `crates/tutor-core/src/session.rs` plus public re-exports:
   `contentVersion`, `phase`, `conceptId`, safe `TutorItemSummary`, `hintLevel`,
   `wrongCount`, `probeCount`, `activeProbe`). It never serializes targets,
   grading definitions, hints, worked examples, hypotheses or probe records.
-- `TutorSubmission` returns `attemptId`, `verdict` and the committed snapshot.
+- `TutorSubmission` returns `attemptId`, safe `TutorVerdict` and the committed
+  snapshot. `TutorVerdict::Incorrect` exposes only status and optional stage; it
+  never serializes M2 counterexample evidence/expected values. Full
+  `PracticeVerdict` evidence stays in `attempts.evidence`, and Practice
+  `PracticeSubmission` behavior is unchanged. `TutorVerdict::Unverified` keeps
+  reason, field and message feedback.
 - Typed `TutorSessionError` codes include `TUTOR_SESSION_NOT_FOUND`,
   `TUTOR_SESSION_INACTIVE`, `TUTOR_CONTENT_VERSION_MISMATCH`,
   `TUTOR_STALE_REVISION`, `TUTOR_INVALID_PHASE`, `TUTOR_SESSION_CORRUPT`,
@@ -94,9 +101,30 @@ currently have no reviewed error templates in content, so their hypothesis list
 is empty; this is recorded as a T3/content limitation rather than invented
 classification.
 
+## T2 review correction — M5-T2-R01 (`040d873`, major closed pending re-review)
+
+`TutorSubmission.verdict` now uses the dedicated safe public `TutorVerdict` type
+instead of serializing the complete `PracticeVerdict`. Incorrect verdicts
+serialize only outcome status and optional stage; `evidence` and its
+`expected` counterexample value are omitted from public JSON. Full
+`PracticeVerdict` evidence remains persisted in SQLite `attempts.evidence`, and
+Practice `PracticeSubmission`/serialization is unchanged. Unverified verdicts
+retain structured reason, answer field and actionable message feedback.
+
+Red regression at `bff6223` (`D:\DevTools\Logs\M5-t2-r01-red-bff6223.txt`):
+`tutor_session` 12 passed, 1 failed (exit 101), with both disclosures reported:
+`limit-removable-hole` serialized verdict evidence contained `expected: 4.0`,
+and `implicit-circle-slope` contained `expected: -0.75`. SQLite evidence and
+Practice preservation checks passed before and after.
+
+Green evidence after `040d873` (`D:\DevTools\Logs\M5-t2-r01-green.txt`):
+`tutor_session` 13 passed, 0 failed, including both scalar redactions, full
+SQLite evidence preservation, Unverified `field: "answer"` guidance, and
+Practice full-evidence serialization.
+
 ## Verification evidence
 
-Focused session tests: `crates/tutor-core/tests/tutor_session.rs` (10 tests):
+Focused session tests: `crates/tutor-core/tests/tutor_session.rs` (13 tests):
 `start_commits_safe_snapshot_and_resume_after_reopen`,
 `unverified_keeps_exercise_and_counters_without_mastery_update`,
 `incorrect_hints_and_third_incorrect_persist_diagnosis_state`,
@@ -106,31 +134,35 @@ Focused session tests: `crates/tutor-core/tests/tutor_session.rs` (10 tests):
 `stale_and_duplicate_submissions_reject_before_writing`,
 `failed_saves_roll_back_all_rows_and_allow_draft_retry`,
 `content_mismatch_requires_explicit_restart_preserving_learning_history`,
-`corrupt_session_state_returns_typed_error_without_writes`.
+`corrupt_session_state_returns_typed_error_without_writes`,
+`tutor_incorrect_submission_redacts_expected_counterexample_from_public_json`,
+`tutor_unverified_submission_preserves_actionable_field_feedback`,
+`practice_submission_keeps_full_counterexample_evidence`.
 
-Final workspace gates on the pushed feature tree (`D:\DevTools\Logs\M5-t2-session-rust-gates.txt`
-and `D:\DevTools\Logs\M5-t2-final-frontend-gates.txt`):
+Final workspace gates on the pushed fixed tree (`D:\DevTools\Logs\M5-t2-r01-final-rust-gates.txt`
+and `D:\DevTools\Logs\M5-t2-r01-final-frontend-gates.txt`):
 
 ```text
 cargo fmt --all -- --check                                        exit 0
 cargo clippy --locked --workspace --all-targets -- -D warnings     exit 0
-cargo test --locked --workspace                                   exit 0, 160 passed; 0 failed
+cargo test --locked --workspace                                   exit 0, 163 passed; 0 failed
 npm run lint                                                      exit 0
 npm run typecheck                                                 exit 0
 npm run build                                                     exit 0 (existing Vite chunk-size advisory only)
 npm test                                                          exit 0, 71 tests passed in 8 files
 ```
 
-Rust breakdown (160 total, 0 failed): desktop unit 8; `tutor-core` unit 36
+Rust breakdown (163 total, 0 failed): desktop unit 8; `tutor-core` unit 36
 (including additive v1 migration test); diagnosis 8; error classification 8;
 llm mock 21; m4 evaluation 5; math checker 7; math decomposition 9; math
 normalization 8; math review regressions 2; practice catalog 9; practice core 5;
-practice mastery 6; tutor content 13; tutor selection 5; tutor session 10.
+practice mastery 6; tutor content 13; tutor selection 5; tutor session 13.
 
-Static boundary audit (`D:\DevTools\Logs\M5-t2-boundary-audit.txt`): production
-`session.rs`, `attempt.rs` and `db.rs` have zero `.unwrap(`/`.expect(`, no Tauri,
-network, LLM or async runtime references; `Cargo.toml`/`Cargo.lock` unchanged
-since base `3e582e4`. No dependency was added.
+Static boundary audit (`D:\DevTools\Logs\M5-t2-r01-boundary-audit.txt`):
+production `session.rs`, `attempt.rs` and `db.rs` have zero
+`.unwrap(`/`.expect(`, no Tauri, network, LLM or async runtime references;
+`Cargo.toml`/`Cargo.lock` unchanged since base `3e582e4`. No dependency was
+added.
 
 ## Changed files
 
@@ -138,11 +170,12 @@ since base `3e582e4`. No dependency was added.
   `src-tauri/src/commands.rs` (health test tracks `SCHEMA_VERSION`).
 - `crates/tutor-core/src/attempt.rs` (new shared attempt/mastery helper),
   `crates/tutor-core/src/practice.rs` (uses helper).
-- `crates/tutor-core/src/session.rs` (new), `crates/tutor-core/src/classify.rs`
-  (`ErrorHypothesis` Deserialize for stored session state),
-  `crates/tutor-core/src/lib.rs` (module/re-exports).
-- `crates/tutor-core/tests/tutor_session.rs` (new).
-- `docs/modules/M5/t2-handoff.md`, `docs/STATUS.md`.
+- `crates/tutor-core/src/session.rs` (new; R01 adds safe `TutorVerdict`),
+  `crates/tutor-core/src/classify.rs` (`ErrorHypothesis` Deserialize for stored
+  session state), `crates/tutor-core/src/lib.rs` (module/re-exports).
+- `crates/tutor-core/tests/tutor_session.rs` (new; R01 regressions added).
+- `docs/modules/M5/t2-handoff.md`, `docs/modules/M5/test-plan.md`,
+  `docs/STATUS.md`.
 
 ## Limitations and next action
 
@@ -157,5 +190,5 @@ since base `3e582e4`. No dependency was added.
   improvement claim. Tests use temporary SQLite files only, no live Ollama.
 - Untracked Owner files `1.ipynb` and `run.md` were preserved untouched.
 - Independent review belongs to Codex; final sign-off/merge remains with the
-  Owner/Tech Lead. Next action: Codex review of T2 (`b7766bf`, `28dc046`,
-  `95abdcd`) before T3. Developer pauses here.
+  Owner/Tech Lead. Next action: Codex re-review of T2 R01 fix `040d873` (with
+  `b7766bf`, `28dc046`, `95abdcd`) before T3. Developer pauses here.

@@ -112,6 +112,10 @@ each shell. Focused commands do not replace the full gates.
      leaves none; stale/duplicate submissions reject before writing; save failure keeps
      draft retry; resume after restart restores each phase; content-version mismatch
      requires explicit restart without deleting learning history.
+  4. Serialized `TutorSubmission` uses a safe public verdict: Incorrect identifies
+     status/stage without serializing counterexample expected values, while SQLite
+     attempts keep full evidence and Practice behavior is unchanged. Unverified keeps
+     field-specific actionable feedback; scalar limit/slope examples cover both.
 
 ### M5-AC3 (T3, planned) — diagnosis and reteaching integration
 
