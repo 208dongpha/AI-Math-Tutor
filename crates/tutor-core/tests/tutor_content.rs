@@ -882,6 +882,38 @@ fn scalar_items_reject_variable_expressions_that_are_numerically_close() {
 }
 
 #[test]
+fn scalar_variable_guidance_does_not_disclose_numeric_answer_examples() {
+    let catalog = built_in_tutor_catalog().expect("built-in tutor catalog");
+    let mut findings = Vec::new();
+    for item_id in ["composition-evaluate-at-point", "implicit-circle-slope"] {
+        let verdict = grade_tutor_answer(&catalog, item_id, &answer("x"))
+            .unwrap_or_else(|error| panic!("{item_id} grading failed: {error}"));
+        match verdict {
+            PracticeVerdict::Unverified { field, message, .. } => {
+                if field.as_deref() != Some("answer") {
+                    findings.push(format!("{item_id} identified field {field:?}"));
+                }
+                let lower = message.to_ascii_lowercase();
+                if !(lower.contains("numeric") && lower.contains("variable")) {
+                    findings.push(format!("{item_id} lacks clear guidance: {message:?}"));
+                }
+                if message.chars().any(|character| character.is_ascii_digit()) {
+                    findings.push(format!(
+                        "{item_id} guidance discloses numeric examples: {message:?}"
+                    ));
+                }
+            }
+            other => findings.push(format!("{item_id} expected Unverified, got {other:?}")),
+        }
+    }
+    assert!(
+        findings.is_empty(),
+        "scalar guidance answer-disclosure regression: {}",
+        findings.join("; ")
+    );
+}
+
+#[test]
 fn difference_quotient_simplification_accepts_h_expression_and_rejects_wrong_answer() {
     let catalog = built_in_tutor_catalog().expect("built-in tutor catalog");
     let correct = grade_tutor_answer(

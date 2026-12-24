@@ -1044,7 +1044,7 @@ fn scalar_variable_unverified(variable: &str) -> PracticeVerdict {
         reason: UnverifiedReason::Input(MathInputError::UnsupportedSymbol(variable.to_string())),
         field: Some("answer".to_string()),
         message: format!(
-            "This question expects a single number. Enter a numeric expression without variables (remove {variable}); for example -6/8 or 19.0."
+            "This question expects a single number. Enter a numeric expression without variables (remove {variable})."
         ),
     }
 }
