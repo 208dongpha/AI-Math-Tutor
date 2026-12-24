@@ -9,8 +9,12 @@ Initial T1 code/content commit: `e0d5fb26561addb67c386de9cac73727bebeb3ab`.
 Review request commit: `1d95740cf28d2105de3d06b4c158f6d9754c06de`.
 R01 fix commit: `c60c020b275d4faaa51907b6e3b16b3f700ee645`.
 R02 fix commit: `1a5b284d5ceaff0ff851e439be2df0e15c9e0eae`.
-Status: T1 review corrections R01 and R02 are complete and ready for Codex
-re-review; T2 not started; M5 remains `BUILD` and is not `DONE` or merged.
+Review closure commit: `4d3c660c876472d6495abb9ef4dba3d7a307ec88`.
+R03 fix commit: `2f75900b1970fe2f0f272a35858b4eb656b91709`.
+Status: T1 review corrections R01, R02 and R03 are complete and ready for
+Codex re-review; T2 not started; M5 remains `BUILD` and is not `DONE` or merged.
+The Owner/Tech Lead locally corrected `docs/STATUS.md` Next actor to DeepSeek
+for R03; the accompanying docs commit returns Next actor to Codex.
 
 ## Scope completed
 
@@ -86,6 +90,13 @@ delivery, Tauri or UI changes.
   `(3*(2+h)+1-7)` is `Incorrect`, and an x-based expression is rejected as
   `Unverified` with answer-field feedback. The item remains a formula simplification
   exercise (`scalar: false`).
+- **R03 (`2f75900`) — scalar guidance must not disclose numeric examples.**
+  Removed `-6/8` and `19.0` from `scalar_variable_unverified` feedback because those
+  values are correct answers for `implicit-circle-slope` and
+  `composition-evaluate-at-point`. Feedback remains `Unverified` with
+  `field: "answer"` and clear variable-free numeric-expression instructions, while
+  accepted arithmetic and grading checks are unchanged. Added a regression covering
+  both items and asserting the guidance contains no numeric examples.
 
 ## Verification evidence
 
@@ -110,15 +121,21 @@ Review red/green evidence:
   failed with the same `UnsupportedSymbol("h")` Unverified verdict; exit 101.
 - **R02 green after `1a5b284`** (`D:\DevTools\Logs\M5-t1-r02-green.txt`):
   `tutor_content` 12 passed, 0 failed.
+- **R03 red at `4d3c660`** (`D:\DevTools\Logs\M5-t1-r03-red-4d3c660.txt`):
+  `scalar_variable_guidance_does_not_disclose_numeric_answer_examples` failed with
+  both item findings: `composition-evaluate-at-point` and `implicit-circle-slope`
+  guidance disclosed numeric examples (`for example -6/8 or 19.0`); exit 101.
+- **R03 green after `2f75900`** (`D:\DevTools\Logs\M5-t1-r03-green.txt`):
+  `tutor_content` 13 passed, 0 failed.
 
 Final fixed-tree Rust gates
-(`D:\DevTools\Logs\M5-t1-review-final-rust-gates.txt`):
+(`D:\DevTools\Logs\M5-t1-r03-final-rust-gates.txt`):
 
 ```text
 cargo fmt --all -- --check                                        exit 0
 cargo clippy --locked --workspace --all-targets -- -D warnings     exit 0
-cargo test --locked --workspace                                   exit 0, 148 passed; 0 failed
-new T1 coverage: tutor_content 12, tutor_selection 5, tutor unit 1
+cargo test --locked --workspace                                   exit 0, 149 passed; 0 failed
+new T1 coverage: tutor_content 13, tutor_selection 5, tutor unit 1
 ```
 
 All 24 items were hand-checked in
@@ -137,20 +154,20 @@ Full workspace gates:
 ```text
 cargo fmt --all -- --check                                        exit 0
 cargo clippy --locked --workspace --all-targets -- -D warnings     exit 0
-cargo test --locked --workspace                                   exit 0, 148 tests passed
+cargo test --locked --workspace                                   exit 0, 149 tests passed
 npm run lint                                                      exit 0
 npm run typecheck                                                 exit 0
 npm run build                                                     exit 0 (existing Vite chunk-size advisory only)
 npm test                                                          exit 0, 71 tests passed in 8 files
 ```
 
-Logs: final Rust gates and tests
-`D:\DevTools\Logs\M5-t1-review-final-rust-gates.txt`; final frontend gates
-`D:\DevTools\Logs\M5-t1-review-final-frontend-gates.txt`; review red/green logs
-listed above; initial T1 logs remain under `M5-t1-*` (145 tests at initial
-`e0d5fb2`).
+Logs: final R03 Rust gates and tests
+`D:\DevTools\Logs\M5-t1-r03-final-rust-gates.txt`; final R03 frontend gates
+`D:\DevTools\Logs\M5-t1-r03-final-frontend-gates.txt`; review red/green logs
+listed above; prior review logs remain under `M5-t1-*` (148 tests at `7f5ccb1`,
+145 tests at initial `e0d5fb2`).
 
-Static boundary audit (`D:\DevTools\Logs\M5-t1-review-boundary-audit.txt`):
+Static boundary audit (`D:\DevTools\Logs\M5-t1-r03-boundary-audit.txt`):
 production `tutor.rs` (before `#[cfg(test)]`) has zero `.unwrap(`/`.expect(` and
 no Tauri, network, LLM or async runtime references; `Cargo.toml`/`Cargo.lock`
 unchanged since base `3e582e4`. No new dependency was added. All existing
@@ -160,12 +177,13 @@ exercises/IDs are preserved.
 ## Changed files
 
 - `content/tutor.json` (new; scalar flags and R02 `h` grammar update).
-- `crates/tutor-core/src/tutor.rs` (new; R01 scalar validation/feedback),
-  `crates/tutor-core/src/lib.rs` (module and re-exports).
-- `crates/tutor-core/tests/tutor_content.rs` (new; R01/R02 regressions added),
+- `crates/tutor-core/src/tutor.rs` (new; R01 scalar validation/feedback, R03
+  disclosure-safe guidance), `crates/tutor-core/src/lib.rs` (module and re-exports).
+- `crates/tutor-core/tests/tutor_content.rs` (new; R01/R02/R03 regressions added),
   `crates/tutor-core/tests/tutor_selection.rs` (new).
 - `docs/modules/M5/test-plan.md`, `docs/modules/M5/t1-handoff.md` (new/updated).
-- `docs/STATUS.md` (updated for T1 handoff and review re-request).
+- `docs/STATUS.md` (updated for T1 handoff, local Next actor correction and review
+  re-request).
 
 ## Limitations and next action
 
@@ -181,5 +199,6 @@ exercises/IDs are preserved.
 - Independent review belongs to Codex; final sign-off/merge remains with the
   Owner/Tech Lead. Untracked Owner files `1.ipynb` and `run.md` were preserved
   untouched.
-- Next action: Codex re-review of T1 review fixes `c60c020` and `1a5b284`
-  before T2. Developer pauses here.
+- Next action: Codex re-review of R03 fix `2f75900` (with R01/R02 closed)
+  before T2. `docs/STATUS.md` Next actor was locally corrected to DeepSeek for
+  R03 and this handoff returns it to Codex. Developer pauses here.

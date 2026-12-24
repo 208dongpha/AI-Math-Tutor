@@ -92,7 +92,8 @@ each shell. Focused commands do not replace the full gates.
   12. Scalar expression items (limits, point evaluations and slopes) are explicitly
       marked scalar in content and require variable-free numeric answers; variable-bearing
       expressions return Unverified with answer-field feedback before numerical
-      equivalence. Arithmetic such as `-6/8`, formula exercises and M2 tolerances remain
+      equivalence; feedback must not include numeric examples that could disclose an
+      answer. Arithmetic such as `-6/8`, formula exercises and M2 tolerances remain
       accepted, and formula items declare the variable used in their prompt (for example
       `h` for the difference-quotient simplification).
 
