@@ -13,7 +13,7 @@ use serde::Serialize;
 use crate::error::DbError;
 
 /// Current schema version stored in `PRAGMA user_version`.
-pub const SCHEMA_VERSION: u32 = 1;
+pub const SCHEMA_VERSION: u32 = 2;
 
 /// Bounded default wait for a locked database.
 pub const DEFAULT_BUSY_TIMEOUT: Duration = Duration::from_millis(5000);
@@ -76,6 +76,22 @@ CREATE TABLE chunks (
     text TEXT NOT NULL,
     embedding BLOB
 );
+"#;
+
+/// Additive v1 -> v2 migration for the M5 tutor session state machine.
+///
+/// `sessions.state` carries the persisted phase. The new columns hold the
+/// current item, shown hint level, item rotation marker, diagnosis payloads,
+/// optimistic revision and loaded content version. Legacy rows keep defaults.
+const MIGRATION_V1_TO_V2: &str = r#"
+ALTER TABLE sessions ADD COLUMN item_id TEXT;
+ALTER TABLE sessions ADD COLUMN hint_level INTEGER NOT NULL DEFAULT 0 CHECK (hint_level >= 0);
+ALTER TABLE sessions ADD COLUMN item_rotation TEXT;
+ALTER TABLE sessions ADD COLUMN hypotheses TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE sessions ADD COLUMN probe_records TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE sessions ADD COLUMN active_probe TEXT;
+ALTER TABLE sessions ADD COLUMN revision INTEGER NOT NULL DEFAULT 0 CHECK (revision >= 0);
+ALTER TABLE sessions ADD COLUMN content_version INTEGER NOT NULL DEFAULT 0 CHECK (content_version >= 0);
 "#;
 
 /// Connection options.
@@ -141,10 +157,13 @@ impl Database {
                 supported: SCHEMA_VERSION,
             });
         }
+        if version < 0 {
+            return Err(DbError::OpenFailed);
+        }
 
         enable_wal(&connection)?;
-        if version == 0 {
-            migrate(&mut connection)?;
+        if version < i64::from(SCHEMA_VERSION) {
+            migrate(&mut connection, version)?;
         }
 
         Ok(Self {
@@ -233,11 +252,18 @@ fn read_schema_version(connection: &Connection) -> Result<i64, DbError> {
         .map_err(map_rusqlite_error)
 }
 
-fn migrate(connection: &mut Connection) -> Result<(), DbError> {
+fn migrate(connection: &mut Connection, from_version: i64) -> Result<(), DbError> {
     let transaction = connection.transaction().map_err(map_rusqlite_error)?;
-    transaction
-        .execute_batch(SCHEMA_V1)
-        .map_err(map_rusqlite_error)?;
+    if from_version == 0 {
+        transaction
+            .execute_batch(SCHEMA_V1)
+            .map_err(map_rusqlite_error)?;
+    }
+    if from_version <= 1 {
+        transaction
+            .execute_batch(MIGRATION_V1_TO_V2)
+            .map_err(map_rusqlite_error)?;
+    }
     transaction
         .pragma_update(None, "user_version", i64::from(SCHEMA_VERSION))
         .map_err(map_rusqlite_error)?;
@@ -360,6 +386,141 @@ mod tests {
     }
 
     #[test]
+    fn migrates_v1_schema_additively_and_preserves_history() {
+        let (_directory, path) = temporary_database();
+        {
+            let raw = Connection::open(&path).expect("raw v1 connection");
+            raw.execute_batch(SCHEMA_V1).expect("create v1 schema");
+            raw.pragma_update(None, "user_version", 1)
+                .expect("set v1 user_version");
+            raw.execute_batch(
+                r#"
+                INSERT INTO attempts
+                    (id, concept_id, exercise, answer, verdict, evidence, hint_level, error_ids, created_at)
+                VALUES
+                    (7, 'power-rule', '{"id":"direct-square"}', '{"answer":"2x"}',
+                     'Verified', '{"status":"verified"}', 0, NULL, '2026-12-20T00:00:00.000Z');
+                INSERT INTO mastery (concept_id, probability, updated_at)
+                VALUES ('power-rule', 0.7, '2026-12-20T00:00:00.000Z');
+                INSERT INTO mastery_events
+                    (id, attempt_id, concept_id, prior, posterior, param_version)
+                VALUES (3, 7, 'power-rule', 0.3, 0.7, 'bkt-v1');
+                INSERT INTO sessions
+                    (id, state, concept_id, wrong_count, probe_count, updated_at)
+                VALUES (4, 'present', 'power-rule', 2, 1, '2026-12-20T00:00:00.000Z');
+                INSERT INTO documents (id, name, hash)
+                VALUES (5, 'notes.md', 'hash-v1');
+                INSERT INTO chunks (id, document_id, page, heading, text, embedding)
+                VALUES (6, 5, 2, 'Limits', 'saved text', NULL);
+                "#,
+            )
+            .expect("seed v1 history");
+        }
+
+        let database = Database::open(&path).expect("migrate v1 database");
+        let health = database.health().expect("migrated health");
+        assert_eq!(SCHEMA_VERSION, 2);
+        assert_eq!(health.schema_version, 2);
+        assert!(
+            column_names(&database, "sessions").contains(&"revision".to_string()),
+            "migration must add tutor session columns"
+        );
+
+        let session = database
+            .with_connection(|connection| {
+                connection.query_row(
+                    "SELECT state, concept_id, wrong_count, probe_count, updated_at, \
+                            item_id, hint_level, item_rotation, hypotheses, probe_records, \
+                            active_probe, revision, content_version \
+                     FROM sessions WHERE id = 4",
+                    [],
+                    |row| {
+                        Ok((
+                            row.get::<_, String>(0)?,
+                            row.get::<_, Option<String>>(1)?,
+                            row.get::<_, i64>(2)?,
+                            row.get::<_, i64>(3)?,
+                            row.get::<_, String>(4)?,
+                            row.get::<_, Option<String>>(5)?,
+                            row.get::<_, i64>(6)?,
+                            row.get::<_, Option<String>>(7)?,
+                            row.get::<_, String>(8)?,
+                            row.get::<_, String>(9)?,
+                            row.get::<_, Option<String>>(10)?,
+                            row.get::<_, i64>(11)?,
+                            row.get::<_, i64>(12)?,
+                        ))
+                    },
+                )
+            })
+            .expect("migrated legacy session row");
+        assert_eq!(session.0, "present");
+        assert_eq!(session.1.as_deref(), Some("power-rule"));
+        assert_eq!((session.2, session.3), (2, 1));
+        assert_eq!(session.4, "2026-12-20T00:00:00.000Z");
+        assert_eq!(session.5, None);
+        assert_eq!(session.6, 0);
+        assert_eq!(session.7, None);
+        assert_eq!(session.8, "[]");
+        assert_eq!(session.9, "[]");
+        assert_eq!(session.10, None);
+        assert_eq!(session.11, 0);
+        assert_eq!(session.12, 0);
+
+        let history = database
+            .with_connection(|connection| {
+                connection.query_row(
+                    "SELECT \
+                        (SELECT count(*) FROM attempts), \
+                        (SELECT count(*) FROM mastery), \
+                        (SELECT count(*) FROM mastery_events), \
+                        (SELECT count(*) FROM documents), \
+                        (SELECT count(*) FROM chunks)",
+                    [],
+                    |row| {
+                        Ok((
+                            row.get::<_, i64>(0)?,
+                            row.get::<_, i64>(1)?,
+                            row.get::<_, i64>(2)?,
+                            row.get::<_, i64>(3)?,
+                            row.get::<_, i64>(4)?,
+                        ))
+                    },
+                )
+            })
+            .expect("preserved v1 history counts");
+        assert_eq!(history, (1, 1, 1, 1, 1));
+
+        let (attempt_exercise, probability, posterior, chunk_text) = database
+            .with_connection(|connection| {
+                let attempt_exercise: String = connection.query_row(
+                    "SELECT exercise FROM attempts WHERE id = 7",
+                    [],
+                    |row| row.get(0),
+                )?;
+                let probability: f64 = connection.query_row(
+                    "SELECT probability FROM mastery WHERE concept_id = 'power-rule'",
+                    [],
+                    |row| row.get(0),
+                )?;
+                let posterior: f64 = connection.query_row(
+                    "SELECT posterior FROM mastery_events WHERE id = 3",
+                    [],
+                    |row| row.get(0),
+                )?;
+                let chunk_text: String =
+                    connection
+                        .query_row("SELECT text FROM chunks WHERE id = 6", [], |row| row.get(0))?;
+                Ok((attempt_exercise, probability, posterior, chunk_text))
+            })
+            .expect("preserved v1 history values");
+        assert_eq!(attempt_exercise, r#"{"id":"direct-square"}"#);
+        assert_eq!(probability, 0.7);
+        assert_eq!(posterior, 0.7);
+        assert_eq!(chunk_text, "saved text");
+    }
+
+    #[test]
     fn schema_contains_the_six_spec_tables_and_columns() {
         let (_directory, path) = temporary_database();
         let database = Database::open(&path).expect("open database");
@@ -424,6 +585,14 @@ mod tests {
                     "wrong_count",
                     "probe_count",
                     "updated_at",
+                    "item_id",
+                    "hint_level",
+                    "item_rotation",
+                    "hypotheses",
+                    "probe_records",
+                    "active_probe",
+                    "revision",
+                    "content_version",
                 ],
             ),
             ("documents", &["id", "name", "hash"]),

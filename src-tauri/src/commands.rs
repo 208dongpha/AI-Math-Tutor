@@ -274,6 +274,7 @@ impl Drop for PracticeSubmissionGuard {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tutor_core::SCHEMA_VERSION;
 
     fn temporary_database_path() -> (tempfile::TempDir, PathBuf) {
         let directory = tempfile::tempdir().expect("temporary directory");
@@ -295,12 +296,12 @@ mod tests {
         let slot = Mutex::new(None);
 
         let health = database_health(&Ok(path.clone()), &slot).expect("health");
-        assert_eq!(health.schema_version, 1);
+        assert_eq!(health.schema_version, SCHEMA_VERSION);
         assert!(health.journal_mode.eq_ignore_ascii_case("wal"));
         assert!(health.fts5);
 
         let health_again = database_health(&Ok(path), &slot).expect("health again");
-        assert_eq!(health_again.schema_version, 1);
+        assert_eq!(health_again.schema_version, SCHEMA_VERSION);
     }
 
     #[test]
