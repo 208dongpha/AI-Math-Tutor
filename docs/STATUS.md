@@ -1,5 +1,5 @@
 Module: M5
 State: BUILD
-Next actor: Codex, Architect and Reviewer
+Next actor: DeepSeek, Developer and QA
 Branch: feat/m5-tutor
-Notes: M5 T3 complete at 960d53a; see docs/modules/M5/t3-handoff.md. Ready for Codex review before T4; M5 remains BUILD and is not DONE.
+Notes: Resolve M5-T3-R01 in docs/modules/M5/review-t3.md and return to Codex before T4.
