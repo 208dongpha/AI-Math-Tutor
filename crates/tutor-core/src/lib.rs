@@ -3,16 +3,20 @@
 //! This crate must never depend on Tauri: the desktop layer stays thin and the
 //! same rules are reused by every entry point.
 
+mod attempt;
 pub mod classify;
 pub mod config;
 pub mod db;
 pub mod diagnose;
 pub mod error;
+pub mod hints;
 pub mod llm;
 pub mod mastery;
 pub mod math;
 pub mod metrics;
 pub mod practice;
+pub mod session;
+pub mod tutor;
 
 pub use classify::{ErrorHypothesis, classify_error, serialize_hypothesis_ids};
 pub use config::{
@@ -24,6 +28,10 @@ pub use diagnose::{
     diagnose,
 };
 pub use error::{ConfigError, DbError, LlmError};
+pub use hints::{
+    HintDeliveryOptions, MAX_HINT_RESPONSE_BYTES, MAX_HINT_TEXT_CHARS, phrase_tutor_hint,
+    submit_tutor_answer_with_hints,
+};
 pub use llm::{
     DEFAULT_MODEL, DIAGNOSTIC_PROMPT, GenerationRequest, GenerationResult, LlmClient, ModelInfo,
     OLLAMA_BASE_URL, OllamaClient, OllamaConfig, OllamaStatus, SUPPORTED_MODELS,
@@ -47,6 +55,18 @@ pub use practice::{
     PracticeSubmission, PracticeVerdict, built_in_catalog, display_math_from_normalized,
     parse_catalog, preview_practice_answer, submit_practice_answer,
     submit_practice_answer_with_hint, unverified_reason_message,
+};
+pub use session::{
+    ActiveProbe, TutorHint, TutorHintKind, TutorHintSource, TutorPhase, TutorReteach,
+    TutorSessionError, TutorSessionSnapshot, TutorSubmission, TutorVerdict, continue_tutor,
+    restart_tutor_session, start_or_resume_tutor, submit_tutor_answer,
+};
+pub use tutor::{
+    MIN_ITEMS_PER_SKILL, SUPPORTED_TUTOR_CATALOG_VERSION, TutorAnswers, TutorCatalog,
+    TutorContentError, TutorGrading, TutorGradingError, TutorHints, TutorItem, TutorItemSummary,
+    TutorPreview, TutorPreviewError, TutorSelection, TutorSelectionError, WorkedExample,
+    built_in_tutor_catalog, grade_tutor_answer, parse_tutor_catalog, preview_tutor_answer,
+    select_next_tutor_item,
 };
 
 /// Version reported by the crate manifest.

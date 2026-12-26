@@ -120,4 +120,27 @@ describe("cardless content layout", () => {
     expect(reduced).toMatch(/transition-duration:\s*0\.01ms\s*!important/);
     expect(reduced).toMatch(/transition-delay:\s*0s\s*!important/);
   });
+
+  it("keeps Tutor reading surfaces free of starfield and stacks fields narrowly", () => {
+    expect(css).toMatch(/\.tutor-view\s*\{[^}]*max-width:\s*900px/s);
+    expect(css).not.toMatch(
+      /\.tutor-(form|preview|result|exercise|hint|feedback|reteach|complete)[^{]*\{[^}]*background-image/s,
+    );
+    expect(css).toMatch(
+      /\.tutor-feedback,[\s\S]*?scroll-margin-top:\s*16px/s,
+    );
+    expect(css).toMatch(
+      /\.tutor-feedback[\s\S]*?border-left:\s*4px solid/s,
+    );
+    const narrow = mediaBlock("(max-width: 720px)");
+    expect(narrow).toMatch(
+      /\.tutor-fields\s*\{[^}]*grid-template-columns:\s*1fr/s,
+    );
+    expect(narrow).toMatch(
+      /\.tutor-hint[^{]*\{[^}]*padding:\s*14px/s,
+    );
+    expect(narrow).toMatch(
+      /\.tutor-reteach__steps\s*\{[^}]*padding-left:\s*1\.2rem/s,
+    );
+  });
 });

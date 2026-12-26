@@ -1,5 +1,5 @@
-Module: M4
-State: SIGNOFF
-Next actor: Kai, Owner and Tech Lead
-Branch: feat/m4-learner-model
-Notes: Kai approved M4 on 2026-12-22 after independent review. See docs/modules/M4/signoff.md. Confirm Windows CI and complete the Owner merge before M5.
+Module: M5
+State: BUILD
+Next actor: DeepSeek, Developer and QA
+Branch: feat/m5-tutor
+Notes: Resolve M5-T5-R01 through R03 in docs/modules/M5/review-t5.md. Return to Codex before T6.

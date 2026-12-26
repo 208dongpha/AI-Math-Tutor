@@ -1,0 +1,1206 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { invoke } from "@tauri-apps/api/core";
+import { useState } from "react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type {
+  TutorHint,
+  TutorItemSummary,
+  TutorPreview,
+  TutorSessionSnapshot,
+  TutorSubmission,
+} from "../types";
+import { TutorView } from "./TutorView";
+
+vi.mock("@tauri-apps/api/core", () => ({
+  invoke: vi.fn(),
+}));
+
+const invokeMock = vi.mocked(invoke);
+const scrollIntoViewMock = vi.fn();
+
+const algebraItem: TutorItemSummary = {
+  id: "algebra-expand-square",
+  conceptId: "algebraic-manipulation",
+  conceptName: "Algebraic manipulation",
+  title: "Expand a binomial square",
+  prompt: "Simplify (x + 2)^2.",
+  answerFields: ["answer"],
+};
+
+const productItem: TutorItemSummary = {
+  id: "product-x-sin-x",
+  conceptId: "product-rule",
+  conceptName: "Product rule",
+  title: "Derivative of x sin(x)",
+  prompt: "Find the derivative of f(x) = x sin(x) using the product rule.",
+  answerFields: ["u", "v", "uPrime", "vPrime", "result"],
+};
+
+const probeItem: TutorItemSummary = {
+  id: "product-x-exp",
+  conceptId: "product-rule",
+  conceptName: "Product rule",
+  title: "Derivative of x e^x",
+  prompt: "Find the derivative of f(x) = x*exp(x).",
+  answerFields: ["answer"],
+};
+
+const guidingHint: TutorHint = {
+  level: 1,
+  kind: "guidingQuestion",
+  text: "How do you expand (a + b)^2 without dropping the middle term?",
+  source: "prepared",
+};
+
+const ruleHint: TutorHint = {
+  level: 2,
+  kind: "ruleReminder",
+  text: "Use (a + b)^2 = a^2 + 2ab + b^2, then combine like terms.",
+  source: "prepared",
+};
+
+const presentSnapshot: TutorSessionSnapshot = {
+  sessionId: 1,
+  revision: 1,
+  contentVersion: 1,
+  phase: "present",
+  conceptId: "algebraic-manipulation",
+  item: algebraItem,
+  hintLevel: 0,
+  wrongCount: 0,
+  probeCount: 0,
+  activeProbe: null,
+  hint: null,
+  reteach: null,
+};
+
+const algebraPreview: TutorPreview = {
+  itemId: "algebra-expand-square",
+  fields: [
+    {
+      field: "answer",
+      normalized: "x ^ 2 + 2 * x + 4",
+      display: "x ^ 2 + 2 \\cdot x + 4",
+    },
+  ],
+};
+
+function mockCommands(
+  handlers: (command: string, args: unknown) => unknown = () => undefined,
+) {
+  invokeMock.mockImplementation((command: string, args?: unknown) => {
+    const handled = handlers(command, args);
+    if (handled !== undefined) {
+      return handled as never;
+    }
+    if (command === "start_or_resume_tutor") {
+      return Promise.resolve(presentSnapshot) as never;
+    }
+    return Promise.reject(
+      new Error(`unexpected command: ${command}`),
+    ) as never;
+  });
+}
+
+function PhrasingHarness({
+  model,
+  initialPhrase = false,
+}: {
+  model: string;
+  initialPhrase?: boolean;
+}) {
+  const [phraseHints, setPhraseHints] = useState(initialPhrase);
+  return (
+    <TutorView
+      selectedModel={model}
+      phraseHints={phraseHints}
+      onPhraseHintsChange={setPhraseHints}
+    />
+  );
+}
+
+beforeEach(() => {
+  invokeMock.mockReset();
+  scrollIntoViewMock.mockReset();
+  Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+    configurable: true,
+    value: scrollIntoViewMock,
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+});
+
+describe("TutorView", () => {
+  it("previews and confirms with KaTeX, invalidates edits, submits, shows offline hints and focuses feedback", async () => {
+    const user = userEvent.setup();
+    const submitted: unknown[] = [];
+    const wrongSnapshot: TutorSessionSnapshot = {
+      ...presentSnapshot,
+      revision: 2,
+      hintLevel: 1,
+      wrongCount: 1,
+      hint: guidingHint,
+    };
+    mockCommands((command, args) => {
+      if (command === "preview_tutor_answer") {
+        expect(args).toEqual({
+          itemId: "algebra-expand-square",
+          answers: { answer: "x^2 + 2*x + 4" },
+        });
+        return Promise.resolve(algebraPreview);
+      }
+      if (command === "submit_tutor_answer") {
+        submitted.push(args);
+        return Promise.resolve({
+          attemptId: 1,
+          verdict: { status: "incorrect", stage: null },
+          session: wrongSnapshot,
+        } satisfies TutorSubmission);
+      }
+      return undefined;
+    });
+
+    render(<TutorView />);
+    expect(
+      await screen.findByRole("heading", { name: "Tutor" }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Expand a binomial square" }),
+    ).toBeInTheDocument();
+    expect(document.querySelector(".tutor-exercise .katex")).not.toBeNull();
+    expect(document.querySelector(".tutor-exercise math")).not.toBeNull();
+
+    const input = screen.getByLabelText("Answer");
+    await user.type(input, "x^2 + 2*x + 4");
+    expect(screen.getByRole("button", { name: "Check answer" })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "Preview" }));
+    expect(await screen.findByText("Interpreted formulas")).toBeInTheDocument();
+    expect(screen.getByText("x ^ 2 + 2 * x + 4")).toBeInTheDocument();
+    expect(document.querySelector(".tutor-preview .katex")).not.toBeNull();
+    expect(document.querySelector(".tutor-preview math")).not.toBeNull();
+    expect(invokeMock).toHaveBeenCalledWith("preview_tutor_answer", {
+      itemId: "algebra-expand-square",
+      answers: { answer: "x^2 + 2*x + 4" },
+    });
+
+    const confirm = screen.getByRole("button", { name: "Confirm formulas" });
+    await user.click(confirm);
+    expect(
+      screen.getByText("Formulas confirmed. Ready to check."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Check answer" })).toBeEnabled();
+
+    await user.type(input, "+0");
+    expect(screen.queryByText("Interpreted formulas")).toBeNull();
+    expect(
+      screen.queryByText("Formulas confirmed. Ready to check."),
+    ).toBeNull();
+    expect(screen.getByRole("button", { name: "Check answer" })).toBeDisabled();
+
+    await user.clear(input);
+    await user.type(input, "x^2 + 2*x + 4");
+    await user.click(screen.getByRole("button", { name: "Preview" }));
+    await screen.findByText("Interpreted formulas");
+    await user.click(screen.getByRole("button", { name: "Confirm formulas" }));
+    await user.click(screen.getByRole("button", { name: "Check answer" }));
+
+    expect(await screen.findByText(/Saved attempt #1/)).toBeInTheDocument();
+    const feedbackHeading = screen.getByRole("heading", {
+      name: "Incorrect",
+    });
+    expect(feedbackHeading).toBeInTheDocument();
+    expect(submitted).toEqual([
+      {
+        sessionId: 1,
+        revision: 1,
+        answers: { answer: "x^2 + 2*x + 4" },
+        phraseHints: false,
+        model: "qwen3.5:4b",
+      },
+    ]);
+    expect(screen.getByText("Guiding question")).toBeInTheDocument();
+    const hintSection = document.querySelector(".tutor-hint");
+    expect(hintSection?.querySelector(".katex")).not.toBeNull();
+    expect(hintSection?.querySelector("math")).not.toBeNull();
+    expect(hintSection?.textContent).toContain("middle term");
+    expect(screen.getByText("Prepared offline hint")).toBeInTheDocument();
+    expect(screen.queryByText(ruleHint.text)).toBeNull();
+    expect(input).toHaveValue("x^2 + 2*x + 4");
+    expect(screen.getByRole("button", { name: "Check answer" })).toBeDisabled();
+
+    await waitFor(() => {
+      expect(feedbackHeading).toHaveFocus();
+    });
+    expect(scrollIntoViewMock).toHaveBeenCalled();
+
+    await user.type(input, "1");
+    expect(screen.queryByText(/Saved attempt #1/)).toBeNull();
+    expect(screen.getByText("Guiding question")).toBeInTheDocument();
+  });
+
+  it("shows level-two rule reminders as prepared offline hints without other hints", async () => {
+    mockCommands((command) => {
+      if (command === "start_or_resume_tutor") {
+        return Promise.resolve({
+          ...presentSnapshot,
+          revision: 3,
+          hintLevel: 2,
+          wrongCount: 2,
+          hint: ruleHint,
+        } satisfies TutorSessionSnapshot);
+      }
+      return undefined;
+    });
+
+    render(<TutorView />);
+    expect(
+      await screen.findByRole("heading", { name: "Rule reminder" }),
+    ).toBeInTheDocument();
+    const hintSection = document.querySelector(".tutor-hint");
+    expect(hintSection?.querySelector(".katex")).not.toBeNull();
+    expect(hintSection?.querySelector("math")).not.toBeNull();
+    expect(hintSection?.textContent).toContain("combine like terms");
+    expect(screen.getByText("Prepared offline hint")).toBeInTheDocument();
+    expect(screen.getByText("Hint 2 of 2")).toBeInTheDocument();
+    expect(screen.queryByText(guidingHint.text)).toBeNull();
+  });
+
+  it("identifies and focuses a malformed preview field", async () => {
+    const user = userEvent.setup();
+    mockCommands((command) => {
+      if (command === "start_or_resume_tutor") {
+        return Promise.resolve({
+          ...presentSnapshot,
+          conceptId: "product-rule",
+          item: productItem,
+        } satisfies TutorSessionSnapshot);
+      }
+      if (command === "preview_tutor_answer") {
+        return Promise.reject({
+          code: "INVALID_TUTOR_EXPRESSION",
+          message: "invalid expression in vPrime: malformed syntax: cos(",
+          field: "vPrime",
+        });
+      }
+      return undefined;
+    });
+
+    render(<TutorView />);
+    await screen.findByRole("heading", { name: /Derivative of/ });
+    await user.click(screen.getByRole("button", { name: "Preview" }));
+
+    const field = screen.getByLabelText("v'");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "v': One expression could not be read. Check the highlighted field and preview again.",
+    );
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("button", { name: "Confirm formulas" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Check answer" })).toBeDisabled();
+    await waitFor(() => {
+      expect(field).toHaveFocus();
+    });
+  });
+
+  it("ignores stale preview responses after an edit", async () => {
+    const user = userEvent.setup();
+    let resolvePreview: ((value: TutorPreview) => void) | undefined;
+    mockCommands((command) => {
+      if (command === "preview_tutor_answer") {
+        return new Promise<TutorPreview>((resolve) => {
+          resolvePreview = resolve;
+        });
+      }
+      return undefined;
+    });
+
+    render(<TutorView />);
+    await screen.findByRole("heading", { name: "Expand a binomial square" });
+    const input = screen.getByLabelText("Answer");
+    await user.type(input, "x");
+    await user.click(screen.getByRole("button", { name: "Preview" }));
+    expect(screen.getByRole("button", { name: "Previewing…" })).toBeDisabled();
+    await user.type(input, "+1");
+
+    await act(async () => {
+      resolvePreview?.(algebraPreview);
+    });
+    expect(screen.queryByText("Interpreted formulas")).toBeNull();
+    expect(screen.getByRole("button", { name: "Check answer" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Preview" })).toBeEnabled();
+  });
+
+  it("prevents duplicate submits, preserves the draft on save failure and retries", async () => {
+    const user = userEvent.setup();
+    let submitCalls = 0;
+    let rejectFirst: ((reason?: unknown) => void) | undefined;
+    const nextSnapshot: TutorSessionSnapshot = {
+      ...presentSnapshot,
+      revision: 2,
+      item: {
+        ...algebraItem,
+        id: "algebra-factor-difference",
+        title: "Factor a difference of squares",
+        prompt: "Simplify (x^2 - 9)/(x - 3) for x not equal to 3.",
+      },
+    };
+    mockCommands((command) => {
+      if (command === "preview_tutor_answer") {
+        return Promise.resolve(algebraPreview);
+      }
+      if (command === "submit_tutor_answer") {
+        submitCalls += 1;
+        if (submitCalls === 1) {
+          return new Promise((_, reject) => {
+            rejectFirst = reject;
+          });
+        }
+        return Promise.resolve({
+          attemptId: 7,
+          verdict: { status: "verified", evidence: { validPoints: 20 } },
+          session: nextSnapshot,
+        } satisfies TutorSubmission);
+      }
+      return undefined;
+    });
+
+    render(<TutorView />);
+    await screen.findByRole("heading", { name: "Expand a binomial square" });
+    const input = screen.getByLabelText("Answer");
+    await user.type(input, "x^2 + 4*x + 4");
+    await user.click(screen.getByRole("button", { name: "Preview" }));
+    await screen.findByText("Interpreted formulas");
+    await user.click(screen.getByRole("button", { name: "Confirm formulas" }));
+
+    const check = screen.getByRole("button", { name: "Check answer" });
+    fireEvent.click(check);
+    fireEvent.click(check);
+    expect(submitCalls).toBe(1);
+    expect(screen.getByText("Checking and saving attempt…")).toBeInTheDocument();
+    expect(input).toBeDisabled();
+
+    await act(async () => {
+      rejectFirst?.({ code: "DB_BUSY", message: "the local database is busy" });
+    });
+    expect(await screen.findByText("Attempt was not saved")).toBeInTheDocument();
+    expect(input).toHaveValue("x^2 + 4*x + 4");
+    expect(input).toBeEnabled();
+    expect(screen.getByText("Interpreted formulas")).toBeInTheDocument();
+    expect(screen.queryByText(/Saved attempt/)).toBeNull();
+
+    await user.click(
+      screen.getByRole("button", { name: "Retry saving attempt" }),
+    );
+    expect(await screen.findByText(/Attempt #7/)).toBeInTheDocument();
+    expect(screen.getByText("Previous attempt outcome · Attempt #7")).toBeInTheDocument();
+    expect(screen.getByText("Numerical match on 20 valid points.")).toBeInTheDocument();
+    expect(submitCalls).toBe(2);
+    expect(await screen.findByText("Factor a difference of squares")).toBeInTheDocument();
+    expect(input).toHaveValue("");
+  });
+
+  it("offers reload on a stale submission while preserving the draft", async () => {
+    const user = userEvent.setup();
+    let starts = 0;
+    mockCommands((command) => {
+      if (command === "start_or_resume_tutor") {
+        starts += 1;
+        return Promise.resolve(
+          starts === 1
+            ? presentSnapshot
+            : {
+                ...presentSnapshot,
+                revision: 9,
+                item: {
+                  ...algebraItem,
+                  id: "algebra-factor-difference",
+                  title: "Factor a difference of squares",
+                },
+              },
+        );
+      }
+      if (command === "preview_tutor_answer") {
+        return Promise.resolve(algebraPreview);
+      }
+      if (command === "submit_tutor_answer") {
+        return Promise.reject({
+          code: "TUTOR_STALE_REVISION",
+          message: "stale tutor submission",
+        });
+      }
+      return undefined;
+    });
+
+    render(<TutorView />);
+    await screen.findByRole("heading", { name: "Expand a binomial square" });
+    const input = screen.getByLabelText("Answer");
+    await user.type(input, "x^2 + 4*x + 4");
+    await user.click(screen.getByRole("button", { name: "Preview" }));
+    await screen.findByText("Interpreted formulas");
+    await user.click(screen.getByRole("button", { name: "Confirm formulas" }));
+    await user.click(screen.getByRole("button", { name: "Check answer" }));
+
+    expect(await screen.findByText("Session changed")).toBeInTheDocument();
+    expect(
+      screen.getByText(/This tutor session changed elsewhere/),
+    ).toBeInTheDocument();
+    expect(input).toHaveValue("x^2 + 4*x + 4");
+
+    await user.click(
+      screen.getByRole("button", { name: "Reload latest session" }),
+    );
+    expect(
+      await screen.findByRole("heading", {
+        name: "Factor a difference of squares",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Session changed")).toBeNull();
+    expect(screen.getByLabelText("Answer")).toHaveValue("");
+  });
+
+  it("shows a diagnosis probe, reteach worked example and continues to the next item", async () => {
+    const user = userEvent.setup();
+    const diagnosisSnapshot: TutorSessionSnapshot = {
+      ...presentSnapshot,
+      revision: 4,
+      phase: "diagnosis",
+      conceptId: "product-rule",
+      item: probeItem,
+      activeProbe: { conceptId: "product-rule", itemId: "product-x-exp" },
+      probeCount: 0,
+    };
+    const reteachSnapshot: TutorSessionSnapshot = {
+      ...presentSnapshot,
+      revision: 5,
+      phase: "reteach",
+      conceptId: "product-rule",
+      item: null,
+      activeProbe: null,
+      probeCount: 2,
+      reteach: {
+        conceptId: "product-rule",
+        conceptName: "Product rule",
+        uncertainty: null,
+        workedExample: {
+          title: "Worked example: derivative of x*cos(x)",
+          prompt: "Find the derivative of f(x) = x*cos(x).",
+          steps: [
+            "Take u = x and v = cos(x).",
+            "Apply u'*v + u*v' to get cos(x) - x*sin(x).",
+          ],
+          answer: "cos(x) - x*sin(x)",
+        },
+      },
+    };
+    const continuedSnapshot: TutorSessionSnapshot = {
+      ...presentSnapshot,
+      revision: 6,
+      conceptId: "product-rule",
+      item: productItem,
+    };
+    mockCommands((command, args) => {
+      if (command === "start_or_resume_tutor") {
+        return Promise.resolve(diagnosisSnapshot);
+      }
+      if (command === "preview_tutor_answer") {
+        expect(args).toEqual({
+          itemId: "product-x-exp",
+          answers: { answer: "0" },
+        });
+        return Promise.resolve({
+          itemId: "product-x-exp",
+          fields: [{ field: "answer", normalized: "0", display: "0" }],
+        });
+      }
+      if (command === "submit_tutor_answer") {
+        return Promise.resolve({
+          attemptId: 4,
+          verdict: { status: "incorrect", stage: null },
+          session: reteachSnapshot,
+        } satisfies TutorSubmission);
+      }
+      if (command === "continue_tutor") {
+        expect(args).toEqual({ sessionId: 1, revision: 5 });
+        return Promise.resolve(continuedSnapshot);
+      }
+      return undefined;
+    });
+
+    render(<TutorView />);
+    expect(
+      await screen.findByText("Diagnosis probe · Product rule"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("0 completed")).toBeInTheDocument();
+    const input = screen.getByLabelText("Answer");
+    await user.type(input, "0");
+    await user.click(screen.getByRole("button", { name: "Preview" }));
+    await screen.findByText("Interpreted formulas");
+    await user.click(screen.getByRole("button", { name: "Confirm formulas" }));
+    await user.click(screen.getByRole("button", { name: "Check answer" }));
+
+    expect(await screen.findByText(/Attempt #4/)).toBeInTheDocument();
+    expect(screen.getByText("Previous probe outcome · Attempt #4")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Reteach: Product rule" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", {
+        name: /Worked example: derivative of/,
+      }),
+    ).toBeInTheDocument();
+    expect(document.querySelector(".tutor-reteach .katex")).not.toBeNull();
+    expect(document.querySelector(".tutor-reteach math")).not.toBeNull();
+    expect(document.querySelector(".tutor-reteach__steps")?.textContent).toContain(
+      "sin",
+    );
+    expect(document.querySelector(".tutor-reteach__answer .katex")).not.toBeNull();
+    expect(screen.queryByLabelText("Answer")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    const continuedHeading = await screen.findByRole("heading", {
+      name: /Derivative of/,
+    });
+    expect(continuedHeading).toBeInTheDocument();
+    expect(screen.queryByText(/Reteach:/)).toBeNull();
+    expect(screen.getByLabelText("u")).toHaveValue("");
+    await waitFor(() => {
+      expect(continuedHeading).toHaveFocus();
+    });
+  });
+
+  it("states inconclusive uncertainty in reteach and offers Practice when complete", async () => {
+    const user = userEvent.setup();
+    const onOpenPractice = vi.fn();
+    const reteachSnapshot: TutorSessionSnapshot = {
+      ...presentSnapshot,
+      revision: 4,
+      phase: "reteach",
+      item: null,
+      reteach: {
+        conceptId: "algebraic-manipulation",
+        conceptName: "Algebraic manipulation",
+        uncertainty: "noHypotheses",
+        workedExample: {
+          title: "Worked example: expand (x + 5)^2",
+          prompt: "Simplify (x + 5)^2.",
+          steps: ["Write (x + 5)(x + 5).", "Combine terms to x^2 + 10x + 25."],
+          answer: "x^2 + 10*x + 25",
+        },
+      },
+    };
+    const completeSnapshot: TutorSessionSnapshot = {
+      ...presentSnapshot,
+      revision: 5,
+      phase: "complete",
+      conceptId: null,
+      item: null,
+      reteach: null,
+    };
+    mockCommands((command) => {
+      if (command === "start_or_resume_tutor") {
+        return Promise.resolve(reteachSnapshot);
+      }
+      if (command === "continue_tutor") {
+        return Promise.resolve(completeSnapshot);
+      }
+      return undefined;
+    });
+
+    render(<TutorView onOpenPractice={onOpenPractice} />);
+    expect(
+      await screen.findByRole("heading", {
+        name: "Reteach: Algebraic manipulation",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/No specific error pattern was identified/),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/provisional/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    expect(
+      await screen.findByRole("heading", { name: "Tutor complete" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Every skill meets the mastery threshold/),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Go to Practice" }));
+    expect(onOpenPractice).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [
+      "TUTOR_SESSION_CORRUPT",
+      "The saved tutor session cannot be resumed safely. Restart the session to continue; prior attempts and mastery are kept.",
+    ],
+    [
+      "TUTOR_CONTENT_VERSION_MISMATCH",
+      "The saved tutor session was created with different content. Restart the session to continue; prior attempts and mastery are kept.",
+    ],
+  ])(
+    "offers explicit restart recovery for %s",
+    async (code, guidance) => {
+      const user = userEvent.setup();
+      let restarts = 0;
+      mockCommands((command) => {
+        if (command === "start_or_resume_tutor") {
+          return Promise.reject({
+            code,
+            message: "legacy or incompatible tutor session",
+          });
+        }
+        if (command === "restart_tutor_session") {
+          restarts += 1;
+          return Promise.resolve({
+            ...presentSnapshot,
+            sessionId: 2,
+          } satisfies TutorSessionSnapshot);
+        }
+        return undefined;
+      });
+
+      render(<TutorView />);
+      expect(await screen.findByText("Could not load Tutor")).toBeInTheDocument();
+      expect(screen.getByText(guidance)).toBeInTheDocument();
+      expect(screen.getByText(`Code: ${code}`)).toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Restart session" }));
+      expect(
+        await screen.findByRole("heading", {
+          name: "Expand a binomial square",
+        }),
+      ).toBeInTheDocument();
+      expect(restarts).toBe(1);
+    },
+  );
+
+  it("announces a rotated probe's previous Unverified outcome separately and focuses the new step", async () => {
+    const user = userEvent.setup();
+    const diagnosisSnapshot: TutorSessionSnapshot = {
+      ...presentSnapshot,
+      revision: 4,
+      phase: "diagnosis",
+      conceptId: "product-rule",
+      item: probeItem,
+      activeProbe: { conceptId: "product-rule", itemId: "product-x-exp" },
+      probeCount: 0,
+    };
+    const rotatedItem: TutorItemSummary = {
+      id: "power-cube",
+      conceptId: "power-rule",
+      conceptName: "Power rule",
+      title: "Derivative of x cubed",
+      prompt: "Find the derivative of f(x) = x^3.",
+      answerFields: ["answer"],
+    };
+    const rotatedSnapshot: TutorSessionSnapshot = {
+      ...diagnosisSnapshot,
+      revision: 5,
+      item: rotatedItem,
+      activeProbe: { conceptId: "power-rule", itemId: "power-cube" },
+      probeCount: 1,
+    };
+    mockCommands((command, args) => {
+      if (command === "start_or_resume_tutor") {
+        return Promise.resolve(diagnosisSnapshot);
+      }
+      if (command === "preview_tutor_answer") {
+        const itemId = (args as { itemId: string }).itemId;
+        return Promise.resolve({
+          itemId,
+          fields: [{ field: "answer", normalized: "x +", display: "x" }],
+        });
+      }
+      if (command === "submit_tutor_answer") {
+        return Promise.resolve({
+          attemptId: 4,
+          verdict: {
+            status: "unverified",
+            stage: null,
+            reason: { kind: "input" },
+            field: "answer",
+            message: "The expression could not be checked.",
+          },
+          session: rotatedSnapshot,
+        } satisfies TutorSubmission);
+      }
+      return undefined;
+    });
+
+    render(<TutorView />);
+    await screen.findByRole("heading", { name: /Derivative of/ });
+    const input = screen.getByLabelText("Answer");
+    await user.type(input, "x+");
+    await user.click(screen.getByRole("button", { name: "Preview" }));
+    await screen.findByText("Interpreted formulas");
+    await user.click(screen.getByRole("button", { name: "Confirm formulas" }));
+    await user.click(screen.getByRole("button", { name: "Check answer" }));
+
+    expect(
+      await screen.findByText("Previous probe outcome · Attempt #4"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Previous outcome recorded. The new step is ready below.")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "The previous answer was Unverified: The expression could not be checked.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Your draft is still here/)).toBeNull();
+    expect(screen.queryByText(/Edit the highlighted field/)).toBeNull();
+    expect(screen.queryByText(/Check Answer:/)).toBeNull();
+
+    const newHeading = screen.getByRole("heading", {
+      name: /Derivative of x cubed/,
+    });
+    const newInput = screen.getByLabelText("Answer");
+    expect(newInput).toHaveValue("");
+    expect(newInput).not.toHaveAttribute("aria-invalid");
+    expect(
+      screen.queryByText("Answer: The expression could not be checked."),
+    ).toBeNull();
+    await waitFor(() => {
+      expect(newHeading).toHaveFocus();
+    });
+  });
+
+  it("does not carry probe edit instructions into a terminal Reteach", async () => {
+    const user = userEvent.setup();
+    const diagnosisSnapshot: TutorSessionSnapshot = {
+      ...presentSnapshot,
+      revision: 4,
+      phase: "diagnosis",
+      conceptId: "product-rule",
+      item: probeItem,
+      activeProbe: { conceptId: "product-rule", itemId: "product-x-exp" },
+      probeCount: 5,
+    };
+    const reteachSnapshot: TutorSessionSnapshot = {
+      ...presentSnapshot,
+      revision: 5,
+      phase: "reteach",
+      conceptId: "product-rule",
+      item: null,
+      activeProbe: null,
+      probeCount: 6,
+      reteach: {
+        conceptId: "product-rule",
+        conceptName: "Product rule",
+        uncertainty: "budgetExhausted",
+        workedExample: {
+          title: "Worked example: derivative of x*cos(x)",
+          prompt: "Find the derivative of f(x) = x*cos(x).",
+          steps: ["Take u = x and v = cos(x).", "Apply the product rule."],
+          answer: "cos(x) - x*sin(x)",
+        },
+      },
+    };
+    mockCommands((command, args) => {
+      if (command === "start_or_resume_tutor") {
+        return Promise.resolve(diagnosisSnapshot);
+      }
+      if (command === "preview_tutor_answer") {
+        const itemId = (args as { itemId: string }).itemId;
+        return Promise.resolve({
+          itemId,
+          fields: [{ field: "answer", normalized: "x +", display: "x" }],
+        });
+      }
+      if (command === "submit_tutor_answer") {
+        return Promise.resolve({
+          attemptId: 4,
+          verdict: {
+            status: "unverified",
+            stage: null,
+            reason: { kind: "input" },
+            field: "answer",
+            message: "The expression could not be checked.",
+          },
+          session: reteachSnapshot,
+        } satisfies TutorSubmission);
+      }
+      return undefined;
+    });
+
+    render(<TutorView />);
+    await screen.findByRole("heading", { name: /Derivative of/ });
+    await user.type(screen.getByLabelText("Answer"), "x+");
+    await user.click(screen.getByRole("button", { name: "Preview" }));
+    await screen.findByText("Interpreted formulas");
+    await user.click(screen.getByRole("button", { name: "Confirm formulas" }));
+    await user.click(screen.getByRole("button", { name: "Check answer" }));
+
+    expect(
+      await screen.findByText("Previous probe outcome · Attempt #4"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "The previous answer was Unverified: The expression could not be checked.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Your draft is still here/)).toBeNull();
+    expect(screen.queryByText(/Edit the highlighted field/)).toBeNull();
+    expect(screen.queryByText(/Retry saving attempt/)).toBeNull();
+    expect(screen.queryByLabelText("Answer")).toBeNull();
+    const reteachHeading = screen.getByRole("heading", {
+      name: "Reteach: Product rule",
+    });
+    expect(screen.getByText(/conclusion remains inconclusive/)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(reteachHeading).toHaveFocus();
+    });
+  });
+
+  it("keeps Unverified field errors and draft for a same-item rewrite", async () => {
+    const user = userEvent.setup();
+    const unverifiedSnapshot: TutorSessionSnapshot = {
+      ...presentSnapshot,
+      revision: 2,
+    };
+    const correctedItem: TutorItemSummary = {
+      ...algebraItem,
+      id: "algebra-factor-difference",
+      title: "Factor a difference of squares",
+      prompt: "Simplify (x^2 - 9)/(x - 3) for x not equal to 3.",
+    };
+    let submitCalls = 0;
+    mockCommands((command, args) => {
+      if (command === "preview_tutor_answer") {
+        const itemId = (args as { itemId: string }).itemId;
+        return Promise.resolve({
+          itemId,
+          fields: [
+            {
+              field: "answer",
+              normalized: "x ^ 2 + 4 * x + 4",
+              display: "x ^ 2 + 4 \\cdot x + 4",
+            },
+          ],
+        });
+      }
+      if (command === "submit_tutor_answer") {
+        submitCalls += 1;
+        if (submitCalls === 1) {
+          return Promise.resolve({
+            attemptId: 1,
+            verdict: {
+              status: "unverified",
+              stage: null,
+              reason: { kind: "input" },
+              field: "answer",
+              message: "The expression could not be checked.",
+            },
+            session: unverifiedSnapshot,
+          } satisfies TutorSubmission);
+        }
+        return Promise.resolve({
+          attemptId: 2,
+          verdict: { status: "verified", evidence: { validPoints: 20 } },
+          session: {
+            ...presentSnapshot,
+            revision: 3,
+            item: correctedItem,
+          },
+        } satisfies TutorSubmission);
+      }
+      return undefined;
+    });
+
+    render(<TutorView />);
+    await screen.findByRole("heading", { name: "Expand a binomial square" });
+    const input = screen.getByLabelText("Answer");
+    await user.type(input, "x^2 + 4*x + 4");
+    await user.click(screen.getByRole("button", { name: "Preview" }));
+    await screen.findByText("Interpreted formulas");
+    await user.click(screen.getByRole("button", { name: "Confirm formulas" }));
+    await user.click(screen.getByRole("button", { name: "Check answer" }));
+
+    expect(await screen.findByText("Saved attempt #1")).toBeInTheDocument();
+    expect(screen.getByText("Your draft is still here. Edit the highlighted field and preview again.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Answer")).toHaveValue("x^2 + 4*x + 4");
+    expect(screen.getByLabelText("Answer")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByText("Answer: The expression could not be checked.")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByLabelText("Answer")).toHaveFocus();
+    });
+
+    await user.type(input, "+0");
+    expect(screen.queryByText(/Saved attempt #1/)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Preview" }));
+    await screen.findByText("Interpreted formulas");
+    await user.click(screen.getByRole("button", { name: "Confirm formulas" }));
+    await user.click(screen.getByRole("button", { name: "Check answer" }));
+    expect(await screen.findByText("Previous attempt outcome · Attempt #2")).toBeInTheDocument();
+    expect(screen.getByText("Numerical match on 20 valid points.")).toBeInTheDocument();
+    expect(submitCalls).toBe(2);
+  });
+
+  it("does not copy previous Incorrect stage targeting onto a rotated probe field", async () => {
+    const user = userEvent.setup();
+    const oldProbe: TutorItemSummary = {
+      id: "probe-a",
+      conceptId: "product-rule",
+      conceptName: "Product rule",
+      title: "Probe A",
+      prompt: "Find the result.",
+      answerFields: ["result"],
+    };
+    const newProbe: TutorItemSummary = {
+      ...oldProbe,
+      id: "probe-b",
+      title: "Probe B",
+      prompt: "Find the result again.",
+    };
+    const diagnosisSnapshot: TutorSessionSnapshot = {
+      ...presentSnapshot,
+      revision: 4,
+      phase: "diagnosis",
+      conceptId: "product-rule",
+      item: oldProbe,
+      activeProbe: { conceptId: "product-rule", itemId: "probe-a" },
+      probeCount: 0,
+    };
+    mockCommands((command, args) => {
+      if (command === "start_or_resume_tutor") {
+        return Promise.resolve(diagnosisSnapshot);
+      }
+      if (command === "preview_tutor_answer") {
+        const itemId = (args as { itemId: string }).itemId;
+        return Promise.resolve({
+          itemId,
+          fields: [{ field: "result", normalized: "x", display: "x" }],
+        });
+      }
+      if (command === "submit_tutor_answer") {
+        return Promise.resolve({
+          attemptId: 4,
+          verdict: { status: "incorrect", stage: "result" },
+          session: {
+            ...diagnosisSnapshot,
+            revision: 5,
+            item: newProbe,
+            activeProbe: { conceptId: "product-rule", itemId: "probe-b" },
+            probeCount: 1,
+          },
+        } satisfies TutorSubmission);
+      }
+      return undefined;
+    });
+
+    render(<TutorView />);
+    await screen.findByRole("heading", { name: "Probe A" });
+    await user.click(screen.getByRole("button", { name: "Preview" }));
+    await screen.findByText("Interpreted formulas");
+    await user.click(screen.getByRole("button", { name: "Confirm formulas" }));
+    await user.click(screen.getByRole("button", { name: "Check answer" }));
+
+    expect(
+      await screen.findByText("Previous probe outcome · Attempt #4"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("The previous answer was Incorrect at stage Result."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Check Result:/)).toBeNull();
+    const newInput = screen.getByLabelText("Result");
+    expect(newInput).not.toHaveAttribute("aria-invalid");
+    expect(newInput).toHaveValue("");
+    const newHeading = screen.getByRole("heading", { name: "Probe B" });
+    await waitFor(() => {
+      expect(newHeading).toHaveFocus();
+    });
+  });
+
+  it("renders real catalog prompt, hint and worked example math with KaTeX and MathML in valid containers", async () => {
+    const catalog = JSON.parse(
+      readFileSync(join(process.cwd(), "content", "tutor.json"), "utf8"),
+    ) as {
+      items: Array<{
+        id: string;
+        conceptId: string;
+        title: string;
+        prompt: string;
+        hints: { guidingQuestion: string; ruleReminder: string };
+        workedExample: {
+          title: string;
+          prompt: string;
+          steps: string[];
+          answer: string;
+        };
+      }>;
+    };
+    const raw = catalog.items.find(
+      (item) => item.id === "algebra-expand-square",
+    );
+    if (raw === undefined) {
+      throw new Error("missing algebra-expand-square");
+    }
+    const realItem: TutorItemSummary = {
+      id: raw.id,
+      conceptId: raw.conceptId,
+      conceptName: "Algebraic manipulation",
+      title: raw.title,
+      prompt: raw.prompt,
+      answerFields: ["answer"],
+    };
+    const realPresent: TutorSessionSnapshot = {
+      ...presentSnapshot,
+      item: realItem,
+      hintLevel: 1,
+      hint: {
+        level: 1,
+        kind: "guidingQuestion",
+        text: raw.hints.guidingQuestion,
+        source: "prepared",
+      },
+    };
+    mockCommands((command) => {
+      if (command === "start_or_resume_tutor") {
+        return Promise.resolve(realPresent);
+      }
+      return undefined;
+    });
+    const first = render(<TutorView />);
+    await screen.findByRole("heading", { name: "Expand a binomial square" });
+    expect(document.querySelector(".tutor-exercise .katex")).not.toBeNull();
+    expect(document.querySelector(".tutor-exercise math")).not.toBeNull();
+    expect(document.querySelector(".tutor-hint .katex")).not.toBeNull();
+    expect(document.querySelector(".tutor-hint math")).not.toBeNull();
+    expect(
+      first.container.querySelector("p .math-text, h3 .math-text, h4 .math-text, p div, h3 div, h4 div"),
+    ).toBeNull();
+    first.unmount();
+
+    const realReteach: TutorSessionSnapshot = {
+      ...presentSnapshot,
+      phase: "reteach",
+      item: null,
+      reteach: {
+        conceptId: raw.conceptId,
+        conceptName: "Algebraic manipulation",
+        uncertainty: null,
+        workedExample: raw.workedExample,
+      },
+    };
+    mockCommands((command) => {
+      if (command === "start_or_resume_tutor") {
+        return Promise.resolve(realReteach);
+      }
+      return undefined;
+    });
+    const second = render(<TutorView />);
+    await screen.findByRole("heading", {
+      name: "Reteach: Algebraic manipulation",
+    });
+    expect(document.querySelector(".tutor-reteach .katex")).not.toBeNull();
+    expect(document.querySelector(".tutor-reteach math")).not.toBeNull();
+    expect(
+      document.querySelector(".tutor-reteach__steps .katex"),
+    ).not.toBeNull();
+    expect(
+      document.querySelector(".tutor-reteach__answer .katex"),
+    ).not.toBeNull();
+    expect(
+      second.container.querySelector("p .math-text, h3 .math-text, h4 .math-text, p div, h3 div, h4 div"),
+    ).toBeNull();
+  });
+
+  it("defaults optional phrasing off and forwards the selected supported model when opted in", async () => {
+    const user = userEvent.setup();
+    const submitted: unknown[] = [];
+    const phrasedHint: TutorHint = {
+      level: 1,
+      kind: "guidingQuestion",
+      text: "How do you expand (a + b)^2 without omitting the middle term?",
+      source: "ollama",
+    };
+    mockCommands((command, args) => {
+      if (command === "preview_tutor_answer") {
+        const itemId = (args as { itemId: string }).itemId;
+        return Promise.resolve({
+          itemId,
+          fields: [{ field: "answer", normalized: "x ^ 2 + 2 * x + 4", display: "x" }],
+        });
+      }
+      if (command === "submit_tutor_answer") {
+        submitted.push(args);
+        const phraseEnabled = (args as { phraseHints?: boolean })
+          .phraseHints === true;
+        return Promise.resolve({
+          attemptId: submitted.length,
+          verdict: { status: "incorrect", stage: null },
+          session: {
+            ...presentSnapshot,
+            revision: 1 + submitted.length,
+            hintLevel: 1,
+            wrongCount: 1,
+            hint: phraseEnabled ? phrasedHint : guidingHint,
+          },
+        } satisfies TutorSubmission);
+      }
+      return undefined;
+    });
+
+    const { unmount } = render(<PhrasingHarness model="qwen3.5:9b" />);
+    await screen.findByRole("heading", { name: "Expand a binomial square" });
+    const checkbox = screen.getByRole("checkbox", {
+      name: "Use local Ollama to phrase hints",
+    });
+    expect(checkbox).not.toBeChecked();
+    expect(screen.getByText(/selected model \(qwen3\.5:9b\)/)).toBeInTheDocument();
+
+    const input = screen.getByLabelText("Answer");
+    await user.type(input, "x^2 + 2*x + 4");
+    await user.click(screen.getByRole("button", { name: "Preview" }));
+    await screen.findByText("Interpreted formulas");
+    await user.click(screen.getByRole("button", { name: "Confirm formulas" }));
+    await user.click(screen.getByRole("button", { name: "Check answer" }));
+    expect(await screen.findByText("Saved attempt #1")).toBeInTheDocument();
+    expect(submitted[0]).toEqual({
+      sessionId: 1,
+      revision: 1,
+      answers: { answer: "x^2 + 2*x + 4" },
+      phraseHints: false,
+      model: "qwen3.5:9b",
+    });
+    expect(screen.getByText("Prepared offline hint")).toBeInTheDocument();
+    unmount();
+
+    submitted.length = 0;
+    render(<PhrasingHarness model="qwen3.5:9b" />);
+    await screen.findByRole("heading", { name: "Expand a binomial square" });
+    const optIn = screen.getByRole("checkbox", {
+      name: "Use local Ollama to phrase hints",
+    });
+    await user.click(optIn);
+    expect(optIn).toBeChecked();
+    await user.type(screen.getByLabelText("Answer"), "x^2 + 2*x + 4");
+    await user.click(screen.getByRole("button", { name: "Preview" }));
+    await screen.findByText("Interpreted formulas");
+    await user.click(screen.getByRole("button", { name: "Confirm formulas" }));
+    await user.click(screen.getByRole("button", { name: "Check answer" }));
+    expect(await screen.findByText("Saved attempt #1")).toBeInTheDocument();
+    expect(submitted[0]).toEqual({
+      sessionId: 1,
+      revision: 1,
+      answers: { answer: "x^2 + 2*x + 4" },
+      phraseHints: true,
+      model: "qwen3.5:9b",
+    });
+    expect(screen.getByText("Ollama phrasing")).toBeInTheDocument();
+    expect(screen.queryByText("Prepared offline hint")).toBeNull();
+  });
+});

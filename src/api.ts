@@ -9,6 +9,10 @@ import type {
   PracticeExercise,
   PracticePreview,
   PracticeSubmission,
+  TutorAnswers,
+  TutorPreview,
+  TutorSessionSnapshot,
+  TutorSubmission,
 } from "./types";
 
 export const SUPPORTED_MODELS = ["qwen3.5:4b", "qwen3.5:9b"] as const;
@@ -50,6 +54,51 @@ export function submitPracticeAnswer(
   return invoke<PracticeSubmission>("submit_practice_answer", {
     exerciseId,
     answers,
+  });
+}
+
+export function startOrResumeTutor(): Promise<TutorSessionSnapshot> {
+  return invoke<TutorSessionSnapshot>("start_or_resume_tutor");
+}
+
+export function restartTutorSession(): Promise<TutorSessionSnapshot> {
+  return invoke<TutorSessionSnapshot>("restart_tutor_session");
+}
+
+export function previewTutorAnswer(
+  itemId: string,
+  answers: TutorAnswers,
+): Promise<TutorPreview> {
+  return invoke<TutorPreview>("preview_tutor_answer", { itemId, answers });
+}
+
+export type TutorHintRequestOptions = {
+  phraseHints?: boolean;
+  model?: string;
+};
+
+export function submitTutorAnswer(
+  sessionId: number,
+  revision: number,
+  answers: TutorAnswers,
+  options: TutorHintRequestOptions = {},
+): Promise<TutorSubmission> {
+  return invoke<TutorSubmission>("submit_tutor_answer", {
+    sessionId,
+    revision,
+    answers,
+    phraseHints: options.phraseHints ?? false,
+    model: options.model ?? DEFAULT_MODEL,
+  });
+}
+
+export function continueTutor(
+  sessionId: number,
+  revision: number,
+): Promise<TutorSessionSnapshot> {
+  return invoke<TutorSessionSnapshot>("continue_tutor", {
+    sessionId,
+    revision,
   });
 }
 

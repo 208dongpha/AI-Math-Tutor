@@ -4,7 +4,7 @@
 //! submitted expression with M2's seeded numerical policy. A match is only a
 //! hypothesis, never a confirmed misconception.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::math::{ExpressionVerdict, Interval, MathContext, check_expression_equivalence};
 use crate::practice::{ErrorId, InputForm, PracticeAnswers, PracticeExercise, PracticeVerdict};
@@ -13,7 +13,7 @@ use crate::practice::{ErrorId, InputForm, PracticeAnswers, PracticeExercise, Pra
 ///
 /// A hypothesis is never a confirmed misconception; diagnosis requires
 /// additional evidence.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ErrorHypothesis {
     /// E1-E4 hypothesis identifier.
