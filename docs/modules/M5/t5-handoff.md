@@ -1,4 +1,4 @@
-# M5 T5 handoff: Tutor Tauri commands and Dusk interface
+# M5 T5 handoff: Tutor Tauri commands, review fixes, brand icon and bilingual Riptide shell
 
 Date: 2026-12-26.
 Author: DeepSeek V4.1 Flash 1214 (OpenCode), Developer and QA.
@@ -7,200 +7,92 @@ Base: `0c90558` (`docs(session): approve m5 hints and assign tutor interface`).
 Preview commit: `6bdd8c98c903cef839ea530c566acc3eef91cde8`.
 Tauri command commit: `d8533df7d465515e36fa1e4c68918aa50f8e0830`.
 Tutor UI commit: `ff0e0d163d212cbd53ed362277608c51da62851b`.
-Status: T5 complete and ready for Codex review before T6; T6 native walkthrough/QA not started; M5 remains `BUILD` and is not `DONE` or merged.
+Brand icon commit: `3c097dce5f92982da16e7d5b71c2d62407e86fb4`.
+Optional phrasing backend commit: `1fe46d4563db836358e57da97e5dda35747c174a`.
+R01-R03 frontend commit: `d589e29df54765ce37d0d4f9974ff57c45676180`.
+Bilingual Riptide chat shell / collapse commit: `611912418000beac0f2aeafcea72e9f86a433497`.
+Status: T5 baseline, Codex review findings R01-R03, the Owner icon request, and the Owner chat-first bilingual shell / persistent sidebar collapse / Riptide replacement are implemented and ready for Codex independent review and Owner sync to `main`. T6 native walkthrough/QA is not started; M5 remains `BUILD`, not `DONE` or merged. Independent review and final sign-off/merge remain with Codex and the Owner/Tech Lead.
 
 ## Scope completed
 
-T5 exposes the T1-T4 deterministic tutoring loop through thin Tauri commands
-and an accessible English Dusk Tutor view alongside the existing Practice
-view. Business rules remain in `tutor-core`; the desktop shell only maps
-requests/errors and the frontend renders safe snapshot fields.
+T5 exposes the T1-T4 deterministic tutoring loop through thin Tauri commands and a Dusk-derived accessible Tutor view alongside Practice. Post-review work fixed R01-R03 and applied the Owner's brand icon and UI/theme direction changes. Business rules remain in `tutor-core`; the desktop shell maps requests/errors and renders safe snapshot fields.
 
-### Core preview (`6bdd8c9`)
+### Core preview, Tauri commands and baseline Tutor UI (`6bdd8c9`, `d8533df`, `ff0e0d1`)
 
-`crates/tutor-core/src/tutor.rs` adds:
+- `tutor-core` provides safe `TutorPreview` fields, field-aware `TutorPreviewError` and `preview_tutor_answer` using T1 grammar/variables and KaTeX-safe display text without exposing hidden targets, grading definitions, hints or worked examples.
+- Tauri commands `preview_tutor_answer`, `start_or_resume_tutor`, `restart_tutor_session`, `submit_tutor_answer` and `continue_tutor` return safe snapshots/field-aware errors, enforce stale revisions and preserve history on explicit restart. Database work runs in short `spawn_blocking` tasks using the shared SQLite slot; core content/target/worked-example payloads are not serialized to the UI.
+- Baseline Tutor UI provides start/resume, KaTeX preview and confirmation, field-aware errors/focus, stale/duplicate request handling, prepared offline hints, Diagnosis probes, worked-example Reteach, Continue, Complete and explicit restart recovery with responsive styling.
 
-- `TutorPreview { item_id, fields }` where each field reuses the safe
-  `FieldPreview { field, normalized, display }` shape from Practice.
-- `TutorPreviewError` with `TUTOR_ITEM_NOT_FOUND`, `INVALID_TUTOR_REQUEST` and
-  field-aware `INVALID_TUTOR_EXPRESSION` codes plus `field()`.
-- `preview_tutor_answer(catalog, item_id, answers)`: validates the item's named
-  answer fields, normalizes each learner expression with the item's T1
-  grammar/variables (including composition outer variable), and returns
-  KaTeX-safe display text (`display_math_from_normalized`) without serializing
-  targets, grading definitions, hints or worked examples.
+### Codex review fixes R01-R03 (`1fe46d4`, `d589e29`)
 
-Focused tests in `crates/tutor-core/tests/tutor_preview.rs` (3):
-preview forms for direct/expression/scalar/product/composition and display
-text; malformed/missing/extra/unknown-item field errors with field identity;
-and exact serialized safe preview shape with hidden keys absent.
+- **R01 previous-outcome scope:** `TutorView` tracks whether the submitted exercise is unchanged (same `present`/`diagnosis` phase and item ID). Only an unchanged exercise sets field errors, invalid targets or draft-retained copy; progression announces `Previous probe outcome · Attempt #N` or `Previous attempt outcome · Attempt #N` separately, clears the draft/errors and focuses the new step heading. Covered rotated probe, terminal Reteach and same-item retry, including keeping Unverified field errors only for the same item and not copying previous Incorrect stage targeting onto a rotated probe.
+- **R02 authored math typography:** new `src/authoredMath.ts` `formatAuthoredMath` converts authored ASCII catalog math (including fractions and primes) to LaTeX for consistent KaTeX/MathML rendering while raw strings remain untouched for grading/T4 validation. `MathText` supports inline math and span-based block containers; `TutorView` renders prompts, hints, worked-example steps and answers through the formatter inside valid block/inline containers. Tests assert real catalog content with KaTeX and MathML and valid HTML nesting.
+- **R03 optional T4 phrasing reachable:** Tauri `submit_tutor_answer` accepts default-off `phraseHints` and selected supported model, resolves the database via a shared slot that releases the mutex across the LLM await, and only calls `submit_tutor_answer_with_phrasing`/`submit_tutor_answer_with_hints` with `OllamaClient` when enabled for a supported model. Disabled/none and unsupported-model paths make zero calls and return prepared hints. `App` owns default-off `phraseHints` state and passes selected model/toggle to `TutorView`; the toggle defaults off and forwards exactly one submission with safe fallback and stale-revision guards. Deterministic Rust tests cover disabled zero calls, enabled accepted Ollama source, unsafe fallback and stale revision; frontend tests cover payload/default-off/opt-in behavior.
+- Red baseline evidence for R01-R03 at `adf83fa`: `D:\DevTools\Logs\M5-t5-r01-r03-red-adf83fa.txt` (11 failed, 25 passed across 3 files before fixes). Bundle privacy check: `D:\DevTools\Logs\M5-t5-r-fixes-bundle-boundary.txt` (no catalog file, target, hint or worked-example strings in `dist`; only a `workedExample` property accessor). Private `content/tutor.json` is read in tests only via `node:fs`, never imported by production frontend code.
 
-### Tauri commands (`d8533df`)
+### Brand mark icon (`3c097dc`)
 
-`src-tauri/src/commands.rs` adds thin commands and registers them in
-`src-tauri/src/lib.rs`:
+- Copied the Owner-provided `D:\DevTools\Apps\AI Math Tutor\brand-mark.ico` byte-for-byte to `src-tauri/icons/icon.ico` (SHA-256 matched) and configured `bundle.icon = ["icons/icon.ico"]` with a repo-relative path; no machine-specific path is committed.
+- Tauri build/window codegen consumes the exact 7-entry ICO; `src-tauri/src/lib.rs` includes icon/config invariant tests. An alternate-target executable build contained all 7 ICO payloads (verification log: `D:\DevTools\Logs\M5-t5-icon-executable-verification.txt`). The running preview process from before this change was left untouched; icon updates apply on the next launch.
 
-- `preview_tutor_answer(item_id, answers)` -> `TutorPreview`/field-aware
-  `ApiError`.
-- `start_or_resume_tutor()` -> `TutorSessionSnapshot`.
-- `restart_tutor_session()` -> new `TutorSessionSnapshot` explicitly preserving
-  prior session/attempt/mastery history.
-- `submit_tutor_answer(session_id, revision, answers)` -> `TutorSubmission`.
-  Uses `tutor_core::submit_tutor_answer` with prepared hints only, so disabling
-  or stopping Ollama performs zero model calls. Rust resolves the current item,
-  phase and shown hint level from committed session state.
-- `continue_tutor(session_id, revision)` -> `TutorSessionSnapshot` from
-  Reteach.
+### Owner UI scope: chat-first shell, Vietnamese default/English switch, sidebar collapse, Riptide (`6119124`)
 
-Database work runs in short `spawn_blocking` tasks using the existing shared
-SQLite slot; preview and catalog validation stay synchronous. `ApiError`
-mapping preserves stable `{ code, message, field? }` error codes and never
-includes hidden targets, raw prompts/templates or counterexample evidence.
-
-Boundary tests added in `commands.rs` (4, bringing desktop unit tests to 12):
-
-- `tutor_preview_command_is_field_aware_and_safe`: direct preview, malformed
-  `vPrime` field error identity/serialization, missing fields, unknown item,
-  no hidden keys in preview.
-- `tutor_commands_return_safe_snapshots_offline_hints_and_continue_flow`:
-  safe start/submission snapshot keys, no hidden target/rule/worked-example
-  payload leakage, incorrect verdict without counterexample/evidence, prepared
-  guiding hint then prepared rule reminder with source `prepared`, stale
-  revision rejection with no extra attempt, third-incorrect Reteach worked
-  example, stale continue rejection, and successful continue reset.
-- `tutor_commands_cover_diagnosis_probes_reteach_and_continue`: seeded
-  product-rule session enters Diagnosis on third incorrect with active probe
-  `product-x-exp`, rotates probe to `product-x-sin-x`, reaches Gap Reteach for
-  `product-rule` with authored worked example, then continues to Present with
-  episode reset.
-- `tutor_restart_recovers_legacy_v2_reteach_and_content_mismatch`:
-  legacy-v2-shaped Reteach row with `reteach_decision = NULL` returns
-  `TUTOR_SESSION_CORRUPT` without modifying history; explicit restart creates a
-  new session while preserving old row/attempt/mastery/event rows and reopens to
-  the restarted session. A stored content-version mismatch returns
-  `TUTOR_CONTENT_VERSION_MISMATCH`, preserves learning history and also
-  recovers through explicit restart.
-
-The existing `db.rs` v1/v2 migration tests remain green, including legacy v2
-Reteach rows preserving their null decision.
-
-### Accessible English Dusk Tutor view (`ff0e0d1`)
-
-New `src/components/TutorView.tsx`, typed API bridge in `src/api.ts`/`src/types.ts`,
-and `Tutor` navigation entry alongside Practice in `src/App.tsx`:
-
-- **Start/resume:** loads `start_or_resume_tutor` with loading/error states.
-- **KaTeX preview and confirmation:** each answer field requires `Preview`
-  then `Confirm formulas` before `Check answer` is enabled; previews render
-  through existing `MathText` KaTeX (`htmlAndMathml`, `trust: false`) and show
-  normalized text. Any edit immediately clears preview, confirmation, field
-  errors, stale action errors and old feedback.
-- **Field-aware errors and focus:** preview/submission validation errors map to
-  the highlighted input with `aria-invalid`, `aria-describedby`, a field alert,
-  and focus moved to the first invalid field. Feedback is announced through
-  live regions and focus moves to the feedback heading; step headings receive
-  focus after recovery/continue/restart transitions. `focusAndReveal` uses
-  `focus({ preventScroll: true })` plus guarded `scrollIntoView({ block:
-  "nearest" })` for narrow screens.
-- **Stale and duplicate request handling:** duplicate in-flight submissions are
-  blocked; a stale backend submission (`TUTOR_STALE_REVISION`) preserves the
-  draft and offers `Reload latest session`; older preview responses are ignored
-  after an edit; save failures preserve the draft/preview and offer
-  `Retry saving attempt`.
-- **Offline prepared hints:** only current `snapshot.hint` renders
-  (`Hint 1 of 2` guiding question / `Hint 2 of 2` rule reminder) with the
-  `Prepared offline hint` source label. No Ollama call is made by T5 commands.
-- **Probes, Reteach, Continue and completion:** Diagnosis phase shows
-  `Diagnosis probe` progression; gap Reteach shows authored worked-example
-  prompt, ordered steps and answer; Inconclusive/no-hypothesis Reteach states
-  the uncertainty in English; Continue calls `continue_tutor`; Complete offers
-  `Go to Practice`.
-- **Restart recovery:** `TUTOR_SESSION_CORRUPT` (legacy v2 Reteach without a
-  committed decision) and `TUTOR_CONTENT_VERSION_MISMATCH` show safe English
-  guidance and an explicit `Restart session` action that preserves history.
-- **Dusk styling/narrow layout:** reuses existing Dusk tokens/hero/panel styles,
-  adds tutor card/hint/feedback/reteach/complete styles without starfield
-  background images on reading/form surfaces, `scroll-margin-top`, visible
-  focus outlines, and single-column fields/padding adjustments under 720px.
-  Practice view and its command/UI tests are unchanged.
-
-Frontend tests added: `src/components/TutorView.test.tsx` (10 tests covering
-the flows above), `src/App.test.tsx` Tutor navigation integration test, and
-`src/styles.test.ts` Tutor surface/narrow-layout assertions. Total frontend:
-9 test files, 83 tests, all passing.
+- **Chat-first shell:** default view is `Chat` with a central conversation log, local welcome message, Tutor/Practice shortcuts and a future-M6 composer placeholder. Enter sends, Shift+Enter inserts a newline, empty drafts are disabled, and sending appends a user message plus a local reply explaining that document ingestion, retrieval and citations arrive in M6. No chat backend/upload/network call is made. M6 scope is unchanged.
+- **Bilingual vi/en:** new `src/i18n.tsx` provider/dictionary defaults to Vietnamese (`vi`) when no preference is stored, persists choice at `ai-math-tutor.language`, sets `document.documentElement.lang` before first paint (via `index.html` script) and on switch, and provides accessible language selectors in the sidebar and Settings. Shell navigation/statuses/diagnostics/Settings, Practice, Tutor and stable error guidance (plus `formatRate`) translate; `describeError(error, language)` keeps English default for standalone callers. Authored catalog content remains the reviewed English content data in M5.
+- **Persistent desktop sidebar collapse:** desktop widths `>= 721px` collapse to a `72px` icon rail; navigation buttons keep accessible names/tooltips; model and language selectors remain labelled/usable; state persists at `ai-math-tutor.sidebar-collapsed`. The toggle is a native keyboard button with `aria-expanded`, `aria-controls` and changing labels. Mobile `<= 720px` keeps the compact brand rail + slide-in drawer/backdrop/Escape behavior; the desktop collapse button is hidden and collapsed layout rules do not affect the drawer.
+- **Motion accessibility:** restrained transitions/chat-entry animation; existing `@media (prefers-reduced-motion: reduce)` resets animation/transition durations and delays.
+- **Riptide supersedes Dusk:** replaced Dusk tokens with Riptide deep navy/near-black base, ocean blue/cyan/teal flowing gradients, bright readable text and restrained accents across the chat-first shell, topbar/sidebar, chat marks/user bubble/composer fade, Tutor and Practice in both dark and accessible light sea-mist variants. Theme toggle/storage behavior is retained. Gradients are static layered CSS gradients; no `backdrop-filter`, blur filters, animated background positions or decorative starfield animation. Full token table and contrast/performance rules are documented in the `Owner-approved T5 scope addendum (2026-12-26)` in [design.md](design.md).
 
 ## Verification evidence
 
-Focused feature gates and final workspace gates (all exit 0):
+Final workspace gates after the Owner UI/Riptide checkpoint (all exit 0):
 
 ```text
 cargo fmt --all -- --check                                        exit 0
 cargo clippy --locked --workspace --all-targets -- -D warnings     exit 0
-cargo test --locked --workspace                                   exit 0, 197 passed; 0 failed
+cargo test --locked --workspace                                   exit 0, 201 tests passed; 0 failed
 npm run lint                                                      exit 0
 npm run typecheck                                                 exit 0
+npm test -- --run                                                 exit 0, 104 tests passed in 10 files
 npm run build                                                     exit 0 (existing Vite chunk-size advisory only)
-npm test                                                          exit 0, 83 tests passed in 9 files
 ```
 
-Per-feature logs:
+Latest logs:
 
-- Preview: `D:\DevTools\Logs\M5-t5-preview-rust-gates.txt`,
-  `M5-t5-preview-frontend-gates.txt` (193 Rust tests at that point).
-- Commands: `D:\DevTools\Logs\M5-t5-commands-rust-gates.txt`,
-  `M5-t5-commands-frontend-gates.txt` (197 Rust tests at that point).
-- UI: `D:\DevTools\Logs\M5-t5-ui-rust-gates.txt`,
-  `M5-t5-ui-frontend-gates.txt` (197 Rust + 83 frontend tests).
-- Boundary: `D:\DevTools\Logs\M5-t5-boundary-audit.txt`.
+- `D:\DevTools\Logs\M5-t5-riptide-ui-shell-frontend-gates.txt`
+- `D:\DevTools\Logs\M5-t5-riptide-ui-shell-rust-gates.txt`
 
-Rust breakdown (197 total, 0 failed): desktop unit 12 (including 4 new Tauri
-tutor boundary tests); `tutor-core` unit 39; diagnosis 8; error classification
-8; llm mock 21; m4 evaluation 5; math checker 7; math decomposition 9; math
-normalization 8; math review regressions 2; practice catalog 9; practice core
-5; practice mastery 6; tutor content 13; tutor hints 19; tutor preview 3;
-tutor selection 5; tutor session 18.
+Focused frontend coverage added/updated for this checkpoint:
 
-Static boundary audit: production `tutor.rs`, `hints.rs`, `session.rs` and
-`src-tauri/src/commands.rs` have zero runtime `.unwrap(`/`.expect(`, no direct
-network/Ollama/async-runtime dependency in core, and no dependency manifest or
-lockfile changes (`Cargo.toml`/`Cargo.lock`/`package.json`/`package-lock.json`
-unchanged). Business rules stay in `tutor-core`; Tauri commands are thin.
+- `src/App.test.tsx`: Vietnamese default shell/switch/persistence and `document.lang`; translated error guidance; chat-first shell, Enter/Shift+Enter, disabled empty send and no backend chat calls; desktop collapse ARIA/persistence/keyboard/model selector; restored saved collapse preference; existing flows updated to stored English + Overview navigation where diagnostics require it.
+- `src/components/PracticeView.test.tsx`, `src/components/TutorView.test.tsx`: Vietnamese surface rendering and Tutor phrasing default-off label; existing R01-R03 tests remain green.
+- `src/styles.test.ts`: Riptide chat layout/composer, desktop collapse/icon rail, preserved mobile drawer, restrained motion/reduced-motion and Tutor narrow/reading-surface rules.
+- `src/theme-palette.test.ts`: Riptide dark/light token values, gradient definitions for both themes, removal of `--dusk-`, readable contrast for text/muted/accent/highlight/borders/primary buttons, shared Tutor/Practice surface tokens, gradient placement and absence of expensive filters/animations/starfield effects.
+- `src/theme.test.ts`: pre-paint theme script remains the first inline script and still passes (language pre-paint script follows it).
 
-## Changed files
+Earlier evidence retained: R01-R03 red baseline, bundle boundary and icon executable verification logs listed above; per-feature baseline logs `M5-t5-preview-rust-gates.txt`, `M5-t5-preview-frontend-gates.txt`, `M5-t5-commands-rust-gates.txt`, `M5-t5-commands-frontend-gates.txt`, `M5-t5-ui-rust-gates.txt`, `M5-t5-ui-frontend-gates.txt`, `M5-t5-boundary-audit.txt`.
 
-- `crates/tutor-core/src/tutor.rs`, `crates/tutor-core/src/lib.rs` (safe
-  `TutorPreview`, field-aware `TutorPreviewError`, `preview_tutor_answer` and
-  exports).
-- `crates/tutor-core/tests/tutor_preview.rs` (3 new preview tests).
-- `src-tauri/src/commands.rs`, `src-tauri/src/lib.rs` (Tauri tutor commands,
-  error mappings, task helpers and 4 boundary tests).
-- `src/types.ts`, `src/api.ts`, `src/messages.ts` (Tutor safe types, command
-  bridge, English error guidance).
-- `src/components/TutorView.tsx`, `src/components/TutorView.test.tsx` (Tutor UI
-  and 10 tests).
-- `src/components/Icons.tsx`, `src/App.tsx`, `src/App.test.tsx` (Tutor
-  navigation alongside Practice and integration test).
-- `src/styles.css`, `src/styles.test.ts` (Dusk Tutor styles, focus/scroll
-  margins, narrow layout and CSS assertions).
-- `docs/modules/M5/t5-handoff.md`, `docs/STATUS.md`.
+Static boundary: business rules stay in `tutor-core`; Tauri commands are thin; no dependency manifest/lockfile changes; production frontend does not import `content/tutor.json`; no machine-specific icon paths.
+
+## Changed files in the latest checkpoint (`6119124`)
+
+- `index.html`: Vietnamese default `lang`, pre-paint language script (after the existing theme script).
+- `src/i18n.tsx` (new): vi/en dictionary/provider, default/persistence, translation helper.
+- `src/components/ChatView.tsx` (new): chat-first conversation log, welcome/local replies, future-M6 composer placeholder.
+- `src/messages.ts`: bilingual error guidance and rate formatting.
+- `src/App.tsx`, `src/App.test.tsx`: Chat default view, language sidebar/Settings controls, persistent desktop collapse and accessible rail, generated localized labels, updated/new tests.
+- `src/components/TutorView.tsx`, `src/components/TutorView.test.tsx`, `src/components/PracticeView.tsx`, `src/components/PracticeView.test.tsx`: translated UI chrome/error guidance, Vietnamese tests, preserved R01-R03 behavior and raw authored content.
+- `src/components/Icons.tsx`: Chat/collapse/expand icons.
+- `src/styles.css`, `src/styles.test.ts`, `src/theme-palette.test.ts`: Riptide tokens/gradients (dark + light), chat/collapse/responsive styles, motion/reduced-motion and visual tests.
+- `docs/modules/M5/design.md`, `docs/modules/M5/t5-handoff.md`, `docs/modules/M5/test-plan.md`, `docs/STATUS.md`: scope addendum/token documentation and handoff/status updates (docs checkpoint commit follows code commit `6119124`).
 
 ## Limitations and next action
 
-- T5 automated coverage uses Rust boundary tests with temporary SQLite files and
-  Vitest/jsdom with mocked Tauri invoke. Native Windows/WebView2 window checks and
-  the complete native session walkthrough remain T6 work and are `NOT RUN`.
-- Tauri `submit_tutor_answer` uses prepared authored hints only (zero model
-  calls when Ollama is stopped/disabled). T4's optional bounded Ollama phrasing
-  API remains available in `tutor-core::hints`; T5 adds no UI toggle/network wait,
-  and T4 recorded live-Ollama acceptance rates as unmeasured.
-- Legacy v2 migration itself is covered by the existing `db.rs` v2 migration
-  test; the Tauri boundary test exercises the migrated legacy-v2 Reteach shape
-  (null committed decision) and explicit restart through commands. Restart
-  preserves prior sessions/attempts/mastery/events and requires an explicit user
-  action by design.
-- Numerical verdicts remain evidence on seeded samples, not symbolic proof;
-  BKT estimates are uncalibrated and no learner-improvement claim is made.
-- Untracked Owner files `1.ipynb` and `run.md` were preserved untouched.
-- Independent review belongs to Codex; final sign-off/merge belongs to Owner/Tech
-  Lead. Next action: Codex review of T5 (`6bdd8c9`, `d8533df`, `ff0e0d1`) before
-  T6. Developer pauses before T6.
+- T6 native Windows/WebView2 walkthrough and native screenshots are `NOT RUN`; existing M1/M3 screenshots were not regenerated. Latest UI was verified by Vitest/jsdom CSS/DOM assertions and Vite build, not by a fresh native visual screenshot.
+- Riptide implementation follows the Owner's written palette/gradient direction and the token table above; pixel-level matching to a separate reference image file is not claimed.
+- Authored catalog content (concept names, titles, prompts, hints, worked examples) remains English content data; only UI chrome/error guidance and layout are bilingual in this checkpoint.
+- Chat/conversation is local-only shell behavior; document ingestion, retrieval, grounding and citations remain M6 work. Chat messages reset on view unmount.
+- Optional Ollama phrasing is implemented and tested with deterministic clients/default-off offline path; live native Ollama phrasing validation remains T6 work, and T4 live acceptance rates remain unmeasured.
+- Legacy migration/restart preservation and numerical/BKT limitations from the baseline T5 handoff remain unchanged; numerical verdicts are seeded-sample evidence, not symbolic proofs, and mastery estimates make no learner-improvement claim.
+- Untracked Owner files `1.ipynb` and `run.md` remain untouched. `main` was not modified and `feat/m5-tutor` was not deleted; Owner will review and sync/merge to `main` and remove the feature branch as requested.
+- Independent review belongs to Codex; final sign-off and merge belong to Owner/Tech Lead. Next action: Codex review of T5 including commits `3c097dc`, `1fe46d4`, `d589e29`, `6119124` and this docs checkpoint before T6. Developer pauses before T6.
