@@ -64,8 +64,9 @@ pub use session::{
 pub use tutor::{
     MIN_ITEMS_PER_SKILL, SUPPORTED_TUTOR_CATALOG_VERSION, TutorAnswers, TutorCatalog,
     TutorContentError, TutorGrading, TutorGradingError, TutorHints, TutorItem, TutorItemSummary,
-    TutorSelection, TutorSelectionError, WorkedExample, built_in_tutor_catalog, grade_tutor_answer,
-    parse_tutor_catalog, select_next_tutor_item,
+    TutorPreview, TutorPreviewError, TutorSelection, TutorSelectionError, WorkedExample,
+    built_in_tutor_catalog, grade_tutor_answer, parse_tutor_catalog, preview_tutor_answer,
+    select_next_tutor_item,
 };
 
 /// Version reported by the crate manifest.

@@ -17,8 +17,8 @@ use crate::math::{
     check_decomposition, check_derivative, check_expression_equivalence, normalize_expression,
 };
 use crate::practice::{
-    Concept, ExerciseCatalog, InputForm, PracticeAnswers, PracticeInterval, PracticeVerdict,
-    built_in_catalog, unverified_reason_message,
+    Concept, ExerciseCatalog, FieldPreview, InputForm, PracticeAnswers, PracticeInterval,
+    PracticeVerdict, built_in_catalog, display_math_from_normalized, unverified_reason_message,
 };
 
 /// Built-in reviewed tutor content bundled into the core library.
@@ -152,6 +152,16 @@ pub struct TutorItemSummary {
     pub prompt: String,
     /// Named answer fields in display order.
     pub answer_fields: Vec<String>,
+}
+
+/// Safe preview of interpreted learner formulas for one tutor item draft.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TutorPreview {
+    /// Stable item identifier the preview belongs to.
+    pub item_id: String,
+    /// Validated fields in answer-field display order.
+    pub fields: Vec<FieldPreview>,
 }
 
 /// Validated tutor content plus the concept graph used for selection.
@@ -915,6 +925,45 @@ impl TutorGradingError {
     }
 }
 
+/// Typed tutor preview failures with field-aware expression errors.
+#[derive(Debug, Error)]
+pub enum TutorPreviewError {
+    /// Item ID is not present in the validated catalog.
+    #[error("unknown tutor item: {0}")]
+    UnknownItem(String),
+    /// Answer map has missing, unknown or extra fields.
+    #[error("invalid tutor request: {0}")]
+    MalformedRequest(String),
+    /// Learner expression failed normalization and names its field.
+    #[error("invalid expression in {field}: {error}")]
+    InvalidExpression {
+        /// Field name to highlight in the UI.
+        field: String,
+        /// Parser/normalizer failure.
+        #[source]
+        error: MathInputError,
+    },
+}
+
+impl TutorPreviewError {
+    /// Stable code returned at the Tauri boundary.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::UnknownItem(_) => "TUTOR_ITEM_NOT_FOUND",
+            Self::MalformedRequest(_) => "INVALID_TUTOR_REQUEST",
+            Self::InvalidExpression { .. } => "INVALID_TUTOR_EXPRESSION",
+        }
+    }
+
+    /// Learner field associated with a malformed expression.
+    pub fn field(&self) -> Option<&str> {
+        match self {
+            Self::InvalidExpression { field, .. } => Some(field),
+            _ => None,
+        }
+    }
+}
+
 fn validate_answer_keys(fields: &[&str], answers: &TutorAnswers) -> Result<(), TutorGradingError> {
     for key in answers.keys() {
         if !fields.contains(&key.as_str()) {
@@ -981,6 +1030,45 @@ fn invalid_field_in_m2_order(item: &TutorItem, answers: &TutorAnswers) -> Option
         normalize_expression(raw, &grammar)
             .err()
             .map(|_| (*field).to_string())
+    })
+}
+
+/// Previews interpreted learner formulas for one tutor item draft.
+pub fn preview_tutor_answer(
+    catalog: &TutorCatalog,
+    item_id: &str,
+    answers: &TutorAnswers,
+) -> Result<TutorPreview, TutorPreviewError> {
+    let item = catalog
+        .get(item_id)
+        .ok_or_else(|| TutorPreviewError::UnknownItem(item_id.to_string()))?;
+    let fields = item.answer_fields();
+    validate_answer_keys(fields, answers).map_err(|error| match error {
+        TutorGradingError::UnknownItem(item) => TutorPreviewError::UnknownItem(item),
+        TutorGradingError::MalformedRequest(message) => {
+            TutorPreviewError::MalformedRequest(message)
+        }
+    })?;
+    let mut previews = Vec::with_capacity(fields.len());
+    for field in fields {
+        let raw = answers.get(*field).map(String::as_str).unwrap_or("");
+        let grammar = field_grammar(&item.grading, field);
+        let normalized = normalize_expression(raw, &grammar).map_err(|error| {
+            TutorPreviewError::InvalidExpression {
+                field: (*field).to_string(),
+                error,
+            }
+        })?;
+        let display = display_math_from_normalized(normalized.as_str());
+        previews.push(FieldPreview {
+            field: (*field).to_string(),
+            normalized: normalized.into_string(),
+            display,
+        });
+    }
+    Ok(TutorPreview {
+        item_id: item.id.clone(),
+        fields: previews,
     })
 }
 
