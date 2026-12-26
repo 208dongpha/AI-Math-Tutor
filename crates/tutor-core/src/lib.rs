@@ -9,6 +9,7 @@ pub mod config;
 pub mod db;
 pub mod diagnose;
 pub mod error;
+pub mod hints;
 pub mod llm;
 pub mod mastery;
 pub mod math;
@@ -27,6 +28,10 @@ pub use diagnose::{
     diagnose,
 };
 pub use error::{ConfigError, DbError, LlmError};
+pub use hints::{
+    HintDeliveryOptions, MAX_HINT_RESPONSE_BYTES, MAX_HINT_TEXT_CHARS, phrase_tutor_hint,
+    submit_tutor_answer_with_hints,
+};
 pub use llm::{
     DEFAULT_MODEL, DIAGNOSTIC_PROMPT, GenerationRequest, GenerationResult, LlmClient, ModelInfo,
     OLLAMA_BASE_URL, OllamaClient, OllamaConfig, OllamaStatus, SUPPORTED_MODELS,
@@ -52,9 +57,9 @@ pub use practice::{
     submit_practice_answer_with_hint, unverified_reason_message,
 };
 pub use session::{
-    ActiveProbe, TutorPhase, TutorReteach, TutorSessionError, TutorSessionSnapshot,
-    TutorSubmission, TutorVerdict, continue_tutor, restart_tutor_session, start_or_resume_tutor,
-    submit_tutor_answer,
+    ActiveProbe, TutorHint, TutorHintKind, TutorHintSource, TutorPhase, TutorReteach,
+    TutorSessionError, TutorSessionSnapshot, TutorSubmission, TutorVerdict, continue_tutor,
+    restart_tutor_session, start_or_resume_tutor, submit_tutor_answer,
 };
 pub use tutor::{
     MIN_ITEMS_PER_SKILL, SUPPORTED_TUTOR_CATALOG_VERSION, TutorAnswers, TutorCatalog,
