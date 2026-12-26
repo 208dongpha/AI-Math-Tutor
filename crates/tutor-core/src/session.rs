@@ -80,6 +80,40 @@ struct ReteachDecision {
     uncertainty: Option<InconclusiveReason>,
 }
 
+/// Which authored hint is currently shown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TutorHintKind {
+    /// First incorrect: guiding question without revealing the answer.
+    GuidingQuestion,
+    /// Second incorrect: concise rule reminder.
+    RuleReminder,
+}
+
+/// Origin of the delivered hint text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TutorHintSource {
+    /// Authored prepared content from the tutor catalog.
+    Prepared,
+    /// Accepted optional prose phrasing from Ollama; formulas remain authored.
+    Ollama,
+}
+
+/// Current shown hint, if any; future hints are never included.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TutorHint {
+    /// One-based hint level currently shown (1 or 2).
+    pub level: u32,
+    /// Guiding question or rule reminder.
+    pub kind: TutorHintKind,
+    /// Delivered safe hint text.
+    pub text: String,
+    /// Whether text is authored content or accepted optional phrasing.
+    pub source: TutorHintSource,
+}
+
 /// Safe authored Reteach payload shown after Gap or Inconclusive diagnosis.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -118,6 +152,8 @@ pub struct TutorSessionSnapshot {
     pub probe_count: u32,
     /// Active probe while phase is `Diagnosis`.
     pub active_probe: Option<ActiveProbe>,
+    /// Current shown prepared hint; future hints are never serialized.
+    pub hint: Option<TutorHint>,
     /// Reteach payload while phase is `Reteach`; absent in other phases.
     pub reteach: Option<TutorReteach>,
 }
@@ -868,6 +904,7 @@ fn build_snapshot(
     } else {
         None
     };
+    let hint = prepared_hint_for_session(catalog, session)?;
 
     Ok(TutorSessionSnapshot {
         session_id: session.id,
@@ -880,8 +917,55 @@ fn build_snapshot(
         wrong_count: session.wrong_count,
         probe_count: session.probe_count,
         active_probe: session.active_probe.clone(),
+        hint,
         reteach,
     })
+}
+
+fn prepared_hint_for_session(
+    catalog: &TutorCatalog,
+    session: &StoredSession,
+) -> Result<Option<TutorHint>, TutorSessionError> {
+    match session.hint_level {
+        0 => Ok(None),
+        1 | 2 => {
+            if session.phase != TutorPhase::Present {
+                return session.corrupt("hint level is only valid in present phase");
+            }
+            let item_id =
+                session
+                    .item_id
+                    .as_deref()
+                    .ok_or_else(|| TutorSessionError::CorruptSession {
+                        session_id: session.id,
+                        message: "hinted session has no current item".to_string(),
+                    })?;
+            let item = catalog
+                .get(item_id)
+                .ok_or_else(|| TutorSessionError::CorruptSession {
+                    session_id: session.id,
+                    message: format!("hinted item {item_id} is missing from content"),
+                })?;
+            let (kind, text) = if session.hint_level == 1 {
+                (
+                    TutorHintKind::GuidingQuestion,
+                    item.hints.guiding_question.clone(),
+                )
+            } else {
+                (
+                    TutorHintKind::RuleReminder,
+                    item.hints.rule_reminder.clone(),
+                )
+            };
+            Ok(Some(TutorHint {
+                level: session.hint_level,
+                kind,
+                text,
+                source: TutorHintSource::Prepared,
+            }))
+        }
+        _ => session.corrupt("hint level is out of range"),
+    }
 }
 
 /// Starts a new local session or resumes the latest compatible committed session.

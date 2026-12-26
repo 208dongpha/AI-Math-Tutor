@@ -299,6 +299,7 @@ fn start_commits_safe_snapshot_and_resume_after_reopen() {
                 wrong_count: 0,
                 probe_count: 0,
                 active_probe: None,
+                hint: None,
                 reteach: None,
             }
         );
