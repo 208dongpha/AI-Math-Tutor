@@ -6,8 +6,8 @@ Branch: `feat/m5-tutor`.
 Base: `ba1bda667dc9398a99dd7e65d4353233d0dfee49` (`docs(session): approve m5 diagnosis and assign hint delivery`).
 Prepared-hints commit: `39361e4f41fd64995582894d22f6c216433e8cfd`.
 Optional-phrasing commit: `de93eff145cffb3e5ae7986782f7a27a484a471a`.
-Review-fix commits: `a82b631c2cf44c00533d4a4d6731073972075520` (authored hint copy), `c732125007ce39d88bdd6d3061cdf974525b29bc` (bounded phrasing validator), `3bb2728b8a9bb00b909f4884de25e52cb7ca9426` (prime fidelity and meaning-anchor preservation).
-Status: T4 review findings R01/R03 addressed at `3bb2728` and ready for Codex re-review before T5; R02 closed; T5 not started; M5 remains `BUILD` and is not `DONE` or merged.
+Review-fix commits: `a82b631c2cf44c00533d4a4d6731073972075520` (authored hint copy), `c732125007ce39d88bdd6d3061cdf974525b29bc` (bounded phrasing validator), `3bb2728b8a9bb00b909f4884de25e52cb7ca9426` (prime fidelity and meaning-anchor preservation), `a64b2f734c9d29627f84a67a7d7f739ea49aaa41` (complete token/numeric coverage).
+Status: T4 review findings R01–R04 addressed at `a64b2f7` and ready for Codex re-review before T5; T5 not started; M5 remains `BUILD` and is not `DONE` or merged.
 
 ## Scope completed
 
@@ -248,15 +248,71 @@ Static boundary audit: production `hints.rs`, `session.rs`, `attempt.rs`, `db.rs
 and `diagnose.rs` have zero runtime `.unwrap(`/`.expect(`, no Tauri, direct network,
 Ollama HTTP or async-runtime dependencies; `Cargo.toml`/`Cargo.lock` unchanged.
 
+## R04 complete coverage and unexamined numeric text (re-review at 4637703)
+
+Red baseline before the fix (`D:\DevTools\Logs\M5-t4-r04-red-8875eb5.txt`,
+`tutor_hints` 18 passed / 1 failed):
+
+- `rejects_bracketed_and_punctuation_attached_numeric_disclosures` reproduced the
+  review finding and related variants: fake delivery accepted the exact prepared
+  level-two reminders with appended ` [4]`, ` [4].`, ` word[4]`, ` [7]` on
+  `limit-removable-hole` and ` [19]` on `composition-evaluate-at-point`, returning
+  source `ollama` instead of prepared fallback.
+
+R04 fix (`a64b2f7`):
+
+- `analyze_hint` now computes `has_unaccounted_text`: every raw token outside a
+  matched formula run must be fully accounted for as ASCII alphabetic prose (with
+  hyphenated compounds allowed). Digits, brackets, underscores, other symbols or
+  unexpected internal punctuation are rejected before formula/anchor/vocabulary
+  checks.
+- Combined with the existing exact formula-span comparison, any added numeric
+  material either creates a new formula span (mismatch) or an unaccounted token
+  (reject), including when attached to brackets, trailing punctuation or prose
+  tokens. All 24 authored items at both hint levels still pass the strict
+  self-validation audit, and positive paraphrases (enabled, mock-retry and
+  meaning-preserving limit synonym paraphrases) remain accepted.
+- The new regression uses end-to-end `submit_tutor_answer_with_hints` with one fake
+  call per case and requires exact prepared level-two fallback for all bracketed,
+  punctuation-attached and prose-attached numeric suffixes, including `[4]` and
+  `[19]`.
+
+Final workspace gates after R04 fixes:
+
+```text
+cargo fmt --all -- --check                                        exit 0
+cargo clippy --locked --workspace --all-targets -- -D warnings     exit 0
+cargo test --locked --workspace                                   exit 0, 190 passed; 0 failed
+npm run lint                                                      exit 0
+npm run typecheck                                                 exit 0
+npm run build                                                     exit 0 (existing Vite chunk-size advisory only)
+npm test                                                          exit 0, 71 tests passed in 8 files
+```
+
+Logs: `D:\DevTools\Logs\M5-t4-r04-rust-gates.txt`,
+`D:\DevTools\Logs\M5-t4-r04-frontend-gates.txt`,
+`D:\DevTools\Logs\M5-t4-r04-boundary-audit.txt`; earlier T4 logs remain at
+`M5-t4-r01r03-*`, `M5-t4-r01-r02-*` and `M5-t4-*`.
+Rust breakdown (190 total, 0 failed): desktop unit 8; `tutor-core` unit 39;
+diagnosis 8; error classification 8; llm mock 21; m4 evaluation 5; math checker 7;
+math decomposition 9; math normalization 8; math review regressions 2; practice
+catalog 9; practice core 5; practice mastery 6; tutor content 13; tutor hints 19;
+tutor selection 5; tutor session 18.
+
+Static boundary audit: production `hints.rs`, `session.rs`, `attempt.rs`, `db.rs`
+and `diagnose.rs` have zero runtime `.unwrap(`/`.expect(`, no Tauri, direct network,
+Ollama HTTP or async-runtime dependencies; `Cargo.toml`/`Cargo.lock` unchanged.
+
 ## Changed files
 
 - `crates/tutor-core/src/session.rs` (prepared `TutorHint` types, snapshot field and
   content-derived current hint).
 - `crates/tutor-core/src/hints.rs` (new optional bounded phrasing, strict response
-  validation, immutable authored math including primes, ordered meaning anchors,
-  reviewed synonyms, answer safety, stale protection and fallback).
+  validation, immutable authored math including primes, complete token coverage,
+  ordered meaning anchors, reviewed synonyms, answer safety, stale protection and
+  fallback).
 - `crates/tutor-core/src/lib.rs` (hints module and exports).
-- `crates/tutor-core/tests/tutor_hints.rs` (18 tests), plus
+- `crates/tutor-core/tests/tutor_hints.rs` (19 tests), plus
   `crates/tutor-core/tests/tutor_session.rs` (snapshot literal hint field).
 - `content/tutor.json` (reviewed non-revealing prepared hints; worked examples
   unchanged).
@@ -270,13 +326,14 @@ Ollama HTTP or async-runtime dependencies; `Cargo.toml`/`Cargo.lock` unchanged.
   persisted in SQLite; persisted hint level/phase resume reconstructs the authored
   prepared hint. T5 may call `phrase_tutor_hint` for optional phrasing on resumption.
 - Optional phrasing safety is intentionally conservative/bounded: it requires
-  immutable authored formulas including primes, ordered meaning anchors, neutral
-  scaffolding, reviewed synonyms and question shape, and checks answer-revealing
-  candidate expressions via M2; unrecognized or meaning-altered prose falls back to
-  authored content. Numerical checks are not symbolic proof.
+  complete token coverage, immutable authored formulas including primes, ordered
+  meaning anchors, neutral scaffolding, reviewed synonyms and question shape, and
+  checks answer-revealing candidate expressions via M2; unrecognized, numeric or
+  meaning-altered text falls back to authored content. Numerical checks are not
+  symbolic proof.
 - No live Ollama was used in tests; fake clients and loopback mock server are
   deterministic. Existing adapter timeout/retry behavior is unchanged.
 - Untracked Owner files `1.ipynb` and `run.md` were preserved untouched.
 - Independent review belongs to Codex; final sign-off/merge remains with Owner/Tech
-  Lead. Next action: Codex re-review of T4 R01/R03 fixes (`3bb2728`) before T5.
+  Lead. Next action: Codex re-review of T4 R04 fix (`a64b2f7`) before T5.
   Developer pauses here.
