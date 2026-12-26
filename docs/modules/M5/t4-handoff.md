@@ -6,8 +6,8 @@ Branch: `feat/m5-tutor`.
 Base: `ba1bda667dc9398a99dd7e65d4353233d0dfee49` (`docs(session): approve m5 diagnosis and assign hint delivery`).
 Prepared-hints commit: `39361e4f41fd64995582894d22f6c216433e8cfd`.
 Optional-phrasing commit: `de93eff145cffb3e5ae7986782f7a27a484a471a`.
-Review-fix commits: `a82b631c2cf44c00533d4a4d6731073972075520` (authored hint copy) and `c732125007ce39d88bdd6d3061cdf974525b29bc` (phrasing validator and regressions).
-Status: T4 review findings R01/R02 addressed and ready for Codex re-review before T5; T5 not started; M5 remains `BUILD` and is not `DONE` or merged.
+Review-fix commits: `a82b631c2cf44c00533d4a4d6731073972075520` (authored hint copy), `c732125007ce39d88bdd6d3061cdf974525b29bc` (bounded phrasing validator), `3bb2728b8a9bb00b909f4884de25e52cb7ca9426` (prime fidelity and meaning-anchor preservation).
+Status: T4 review findings R01/R03 addressed at `3bb2728` and ready for Codex re-review before T5; R02 closed; T5 not started; M5 remains `BUILD` and is not `DONE` or merged.
 
 ## Scope completed
 
@@ -175,15 +175,88 @@ and `diagnose.rs` have zero runtime `.unwrap(`/`.expect(`, no Tauri, direct netw
 Ollama HTTP or async-runtime dependencies (hints uses only the existing `LlmClient`
 trait abstraction); `Cargo.toml`/`Cargo.lock` unchanged; no dependency was added.
 
+## R01 prime fidelity and R03 meaning preservation (re-review at 8ae4372)
+
+Red baseline before the fix (`D:\DevTools\Logs\M5-t4-r01r03-red-ab18456.txt`,
+`tutor_hints` 16 passed / 2 failed):
+
+- `rejects_lost_derivative_primes_in_product_rule_delivery` reproduced that fake
+  delivery accepted all three prime-loss variants of
+  `product-x-sin-x` level two: both outer/final marks lost, outer `(u*v)'` mark
+  lost alone, and final `v'` mark lost alone (middle `u'` loss was already rejected).
+- `rejects_negated_limit_instruction_but_accepts_meaning_preserving_paraphrase`
+  reproduced that `"Do not divide numerator ..."` was accepted for
+  `limit-infinity-rational` level two instead of falling back to `Prepared`.
+
+R01 fixes (`3bb2728`):
+
+- `trim_prose_punctuation` no longer strips apostrophes, and
+  `is_expression_token`/`has_math_marker` accept derivative primes as math tokens.
+  Ordered formula spans now retain `'` marks, so any loss or modification of
+  `(u*v)'`, `u'`, `v'`, quotient primes or chain-rule primes changes the span and
+  forces prepared fallback.
+- The delivery regression uses `submit_tutor_answer_with_hints` with one fake call
+  per case and requires exact prepared level-two fallback for losing the outer mark,
+  the final mark, both, and the middle mark separately. The 24-item strict
+  self-validation covers all authored prime-bearing quotient and chain hints too.
+
+R03 fixes (`3bb2728`):
+
+- Replaced the bag-of-words/content-coverage check with a bounded ordered
+  **meaning-anchor skeleton**: only listed neutral scaffolding words may be inserted
+  or removed; every other authored prose word must appear in the same order, with
+  substitutions allowed only through reviewed polarity/direction-preserving
+  synonym groups. Candidate vocabulary accepts only authored words, neutral
+  scaffolding or reviewed synonyms. The unsafe drop/keep opposite mapping was
+  removed, `tend`/`approach` were merged, and `use`/`apply` were added.
+- Added `"Do not "` (and any added negation, modal, quantity or other
+  non-neutral word) is rejected; removing a prepared `not` is also rejected.
+- `rejects_negated_limit_instruction_but_accepts_meaning_preserving_paraphrase`
+  uses end-to-end `submit_tutor_answer_with_hints` delivery: the negated prefix
+  makes one fake call and returns the exact prepared reminder; positive
+  `"Divide numerator and denominator by the highest power of x; lower-order terms
+  approach zero as x tends to infinity."` makes one call and is accepted with
+  source `ollama`. Positive algebra cases were updated to safe bounded variants
+  (`without omitting` and `Use the pattern ... and then combine like terms`), the
+  mock retry-success case uses the safe variant, and the unit test accepts the
+  `Apply` synonym while rejecting negated and prime-altered output. Zero-call and
+  retry-ceiling regressions still pass.
+
+Final workspace gates after R01/R03 fixes:
+
+```text
+cargo fmt --all -- --check                                        exit 0
+cargo clippy --locked --workspace --all-targets -- -D warnings     exit 0
+cargo test --locked --workspace                                   exit 0, 189 passed; 0 failed
+npm run lint                                                      exit 0
+npm run typecheck                                                 exit 0
+npm run build                                                     exit 0 (existing Vite chunk-size advisory only)
+npm test                                                          exit 0, 71 tests passed in 8 files
+```
+
+Logs: `D:\DevTools\Logs\M5-t4-r01r03-rust-gates.txt`,
+`D:\DevTools\Logs\M5-t4-r01r03-frontend-gates.txt`,
+`D:\DevTools\Logs\M5-t4-r01r03-boundary-audit.txt`; earlier T4 logs remain at
+`M5-t4-r01-r02-*` and `M5-t4-*`.
+Rust breakdown (189 total, 0 failed): desktop unit 8; `tutor-core` unit 39;
+diagnosis 8; error classification 8; llm mock 21; m4 evaluation 5; math checker 7;
+math decomposition 9; math normalization 8; math review regressions 2; practice
+catalog 9; practice core 5; practice mastery 6; tutor content 13; tutor hints 18;
+tutor selection 5; tutor session 18.
+
+Static boundary audit: production `hints.rs`, `session.rs`, `attempt.rs`, `db.rs`
+and `diagnose.rs` have zero runtime `.unwrap(`/`.expect(`, no Tauri, direct network,
+Ollama HTTP or async-runtime dependencies; `Cargo.toml`/`Cargo.lock` unchanged.
+
 ## Changed files
 
 - `crates/tutor-core/src/session.rs` (prepared `TutorHint` types, snapshot field and
   content-derived current hint).
 - `crates/tutor-core/src/hints.rs` (new optional bounded phrasing, strict response
-  validation, immutable authored math, bounded vocabulary/coverage, answer safety,
-  stale protection and fallback).
+  validation, immutable authored math including primes, ordered meaning anchors,
+  reviewed synonyms, answer safety, stale protection and fallback).
 - `crates/tutor-core/src/lib.rs` (hints module and exports).
-- `crates/tutor-core/tests/tutor_hints.rs` (16 tests), plus
+- `crates/tutor-core/tests/tutor_hints.rs` (18 tests), plus
   `crates/tutor-core/tests/tutor_session.rs` (snapshot literal hint field).
 - `content/tutor.json` (reviewed non-revealing prepared hints; worked examples
   unchanged).
@@ -197,12 +270,13 @@ trait abstraction); `Cargo.toml`/`Cargo.lock` unchanged; no dependency was added
   persisted in SQLite; persisted hint level/phase resume reconstructs the authored
   prepared hint. T5 may call `phrase_tutor_hint` for optional phrasing on resumption.
 - Optional phrasing safety is intentionally conservative/bounded: it requires
-  immutable authored formulas, recognized vocabulary/content coverage and question
-  shape, and checks answer-revealing candidate expressions via M2; unrecognized prose
-  falls back to authored content. Numerical checks are not symbolic proof.
+  immutable authored formulas including primes, ordered meaning anchors, neutral
+  scaffolding, reviewed synonyms and question shape, and checks answer-revealing
+  candidate expressions via M2; unrecognized or meaning-altered prose falls back to
+  authored content. Numerical checks are not symbolic proof.
 - No live Ollama was used in tests; fake clients and loopback mock server are
   deterministic. Existing adapter timeout/retry behavior is unchanged.
 - Untracked Owner files `1.ipynb` and `run.md` were preserved untouched.
 - Independent review belongs to Codex; final sign-off/merge remains with Owner/Tech
-  Lead. Next action: Codex re-review of T4 R01/R02 fixes (`a82b631`, `c732125`)
-  before T5. Developer pauses here.
+  Lead. Next action: Codex re-review of T4 R01/R03 fixes (`3bb2728`) before T5.
+  Developer pauses here.
