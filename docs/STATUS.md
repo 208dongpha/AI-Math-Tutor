@@ -1,5 +1,5 @@
 Module: M5
 State: BUILD
-Next actor: DeepSeek, Developer and QA
+Next actor: Codex, Architect and Reviewer
 Branch: feat/m5-tutor
-Notes: T4 approved at 96596cd. Implement T5 Tauri commands and Tutor UI per docs/modules/M5/design.md. Return to Codex before T6.
+Notes: T5 core preview, thin Tauri commands and accessible Dusk Tutor UI pushed in 6bdd8c9, d8533df and ff0e0d1 with evidence in docs/modules/M5/t5-handoff.md. Await review before T6.
