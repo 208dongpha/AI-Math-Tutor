@@ -25,3 +25,13 @@ For product-x-sin-x level two return {"text":"Product rule: (u*v) = u'*v + u*v."
 ### M5-T4-R03 — major, reversed instructions
 
 For limit-infinity-rational level two prefix the authored reminder with "Do not " and lowercase "Divide". Both extra words are permitted and content coverage is unchanged. The resulting instruction contradicts the intended method. Require bounded reviewed sentence patterns or approved variants that preserve meaning and math. Keep a positive delivery case. Add failing regressions first and report evidence before T5.
+
+## Re-review at 4637703
+
+R01 prime cases and R03 negation cases closed at 3bb2728. All 18 focused hint tests passed independently.
+
+### M5-T4-R04 — major, unexamined numeric text
+
+Static finding in hints.rs. On limit-removable-hole level two return the exact prepared rule reminder followed by a space and [4]. The expected response is the original prepared hint. The brackets exclude this token from both formula spans and expression_candidates. prose_word_sequence discards every character in it. The unchanged anchors therefore permit an appended answer. Also check [19] on composition-evaluate-at-point.
+
+Require complete input coverage. Reject added numeric material outside matched authored math even when attached to punctuation or prose. Use failing fake delivery regressions first, retain positive paraphrases and recheck all authored hints. Return evidence before T5.
