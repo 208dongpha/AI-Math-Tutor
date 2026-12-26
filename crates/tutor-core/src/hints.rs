@@ -4,9 +4,10 @@
 //! call. Optional phrasing runs outside database transactions, uses one
 //! [`LlmClient::generate`] call (the existing adapter owns timeout and at most
 //! one retry), validates strict bounded JSON with immutable authored math
-//! (including derivative primes), ordered meaning-anchor words, neutral
-//! scaffolding and reviewed synonyms plus conservative answer checks, ignores
-//! stale responses, and falls back to prepared content on any failure.
+//! (including derivative primes), complete token coverage, ordered
+//! meaning-anchor words, neutral scaffolding and reviewed synonyms plus
+//! conservative answer checks, ignores stale responses, and falls back to
+//! prepared content on any failure.
 
 use serde::Deserialize;
 
@@ -192,6 +193,11 @@ fn validate_phrased_hint(item: &TutorItem, prepared: &str, raw: &str) -> Option<
     }
     let prepared_analysis = analyze_hint(prepared);
     let candidate_analysis = analyze_hint(text);
+    // Every non-math token must be prose words/hyphens; digits, brackets or
+    // other symbols cannot hide outside matched formulas.
+    if prepared_analysis.has_unaccounted_text || candidate_analysis.has_unaccounted_text {
+        return None;
+    }
     if prepared_analysis.formula_spans != candidate_analysis.formula_spans {
         return None;
     }
@@ -374,6 +380,16 @@ struct AnalyzedHint {
     tokens: Vec<String>,
     in_formula: Vec<bool>,
     formula_spans: Vec<String>,
+    has_unaccounted_text: bool,
+}
+
+fn is_accounted_prose_token(token: &str) -> bool {
+    token
+        .chars()
+        .any(|character| character.is_ascii_alphabetic())
+        && token
+            .chars()
+            .all(|character| character.is_ascii_alphabetic() || character == '-')
 }
 
 fn is_formula_token(token: &str) -> bool {
@@ -434,6 +450,10 @@ fn analyze_hint(text: &str) -> AnalyzedHint {
             formula_spans.push(compact_formula(&run.join(" ")));
         }
     }
+    let has_unaccounted_text = raw_tokens
+        .iter()
+        .enumerate()
+        .any(|(index, token)| !in_formula[index] && !is_accounted_prose_token(token));
     AnalyzedHint {
         tokens: raw_tokens
             .iter()
@@ -441,6 +461,7 @@ fn analyze_hint(text: &str) -> AnalyzedHint {
             .collect(),
         in_formula,
         formula_spans,
+        has_unaccounted_text,
     }
 }
 

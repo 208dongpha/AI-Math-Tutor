@@ -1388,6 +1388,118 @@ async fn rejects_negated_limit_instruction_but_accepts_meaning_preserving_paraph
     assert_eq!(positive_hint.text, positive);
 }
 
+#[tokio::test]
+async fn rejects_bracketed_and_punctuation_attached_numeric_disclosures() {
+    let catalog = built_in_tutor_catalog().expect("tutor catalog");
+    let limit_reminder = catalog
+        .get("limit-removable-hole")
+        .expect("removable limit item")
+        .hints
+        .rule_reminder
+        .clone();
+    let composition_reminder = catalog
+        .get("composition-evaluate-at-point")
+        .expect("composition item")
+        .hints
+        .rule_reminder
+        .clone();
+
+    let mut accepted = Vec::new();
+    for suffix in [" [4]", " [4].", " [4],", " word[4]", " word4", " [7]"] {
+        let (_directory, path) = temporary_database();
+        let database = Database::open(&path).expect("database");
+        seed_mastery(&database, &catalog, 0.95, &[("limits-and-continuity", 0.3)]);
+        let start = start_or_resume_tutor(&database, &catalog).expect("start");
+        assert_eq!(
+            start.item.as_ref().map(|item| item.id.as_str()),
+            Some("limit-removable-hole")
+        );
+        let wrong = answer("2");
+        let first = submit_tutor_answer(
+            &database,
+            &catalog,
+            start.session_id,
+            start.revision,
+            &wrong,
+        )
+        .expect("first wrong");
+        let response =
+            serde_json::json!({ "text": format!("{limit_reminder}{suffix}") }).to_string();
+        let fake = FakeHintClient::raw(&response);
+        let result = submit_tutor_answer_with_hints(
+            &database,
+            &catalog,
+            start.session_id,
+            first.session.revision,
+            &wrong,
+            &enabled_options(),
+            Some(&fake),
+        )
+        .await
+        .expect("second wrong with fake delivery");
+        assert_eq!(fake.calls(), 1, "{suffix} must make exactly one call");
+        let hint = result
+            .session
+            .hint
+            .as_ref()
+            .expect("prepared level two hint");
+        assert_eq!(hint.level, 2, "{suffix}");
+        assert_eq!(hint.kind, TutorHintKind::RuleReminder, "{suffix}");
+        if hint.source != TutorHintSource::Prepared || hint.text != limit_reminder {
+            accepted.push(format!("limit{suffix}: {}", hint.text));
+        }
+    }
+
+    let (_directory, path) = temporary_database();
+    let database = Database::open(&path).expect("database");
+    seed_mastery(&database, &catalog, 0.95, &[("function-composition", 0.3)]);
+    let start = start_or_resume_tutor(&database, &catalog).expect("start");
+    assert_eq!(
+        start.item.as_ref().map(|item| item.id.as_str()),
+        Some("composition-evaluate-at-point")
+    );
+    let wrong = answer("13");
+    let first = submit_tutor_answer(
+        &database,
+        &catalog,
+        start.session_id,
+        start.revision,
+        &wrong,
+    )
+    .expect("first wrong");
+    let response =
+        serde_json::json!({ "text": format!("{composition_reminder} [19]") }).to_string();
+    let fake = FakeHintClient::raw(&response);
+    let result = submit_tutor_answer_with_hints(
+        &database,
+        &catalog,
+        start.session_id,
+        first.session.revision,
+        &wrong,
+        &enabled_options(),
+        Some(&fake),
+    )
+    .await
+    .expect("second wrong with fake delivery");
+    assert_eq!(fake.calls(), 1);
+    let hint = result
+        .session
+        .hint
+        .as_ref()
+        .expect("prepared level two hint");
+    assert_eq!(hint.level, 2);
+    assert_eq!(hint.kind, TutorHintKind::RuleReminder);
+    if hint.source != TutorHintSource::Prepared || hint.text != composition_reminder {
+        accepted.push(format!("composition [19]: {}", hint.text));
+    }
+
+    assert!(
+        accepted.is_empty(),
+        "unaccounted numeric text must fall back: {}",
+        accepted.join("; ")
+    );
+}
+
 #[test]
 fn prepared_hints_audit_blocks_direct_answers_for_all_items() {
     let catalog = built_in_tutor_catalog().expect("tutor catalog");
