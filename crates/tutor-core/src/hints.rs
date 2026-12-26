@@ -3,9 +3,10 @@
 //! Prepared hints are always available from authored content without any model
 //! call. Optional phrasing runs outside database transactions, uses one
 //! [`LlmClient::generate`] call (the existing adapter owns timeout and at most
-//! one retry), validates strict bounded JSON with immutable authored math,
-//! bounded paraphrase vocabulary and conservative answer checks, ignores stale
-//! responses, and falls back to prepared content on any failure.
+//! one retry), validates strict bounded JSON with immutable authored math
+//! (including derivative primes), ordered meaning-anchor words, neutral
+//! scaffolding and reviewed synonyms plus conservative answer checks, ignores
+//! stale responses, and falls back to prepared content on any failure.
 
 use serde::Deserialize;
 
@@ -198,7 +199,7 @@ fn validate_phrased_hint(item: &TutorItem, prepared: &str, raw: &str) -> Option<
         return None;
     }
     if !candidate_vocabulary_allowed(&prepared_analysis, &candidate_analysis)
-        || !candidate_content_coverage_allowed(&prepared_analysis, &candidate_analysis)
+        || !candidate_anchor_sequence_allowed(&prepared_analysis, &candidate_analysis)
     {
         return None;
     }
@@ -212,7 +213,7 @@ fn trim_prose_punctuation(token: &str) -> &str {
     token.trim_matches(|character: char| {
         matches!(
             character,
-            '.' | ',' | ';' | ':' | '!' | '?' | '"' | '\'' | '`' | '“' | '”' | '‘' | '’'
+            '.' | ',' | ';' | ':' | '!' | '?' | '"' | '`' | '“' | '”' | '‘' | '’'
         )
     })
 }
@@ -223,7 +224,7 @@ fn is_expression_token(token: &str) -> bool {
             character.is_ascii_alphanumeric()
                 || matches!(
                     character,
-                    '_' | '^' | '*' | '/' | '+' | '-' | '=' | '(' | ')' | '.' | ','
+                    '_' | '^' | '*' | '/' | '+' | '-' | '=' | '(' | ')' | '.' | ',' | '\''
                 )
         })
 }
@@ -233,7 +234,7 @@ fn has_math_marker(token: &str) -> bool {
         character.is_ascii_digit()
             || matches!(
                 character,
-                '^' | '*' | '/' | '+' | '-' | '=' | '(' | ')' | '.' | ','
+                '^' | '*' | '/' | '+' | '-' | '=' | '(' | ')' | '.' | ',' | '\''
             )
     })
 }
@@ -245,135 +246,19 @@ fn compact_formula(text: &str) -> String {
         .collect()
 }
 
-const PARAPHRASE_WORDS: &[&str] = &[
-    "a",
-    "an",
-    "the",
-    "this",
-    "that",
-    "these",
-    "those",
-    "it",
-    "its",
-    "they",
-    "them",
-    "their",
-    "you",
-    "your",
-    "we",
-    "our",
-    "i",
-    "what",
-    "which",
-    "who",
-    "how",
-    "why",
-    "when",
-    "where",
-    "is",
-    "are",
-    "was",
-    "were",
-    "be",
-    "being",
-    "been",
-    "does",
-    "do",
-    "did",
-    "can",
-    "could",
-    "should",
-    "would",
-    "will",
-    "may",
-    "might",
-    "must",
-    "to",
-    "of",
-    "in",
-    "on",
-    "at",
-    "by",
-    "for",
-    "from",
-    "with",
-    "without",
-    "and",
-    "or",
-    "but",
-    "if",
-    "then",
-    "so",
-    "as",
-    "than",
-    "also",
-    "still",
-    "just",
-    "only",
-    "very",
-    "not",
-    "no",
-    "yes",
-    "think",
-    "consider",
-    "remember",
-    "recall",
-    "check",
-    "notice",
-    "note",
-    "look",
-    "focus",
-    "start",
-    "begin",
-    "try",
-    "use",
-    "using",
-    "used",
-    "apply",
-    "applying",
-    "applies",
-    "keep",
-    "keeps",
-    "keeping",
-    "helps",
-    "help",
-    "helping",
-    "first",
-    "next",
-    "after",
-    "before",
-    "while",
-    "step",
-    "part",
-    "question",
-    "hint",
-    "pattern",
-    "patterns",
-    "way",
-    "idea",
-    "reason",
-    "find",
-    "finding",
-    "identify",
-    "identifying",
-    "clear",
-    "short",
-    "simple",
-    "carefully",
-    "follow",
-    "following",
-    "choose",
-    "select",
-    "remain",
-    "remains",
-    "stay",
-    "stays",
-    "phrase",
-    "phrases",
-    "word",
-    "words",
+// Neutral scaffolding may be inserted or removed freely, but all other prose
+// words must remain in authored order as anchors (up to reviewed synonyms).
+const NEUTRAL_WORDS: &[&str] = &[
+    "a", "an", "the", "this", "that", "these", "those", "it", "its", "they", "them", "their",
+    "you", "your", "we", "our", "i", "what", "which", "who", "how", "why", "when", "where", "to",
+    "of", "in", "on", "at", "by", "for", "from", "with", "as", "than", "and", "also", "try",
+    "think", "consider", "remember", "recall", "check", "notice", "note", "look", "pattern",
+    "patterns", "way", "ways", "idea", "ideas", "reason", "reasons", "help", "helps", "helping",
+    "phrase", "phrases", "word", "words",
 ];
 
+// Reviewed synonym groups preserve polarity, quantity and direction when
+// substituting anchor words.
 const SYNONYM_GROUPS: &[&[&str]] = &[
     &[
         "expand",
@@ -437,7 +322,17 @@ const SYNONYM_GROUPS: &[&[&str]] = &[
         "identification",
     ],
     &["compare", "compares", "compared", "comparing", "comparison"],
-    &["apply", "applies", "applied", "applying", "application"],
+    &[
+        "use",
+        "uses",
+        "used",
+        "using",
+        "apply",
+        "applies",
+        "applied",
+        "applying",
+        "application",
+    ],
     &[
         "multiply",
         "multiplies",
@@ -458,23 +353,21 @@ const SYNONYM_GROUPS: &[&[&str]] = &[
         "distinguishing",
     ],
     &[
-        "drop", "drops", "dropped", "dropping", "omit", "omits", "omitted", "omitting", "keep",
-        "keeps", "keeping",
+        "drop", "drops", "dropped", "dropping", "omit", "omits", "omitted", "omitting",
     ],
-    &["tend", "tends", "tended", "tending"],
-    &["approach", "approaches", "approached", "approaching"],
+    &[
+        "tend",
+        "tends",
+        "tended",
+        "tending",
+        "approach",
+        "approaches",
+        "approached",
+        "approaching",
+    ],
     &[
         "change", "changes", "changed", "changing", "flip", "flips", "flipped", "flipping",
     ],
-];
-
-const FUNCTION_WORDS: &[&str] = &[
-    "a", "an", "the", "this", "that", "these", "those", "it", "its", "they", "them", "their",
-    "you", "your", "we", "our", "i", "what", "which", "who", "how", "why", "when", "where", "is",
-    "are", "was", "were", "be", "being", "been", "does", "do", "did", "can", "could", "should",
-    "would", "will", "may", "might", "must", "to", "of", "in", "on", "at", "by", "for", "from",
-    "with", "without", "and", "or", "but", "if", "then", "so", "as", "than", "also", "still",
-    "just", "only", "very", "not", "no", "yes", "all", "each", "every", "both", "into", "onto",
 ];
 
 struct AnalyzedHint {
@@ -551,7 +444,7 @@ fn analyze_hint(text: &str) -> AnalyzedHint {
     }
 }
 
-fn prose_words(analysis: &AnalyzedHint) -> Vec<String> {
+fn prose_word_sequence(analysis: &AnalyzedHint) -> Vec<String> {
     let mut words = Vec::new();
     for (index, token) in analysis.tokens.iter().enumerate() {
         if analysis.in_formula[index] {
@@ -561,10 +454,17 @@ fn prose_words(analysis: &AnalyzedHint) -> Vec<String> {
             .split(|character: char| !character.is_ascii_alphabetic())
             .filter(|word| !word.is_empty())
         {
-            let lower = word.to_ascii_lowercase();
-            if !words.contains(&lower) {
-                words.push(lower);
-            }
+            words.push(word.to_ascii_lowercase());
+        }
+    }
+    words
+}
+
+fn prose_words(analysis: &AnalyzedHint) -> Vec<String> {
+    let mut words = Vec::new();
+    for word in prose_word_sequence(analysis) {
+        if !words.contains(&word) {
+            words.push(word);
         }
     }
     words
@@ -577,36 +477,31 @@ fn words_equivalent(left: &str, right: &str) -> bool {
             .any(|group| group.contains(&left) && group.contains(&right))
 }
 
+fn anchor_words(analysis: &AnalyzedHint) -> Vec<String> {
+    prose_word_sequence(analysis)
+        .into_iter()
+        .filter(|word| !NEUTRAL_WORDS.contains(&word.as_str()))
+        .collect()
+}
+
 fn candidate_vocabulary_allowed(prepared: &AnalyzedHint, candidate: &AnalyzedHint) -> bool {
     let prepared_words = prose_words(prepared);
-    prose_words(candidate).into_iter().all(|word| {
-        PARAPHRASE_WORDS.contains(&word.as_str())
+    prose_word_sequence(candidate).into_iter().all(|word| {
+        NEUTRAL_WORDS.contains(&word.as_str())
             || prepared_words
                 .iter()
                 .any(|prepared_word| words_equivalent(prepared_word, &word))
     })
 }
 
-fn candidate_content_coverage_allowed(prepared: &AnalyzedHint, candidate: &AnalyzedHint) -> bool {
-    let content_words: Vec<String> = prose_words(prepared)
-        .into_iter()
-        .filter(|word| {
-            !FUNCTION_WORDS.contains(&word.as_str()) && !PARAPHRASE_WORDS.contains(&word.as_str())
-        })
-        .collect();
-    if content_words.is_empty() {
-        return true;
-    }
-    let candidate_words = prose_words(candidate);
-    let matched = content_words
-        .iter()
-        .filter(|prepared_word| {
-            candidate_words
-                .iter()
-                .any(|word| words_equivalent(prepared_word, word))
-        })
-        .count();
-    matched * 4 >= content_words.len() * 3
+fn candidate_anchor_sequence_allowed(prepared: &AnalyzedHint, candidate: &AnalyzedHint) -> bool {
+    let prepared_anchors = anchor_words(prepared);
+    let candidate_anchors = anchor_words(candidate);
+    prepared_anchors.len() == candidate_anchors.len()
+        && prepared_anchors
+            .iter()
+            .zip(candidate_anchors.iter())
+            .all(|(prepared_word, candidate_word)| words_equivalent(prepared_word, candidate_word))
 }
 
 fn expression_candidates(text: &str) -> Vec<String> {
@@ -728,7 +623,7 @@ mod tests {
         assert!(answer_revealing(limit, "After factoring, the value is 4."));
         assert!(answer_revealing(direct, "The derivative is 2x."));
 
-        let safe = "Which expansion pattern for (a + b)^2 helps you keep the middle term?";
+        let safe = "How do you expand (a + b)^2 without omitting the middle term?";
         assert_eq!(
             validate_phrased_hint(
                 algebra,
@@ -737,12 +632,14 @@ mod tests {
             ),
             Some(safe.to_string())
         );
-        assert!(validate_phrased_hint(
-            algebra,
-            &algebra.hints.guiding_question,
-            r#"{"text":"Which expansion pattern for (a - b)^2 helps you keep the middle term?"}"#
-        )
-        .is_none());
+        assert!(
+            validate_phrased_hint(
+                algebra,
+                &algebra.hints.guiding_question,
+                r#"{"text":"How do you expand (a - b)^2 without omitting the middle term?"}"#
+            )
+            .is_none()
+        );
         assert!(
             validate_phrased_hint(
                 algebra,
@@ -783,12 +680,6 @@ mod tests {
             )
             .is_none()
         );
-        assert!(validate_phrased_hint(
-            algebra,
-            &algebra.hints.guiding_question,
-            r#"{"text":"Which expansion pattern for (a - b)^2 helps you keep the middle term?"}"#
-        )
-        .is_none());
         assert!(
             validate_phrased_hint(
                 trig,
@@ -804,6 +695,55 @@ mod tests {
                 r#"{"text":"Use the pattern (a + b)^2 = a^2 + 2ab + b^2 and then combine like terms."}"#
             )
             .is_some()
+        );
+        assert!(
+            validate_phrased_hint(
+                algebra,
+                &algebra.hints.rule_reminder,
+                r#"{"text":"Apply the pattern (a + b)^2 = a^2 + 2ab + b^2 and then combine like terms."}"#
+            )
+            .is_some()
+        );
+        let removable = catalog
+            .get("limit-removable-hole")
+            .expect("removable limit item");
+        assert!(
+            validate_phrased_hint(
+                removable,
+                &removable.hints.guiding_question,
+                r#"{"text":"What happens after you factor x^2 - 4 and cancel x - 2 for x equal to 2?"}"#
+            )
+            .is_none()
+        );
+
+        let product = catalog.get("product-x-sin-x").expect("product item");
+        assert!(
+            validate_phrased_hint(
+                product,
+                &product.hints.rule_reminder,
+                r#"{"text":"Product rule: (u*v) = u'*v + u*v."}"#
+            )
+            .is_none()
+        );
+        let infinity = catalog
+            .get("limit-infinity-rational")
+            .expect("limit infinity item");
+        assert!(
+            validate_phrased_hint(
+                infinity,
+                &infinity.hints.rule_reminder,
+                r#"{"text":"Do not divide numerator and denominator by the highest power of x; lower-order terms tend to zero as x approaches infinity."}"#
+            )
+            .is_none()
+        );
+        let safe_limit = "Divide numerator and denominator by the highest power of x; lower-order terms approach zero as x tends to infinity.";
+        assert_eq!(
+            validate_phrased_hint(
+                infinity,
+                &infinity.hints.rule_reminder,
+                &serde_json::json!({"text": safe_limit}).to_string()
+            ),
+            Some(safe_limit.to_string())
         );
     }
 

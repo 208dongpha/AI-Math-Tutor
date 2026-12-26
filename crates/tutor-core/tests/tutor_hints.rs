@@ -15,7 +15,8 @@ use tutor_core::hints::{
 use tutor_core::llm::{DEFAULT_MODEL, GenerationRequest, GenerationResult, LlmClient, ModelInfo};
 use tutor_core::metrics::GenerationMetrics;
 use tutor_core::session::{
-    TutorHintKind, TutorHintSource, TutorPhase, start_or_resume_tutor, submit_tutor_answer,
+    TutorHintKind, TutorHintSource, TutorPhase, TutorSessionSnapshot, start_or_resume_tutor,
+    submit_tutor_answer,
 };
 use tutor_core::tutor::{TutorAnswers, TutorCatalog, built_in_tutor_catalog};
 
@@ -114,6 +115,18 @@ fn answer(value: &str) -> TutorAnswers {
     [("answer".to_string(), value.to_string())]
         .into_iter()
         .collect()
+}
+
+fn product_answer(u: &str, v: &str, u_prime: &str, v_prime: &str, result: &str) -> TutorAnswers {
+    [
+        ("u".to_string(), u.to_string()),
+        ("v".to_string(), v.to_string()),
+        ("uPrime".to_string(), u_prime.to_string()),
+        ("vPrime".to_string(), v_prime.to_string()),
+        ("result".to_string(), result.to_string()),
+    ]
+    .into_iter()
+    .collect()
 }
 
 fn enabled_options() -> HintDeliveryOptions {
@@ -524,8 +537,7 @@ async fn enabled_phrasing_accepts_strict_json_and_keeps_authored_formulas() {
     let wrong = answer("x^2 + 2*x + 4");
     let start = start_or_resume_tutor(&database, &catalog).expect("start");
 
-    let response =
-        r#"{"text":"Which expansion pattern for (a + b)^2 helps you keep the middle term?"}"#;
+    let response = r#"{"text":"How do you expand (a + b)^2 without omitting the middle term?"}"#;
     let fake = FakeHintClient::raw(response);
     let submission = submit_tutor_answer_with_hints(
         &database,
@@ -554,7 +566,7 @@ async fn enabled_phrasing_accepts_strict_json_and_keeps_authored_formulas() {
     assert_eq!(hint.source, TutorHintSource::Ollama);
     assert_eq!(
         hint.text,
-        "Which expansion pattern for (a + b)^2 helps you keep the middle term?"
+        "How do you expand (a + b)^2 without omitting the middle term?"
     );
     let serialized = serde_json::to_value(&submission.session).expect("serialize snapshot");
     assert_eq!(serialized["hint"]["source"], "ollama");
@@ -870,9 +882,10 @@ async fn mock_ollama_phrase_accepts_success_after_one_retry() {
     )
     .expect("prepared incorrect")
     .session;
-    let response_json =
-        serde_json::json!({"text":"What expansion pattern for (a + b)^2 keeps the middle term?"})
-            .to_string();
+    let response_json = serde_json::json!({
+        "text": "How do you expand (a + b)^2 without omitting the middle term?"
+    })
+    .to_string();
     let body = format!(
         "{}{}",
         support::content_frame(&response_json),
@@ -896,7 +909,7 @@ async fn mock_ollama_phrase_accepts_success_after_one_retry() {
     assert_eq!(hint.source, TutorHintSource::Ollama);
     assert_eq!(
         hint.text,
-        "What expansion pattern for (a + b)^2 keeps the middle term?"
+        "How do you expand (a + b)^2 without omitting the middle term?"
     );
 }
 
@@ -1197,6 +1210,182 @@ async fn rejects_changed_authored_formula_operator_order() {
         result.hint.as_ref().map(|hint| hint.source),
         Some(TutorHintSource::Prepared)
     );
+}
+
+#[tokio::test]
+async fn rejects_lost_derivative_primes_in_product_rule_delivery() {
+    let catalog = built_in_tutor_catalog().expect("tutor catalog");
+    let reminder = catalog
+        .get("product-x-sin-x")
+        .expect("product item")
+        .hints
+        .rule_reminder
+        .clone();
+    let cases = [
+        (
+            "both outer and final marks lost",
+            "Product rule: (u*v) = u'*v + u*v.",
+        ),
+        (
+            "outer derivative mark lost",
+            "Product rule: (u*v) = u'*v + u*v'.",
+        ),
+        ("final v prime lost", "Product rule: (u*v)' = u'*v + u*v."),
+        ("middle u prime lost", "Product rule: (u*v)' = u*v + u*v'."),
+    ];
+    let wrong = product_answer("x", "sin(x)", "1", "cos(x)", "cos(x)");
+    let mut accepted = Vec::new();
+    for (label, text) in cases {
+        let (_directory, path) = temporary_database();
+        let database = Database::open(&path).expect("database");
+        seed_mastery(&database, &catalog, 0.95, &[("product-rule", 0.3)]);
+        let start = start_or_resume_tutor(&database, &catalog).expect("start");
+        assert_eq!(
+            start.item.as_ref().map(|item| item.id.as_str()),
+            Some("product-x-sin-x")
+        );
+        let first = submit_tutor_answer(
+            &database,
+            &catalog,
+            start.session_id,
+            start.revision,
+            &wrong,
+        )
+        .expect("first wrong");
+        assert_eq!(first.session.hint_level, 1);
+        let raw = serde_json::json!({ "text": text }).to_string();
+        let fake = FakeHintClient::raw(&raw);
+        let result = submit_tutor_answer_with_hints(
+            &database,
+            &catalog,
+            start.session_id,
+            first.session.revision,
+            &wrong,
+            &enabled_options(),
+            Some(&fake),
+        )
+        .await
+        .expect("second wrong with fake delivery");
+        assert_eq!(fake.calls(), 1, "{label} must make exactly one call");
+        let hint = result
+            .session
+            .hint
+            .as_ref()
+            .expect("prepared level two hint");
+        assert_eq!(hint.level, 2, "{label}");
+        assert_eq!(hint.kind, TutorHintKind::RuleReminder, "{label}");
+        if hint.source != TutorHintSource::Prepared || hint.text != reminder {
+            accepted.push(format!("{label}: {}", hint.text));
+        }
+    }
+    assert!(
+        accepted.is_empty(),
+        "altered derivative formulas must fall back: {}",
+        accepted.join("; ")
+    );
+}
+
+async fn submit_limit_infinity_level_two_with_hint(text: &str) -> (TutorSessionSnapshot, usize) {
+    let (_directory, path) = temporary_database();
+    let database = Database::open(&path).expect("database");
+    let catalog = built_in_tutor_catalog().expect("tutor catalog");
+    seed_mastery(&database, &catalog, 0.95, &[("limits-and-continuity", 0.3)]);
+    let start = start_or_resume_tutor(&database, &catalog).expect("start");
+    assert_eq!(
+        start.item.as_ref().map(|item| item.id.as_str()),
+        Some("limit-removable-hole")
+    );
+    let wrong = answer("0");
+    let first = submit_tutor_answer(
+        &database,
+        &catalog,
+        start.session_id,
+        start.revision,
+        &wrong,
+    )
+    .expect("first removable-hole wrong");
+    let second = submit_tutor_answer(
+        &database,
+        &catalog,
+        start.session_id,
+        first.session.revision,
+        &wrong,
+    )
+    .expect("second removable-hole wrong");
+    assert_eq!(second.session.hint_level, 2);
+    let rotated = submit_tutor_answer(
+        &database,
+        &catalog,
+        start.session_id,
+        second.session.revision,
+        &answer("4"),
+    )
+    .expect("correct removable-hole answer");
+    assert_eq!(
+        rotated.session.item.as_ref().map(|item| item.id.as_str()),
+        Some("limit-infinity-rational")
+    );
+    assert_eq!(rotated.session.hint, None);
+    let infinity_wrong = answer("0");
+    let infinity_first = submit_tutor_answer(
+        &database,
+        &catalog,
+        start.session_id,
+        rotated.session.revision,
+        &infinity_wrong,
+    )
+    .expect("first infinity wrong");
+    assert_eq!(infinity_first.session.hint_level, 1);
+    let raw = serde_json::json!({ "text": text }).to_string();
+    let fake = FakeHintClient::raw(&raw);
+    let result = submit_tutor_answer_with_hints(
+        &database,
+        &catalog,
+        start.session_id,
+        infinity_first.session.revision,
+        &infinity_wrong,
+        &enabled_options(),
+        Some(&fake),
+    )
+    .await
+    .expect("second infinity wrong with fake delivery");
+    (result.session, fake.calls())
+}
+
+#[tokio::test]
+async fn rejects_negated_limit_instruction_but_accepts_meaning_preserving_paraphrase() {
+    let catalog = built_in_tutor_catalog().expect("tutor catalog");
+    let prepared = catalog
+        .get("limit-infinity-rational")
+        .expect("limit item")
+        .hints
+        .rule_reminder
+        .clone();
+    let negated = "Do not divide numerator and denominator by the highest power of x; lower-order terms tend to zero as x approaches infinity.";
+    let (negated_session, negated_calls) = submit_limit_infinity_level_two_with_hint(negated).await;
+    assert_eq!(negated_calls, 1);
+    let negated_hint = negated_session
+        .hint
+        .as_ref()
+        .expect("prepared fallback hint");
+    assert_eq!(
+        negated_hint.source,
+        TutorHintSource::Prepared,
+        "negated instruction must fall back"
+    );
+    assert_eq!(negated_hint.text, prepared);
+
+    let positive = "Divide numerator and denominator by the highest power of x; lower-order terms approach zero as x tends to infinity.";
+    let (positive_session, positive_calls) =
+        submit_limit_infinity_level_two_with_hint(positive).await;
+    assert_eq!(positive_calls, 1);
+    let positive_hint = positive_session.hint.as_ref().expect("phrased hint");
+    assert_eq!(
+        positive_hint.source,
+        TutorHintSource::Ollama,
+        "meaning-preserving synonym paraphrase must stay accepted"
+    );
+    assert_eq!(positive_hint.text, positive);
 }
 
 #[test]
