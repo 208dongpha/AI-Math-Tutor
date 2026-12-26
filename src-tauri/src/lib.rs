@@ -33,3 +33,57 @@ pub fn run() {
         std::process::exit(1);
     }
 }
+
+#[cfg(test)]
+mod icon_tests {
+    const ICON: &[u8] = include_bytes!("../icons/icon.ico");
+
+    #[test]
+    fn bundled_windows_icon_contains_all_taskbar_sizes() {
+        assert_eq!(&ICON[..4], &[0, 0, 1, 0], "valid ICO header");
+        let count = u16::from_le_bytes([ICON[4], ICON[5]]) as usize;
+        assert_eq!(count, 7);
+        let mut entries = Vec::new();
+        for index in 0..count {
+            let offset = 6 + index * 16;
+            let width = if ICON[offset] == 0 {
+                256
+            } else {
+                u32::from(ICON[offset])
+            };
+            let height = if ICON[offset + 1] == 0 {
+                256
+            } else {
+                u32::from(ICON[offset + 1])
+            };
+            let bpp = u16::from_le_bytes([ICON[offset + 6], ICON[offset + 7]]);
+            entries.push((width, height, bpp));
+        }
+        assert_eq!(
+            entries,
+            vec![
+                (16, 16, 32),
+                (24, 24, 32),
+                (32, 32, 32),
+                (48, 48, 32),
+                (64, 64, 32),
+                (128, 128, 32),
+                (256, 256, 32),
+            ]
+        );
+    }
+
+    #[test]
+    fn tauri_config_uses_repo_relative_icon_without_machine_paths() {
+        let config: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).expect("tauri config JSON");
+        assert_eq!(
+            config["bundle"]["icon"],
+            serde_json::json!(["icons/icon.ico"])
+        );
+        let raw = include_str!("../tauri.conf.json");
+        assert!(!raw.contains("D:\\"));
+        assert!(!raw.contains("DevTools"));
+        assert!(!raw.contains("brand-mark.ico"));
+    }
+}
