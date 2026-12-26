@@ -73,6 +73,13 @@ pub struct ActiveProbe {
     pub item_id: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ReteachDecision {
+    concept_id: String,
+    uncertainty: Option<InconclusiveReason>,
+}
+
 /// Safe authored Reteach payload shown after Gap or Inconclusive diagnosis.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -295,6 +302,7 @@ struct RawSessionRow {
     probe_count: i64,
     revision: i64,
     content_version: i64,
+    reteach_decision: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -312,6 +320,7 @@ struct StoredSession {
     probe_count: u32,
     revision: u64,
     content_version: u32,
+    reteach_decision: Option<ReteachDecision>,
 }
 
 impl StoredSession {
@@ -323,13 +332,7 @@ impl StoredSession {
     }
 }
 
-type SessionWithMastery = (StoredSession, Option<BTreeMap<String, f64>>);
-type SubmissionCommit = (
-    i64,
-    PracticeVerdict,
-    StoredSession,
-    Option<BTreeMap<String, f64>>,
-);
+type SubmissionCommit = (i64, PracticeVerdict, StoredSession);
 
 fn read_session_row(row: &Row<'_>) -> rusqlite::Result<RawSessionRow> {
     Ok(RawSessionRow {
@@ -346,6 +349,7 @@ fn read_session_row(row: &Row<'_>) -> rusqlite::Result<RawSessionRow> {
         probe_count: row.get(10)?,
         revision: row.get(11)?,
         content_version: row.get(12)?,
+        reteach_decision: row.get(13)?,
     })
 }
 
@@ -390,6 +394,15 @@ fn decode_session(raw: RawSessionRow) -> Result<StoredSession, TutorSessionError
             session_id,
             message: "active probe JSON is invalid".to_string(),
         })?;
+    let reteach_decision: Option<ReteachDecision> = raw
+        .reteach_decision
+        .as_deref()
+        .map(serde_json::from_str)
+        .transpose()
+        .map_err(|_| TutorSessionError::CorruptSession {
+            session_id,
+            message: "reteach decision JSON is invalid".to_string(),
+        })?;
     if hint_level > 2 {
         return Err(TutorSessionError::CorruptSession {
             session_id,
@@ -410,6 +423,7 @@ fn decode_session(raw: RawSessionRow) -> Result<StoredSession, TutorSessionError
         probe_count,
         revision,
         content_version,
+        reteach_decision,
     })
 }
 
@@ -420,7 +434,7 @@ fn load_latest_session(
         .query_row(
             "SELECT id, state, concept_id, item_id, wrong_count, hint_level, item_rotation, \
                     hypotheses, probe_records, active_probe, probe_count, revision, \
-                    content_version \
+                    content_version, reteach_decision \
              FROM sessions ORDER BY id DESC LIMIT 1",
             [],
             read_session_row,
@@ -450,7 +464,7 @@ fn load_session_by_id(
         .query_row(
             "SELECT id, state, concept_id, item_id, wrong_count, hint_level, item_rotation, \
                     hypotheses, probe_records, active_probe, probe_count, revision, \
-                    content_version \
+                    content_version, reteach_decision \
              FROM sessions WHERE id = ?1",
             [session_id],
             read_session_row,
@@ -519,6 +533,7 @@ fn apply_selection(next: &mut StoredSession, selection: TutorSelection) {
     next.probe_records.clear();
     next.active_probe = None;
     next.probe_count = 0;
+    next.reteach_decision = None;
     match selection {
         TutorSelection::Item {
             item_id,
@@ -566,24 +581,38 @@ fn run_diagnosis_step(
             });
             session.wrong_count = 0;
             session.hint_level = 0;
+            session.reteach_decision = None;
         }
         Diagnosis::Gap { concept_id, probes } => {
             session.probe_records = probes;
             session.probe_count = probe_count_from_records(&session.probe_records, session.id)?;
             session.phase = TutorPhase::Reteach;
-            session.concept_id = Some(concept_id);
+            session.concept_id = Some(concept_id.clone());
+            session.reteach_decision = Some(ReteachDecision {
+                concept_id,
+                uncertainty: None,
+            });
             session.item_id = None;
             session.active_probe = None;
             session.wrong_count = 0;
             session.hint_level = 0;
         }
-        Diagnosis::Inconclusive { probes, .. } => {
-            if session.concept_id.is_none() {
-                return session.corrupt("inconclusive review has no original skill");
-            }
+        Diagnosis::Inconclusive { probes, reason } => {
+            let original_concept =
+                session
+                    .concept_id
+                    .clone()
+                    .ok_or_else(|| TutorSessionError::CorruptSession {
+                        session_id: session.id,
+                        message: "inconclusive review has no original skill".to_string(),
+                    })?;
             session.probe_records = probes;
             session.probe_count = probe_count_from_records(&session.probe_records, session.id)?;
             session.phase = TutorPhase::Reteach;
+            session.reteach_decision = Some(ReteachDecision {
+                concept_id: original_concept,
+                uncertainty: Some(reason),
+            });
             session.item_id = None;
             session.active_probe = None;
             session.wrong_count = 0;
@@ -596,30 +625,19 @@ fn run_diagnosis_step(
 fn reteach_for_session(
     catalog: &TutorCatalog,
     session: &StoredSession,
-    mastery: &BTreeMap<String, f64>,
 ) -> Result<TutorReteach, TutorSessionError> {
-    let stored_concept =
+    let decision =
         session
-            .concept_id
-            .clone()
+            .reteach_decision
+            .as_ref()
             .ok_or_else(|| TutorSessionError::CorruptSession {
                 session_id: session.id,
-                message: "reteach session has no target skill".to_string(),
+                message: "reteach session has no committed decision".to_string(),
             })?;
-    let graph = ConceptGraph::from_concepts(catalog.concepts());
-    let (target_concept, uncertainty) =
-        match diagnose(&graph, mastery, &session.hypotheses, &session.probe_records) {
-            Diagnosis::Gap { concept_id, .. } => {
-                if stored_concept != concept_id {
-                    return session.corrupt("stored reteach concept does not match diagnosed gap");
-                }
-                (concept_id, None)
-            }
-            Diagnosis::Inconclusive { reason, .. } => (stored_concept, Some(reason)),
-            Diagnosis::NextProbe { .. } => {
-                return session.corrupt("reteach session still expects a probe");
-            }
-        };
+    if session.concept_id.as_deref() != Some(decision.concept_id.as_str()) {
+        return session.corrupt("reteach decision does not match stored concept");
+    }
+    let target_concept = decision.concept_id.clone();
     let (concept_name, worked_example) = catalog
         .items_for_concept(target_concept.as_str())
         .next()
@@ -631,7 +649,7 @@ fn reteach_for_session(
     Ok(TutorReteach {
         concept_id: target_concept,
         concept_name,
-        uncertainty,
+        uncertainty: decision.uncertainty,
         worked_example,
     })
 }
@@ -647,12 +665,18 @@ fn insert_session(
         .as_ref()
         .map(serialize_json)
         .transpose()?;
+    let reteach_decision = session
+        .reteach_decision
+        .as_ref()
+        .map(serialize_json)
+        .transpose()?;
     transaction
         .execute(
             "INSERT INTO sessions \
              (state, concept_id, item_id, wrong_count, hint_level, item_rotation, \
-              hypotheses, probe_records, active_probe, probe_count, revision, content_version) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+              hypotheses, probe_records, active_probe, probe_count, revision, content_version, \
+              reteach_decision) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
             params![
                 session.phase.as_str(),
                 session.concept_id.as_deref(),
@@ -669,6 +693,7 @@ fn insert_session(
                     message: "revision is out of range".to_string(),
                 })?,
                 i64::from(session.content_version),
+                reteach_decision,
             ],
         )
         .map_err(map_rusqlite_error)?;
@@ -684,6 +709,11 @@ fn update_session_row(
     let probes_json = serialize_json(&updated.probe_records)?;
     let active_probe_json = updated
         .active_probe
+        .as_ref()
+        .map(serialize_json)
+        .transpose()?;
+    let reteach_decision_json = updated
+        .reteach_decision
         .as_ref()
         .map(serialize_json)
         .transpose()?;
@@ -703,8 +733,9 @@ fn update_session_row(
                 wrong_count = ?4, hint_level = ?5, item_rotation = ?6, \
                 hypotheses = ?7, probe_records = ?8, active_probe = ?9, \
                 probe_count = ?10, revision = ?11, content_version = ?12, \
+                reteach_decision = ?13, \
                 updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') \
-             WHERE id = ?13 AND revision = ?14",
+             WHERE id = ?14 AND revision = ?15",
             params![
                 updated.phase.as_str(),
                 updated.concept_id.as_deref(),
@@ -718,6 +749,7 @@ fn update_session_row(
                 i64::from(updated.probe_count),
                 updated_revision,
                 i64::from(updated.content_version),
+                reteach_decision_json,
                 updated.id,
                 expected_revision,
             ],
@@ -758,6 +790,7 @@ fn create_session_in_transaction(
         probe_count: 0,
         revision: 1,
         content_version: catalog.version(),
+        reteach_decision: None,
     };
     let session_id = insert_session(transaction, &session)?;
     session.id = session_id;
@@ -781,7 +814,6 @@ fn ensure_content_version(
 fn build_snapshot(
     catalog: &TutorCatalog,
     session: &StoredSession,
-    mastery: Option<&BTreeMap<String, f64>>,
 ) -> Result<TutorSessionSnapshot, TutorSessionError> {
     let item = match session.item_id.as_deref() {
         Some(item_id) => {
@@ -832,11 +864,7 @@ fn build_snapshot(
         return session.corrupt("reteach session must not carry an active item or probe");
     }
     let reteach = if session.phase == TutorPhase::Reteach {
-        let mastery = mastery.ok_or_else(|| TutorSessionError::CorruptSession {
-            session_id: session.id,
-            message: "reteach snapshot requires mastery context".to_string(),
-        })?;
-        Some(reteach_for_session(catalog, session, mastery)?)
+        Some(reteach_for_session(catalog, session)?)
     } else {
         None
     };
@@ -865,24 +893,19 @@ pub fn start_or_resume_tutor(
     database: &Database,
     catalog: &TutorCatalog,
 ) -> Result<TutorSessionSnapshot, TutorSessionError> {
-    let (session, mastery) = database.with_connection_error(
-        |connection| -> Result<SessionWithMastery, TutorSessionError> {
+    let session = database.with_connection_error(
+        |connection| -> Result<StoredSession, TutorSessionError> {
             if let Some(existing) = load_latest_session(connection)? {
                 ensure_content_version(&existing, catalog)?;
-                let mastery = if existing.phase == TutorPhase::Reteach {
-                    Some(load_mastery(connection)?)
-                } else {
-                    None
-                };
-                return Ok((existing, mastery));
+                return Ok(existing);
             }
             let transaction = connection.transaction().map_err(map_rusqlite_error)?;
             let created = create_session_in_transaction(&transaction, catalog)?;
             transaction.commit().map_err(map_rusqlite_error)?;
-            Ok((created, None))
+            Ok(created)
         },
     )?;
-    build_snapshot(catalog, &session, mastery.as_ref())
+    build_snapshot(catalog, &session)
 }
 
 /// Starts a new session row explicitly without deleting prior history.
@@ -900,7 +923,7 @@ pub fn restart_tutor_session(
             Ok(created)
         },
     )?;
-    build_snapshot(catalog, &session, None)
+    build_snapshot(catalog, &session)
 }
 
 /// Continues from a Reteach snapshot into normal selection and resets the episode.
@@ -958,7 +981,7 @@ pub fn continue_tutor(
             Ok(next)
         },
     )?;
-    build_snapshot(catalog, &updated, None)
+    build_snapshot(catalog, &updated)
 }
 
 fn classify_tutor_hypotheses(
@@ -1090,7 +1113,7 @@ pub fn submit_tutor_answer(
     submitted_revision: u64,
     answers: &TutorAnswers,
 ) -> Result<TutorSubmission, TutorSessionError> {
-    let (attempt_id, verdict, updated, reteach_mastery) =
+    let (attempt_id, verdict, updated) =
         database.with_connection_error(
             |connection| -> Result<SubmissionCommit, TutorSessionError> {
                 let transaction = connection.transaction().map_err(map_rusqlite_error)?;
@@ -1206,16 +1229,11 @@ pub fn submit_tutor_answer(
                         submitted_revision,
                     });
                 }
-                let reteach_mastery = if updated.phase == TutorPhase::Reteach {
-                    Some(load_mastery(&transaction)?)
-                } else {
-                    None
-                };
                 transaction.commit().map_err(map_rusqlite_error)?;
-                Ok((attempt_id, verdict, updated, reteach_mastery))
+                Ok((attempt_id, verdict, updated))
             },
         )?;
-    let session = build_snapshot(catalog, &updated, reteach_mastery.as_ref())?;
+    let session = build_snapshot(catalog, &updated)?;
     Ok(TutorSubmission {
         attempt_id,
         verdict: TutorVerdict::from_practice(&verdict),

@@ -28,6 +28,19 @@ fn answer(value: &str) -> TutorAnswers {
         .collect()
 }
 
+fn product_answer(u: &str, v: &str, u_prime: &str, v_prime: &str, result: &str) -> TutorAnswers {
+    [
+        ("u", u),
+        ("v", v),
+        ("uPrime", u_prime),
+        ("vPrime", v_prime),
+        ("result", result),
+    ]
+    .into_iter()
+    .map(|(field, value)| (field.to_string(), value.to_string()))
+    .collect()
+}
+
 fn composition_answer(
     outer: &str,
     inner: &str,
@@ -129,6 +142,7 @@ struct SessionRow {
     probe_count: i64,
     revision: i64,
     content_version: i64,
+    reteach_decision: Option<String>,
 }
 
 fn session_row_by_id(database: &Database, session_id: i64) -> SessionRow {
@@ -137,7 +151,7 @@ fn session_row_by_id(database: &Database, session_id: i64) -> SessionRow {
             connection.query_row(
                 "SELECT id, state, concept_id, item_id, wrong_count, hint_level, \
                         item_rotation, hypotheses, probe_records, active_probe, probe_count, \
-                        revision, content_version \
+                        revision, content_version, reteach_decision \
                  FROM sessions WHERE id = ?1",
                 [session_id],
                 |row| {
@@ -155,6 +169,7 @@ fn session_row_by_id(database: &Database, session_id: i64) -> SessionRow {
                         probe_count: row.get(10)?,
                         revision: row.get(11)?,
                         content_version: row.get(12)?,
+                        reteach_decision: row.get(13)?,
                     })
                 },
             )
@@ -168,7 +183,7 @@ fn latest_session_row(database: &Database) -> SessionRow {
             connection.query_row(
                 "SELECT id, state, concept_id, item_id, wrong_count, hint_level, \
                         item_rotation, hypotheses, probe_records, active_probe, probe_count, \
-                        revision, content_version \
+                        revision, content_version, reteach_decision \
                  FROM sessions ORDER BY id DESC LIMIT 1",
                 [],
                 |row| {
@@ -186,6 +201,7 @@ fn latest_session_row(database: &Database) -> SessionRow {
                         probe_count: row.get(10)?,
                         revision: row.get(11)?,
                         content_version: row.get(12)?,
+                        reteach_decision: row.get(13)?,
                     })
                 },
             )
@@ -546,6 +562,10 @@ fn incorrect_hints_and_third_incorrect_enter_inconclusive_reteach() {
         assert_eq!(row.probe_count, 0);
         assert_eq!(row.item_rotation.as_deref(), Some("algebra-expand-square"));
         assert_eq!((row.revision, row.content_version), (5, 1));
+        assert_eq!(
+            row.reteach_decision.as_deref(),
+            Some(r#"{"conceptId":"algebraic-manipulation","uncertainty":"noHypotheses"}"#)
+        );
         third.session
     };
 
@@ -1347,6 +1367,10 @@ fn third_incorrect_without_hypotheses_reteaches_original_skill_and_continue_rese
         assert_eq!(row.active_probe, None);
         assert_eq!(row.probe_count, 0);
         assert_eq!((row.revision, row.content_version), (4, 1));
+        assert_eq!(
+            row.reteach_decision.as_deref(),
+            Some(r#"{"conceptId":"algebraic-manipulation","uncertainty":"noHypotheses"}"#)
+        );
         assert_eq!(row_count(&database, "attempts"), 3);
         assert_eq!(row_count(&database, "mastery_events"), 3);
     }
@@ -1572,6 +1596,34 @@ fn probes_rotate_apply_hint_zero_bkt_and_gap_on_sixth_probe() {
             })
         );
 
+        let before_probe6 = session_row_by_id(&database, session_id);
+        assert_eq!(before_probe6.reteach_decision, None);
+        database
+            .with_connection(|connection| {
+                connection.execute_batch(
+                    "CREATE TRIGGER fail_session_update BEFORE UPDATE ON sessions \
+                     BEGIN SELECT RAISE(ABORT, 'forced session failure'); END;",
+                )
+            })
+            .expect("create failing session trigger");
+        let failed_terminal = submit_tutor_answer(
+            &database,
+            &catalog,
+            session_id,
+            probe5.session.revision,
+            &answer("2"),
+        )
+        .expect_err("terminal Reteach save failure must roll back");
+        assert!(matches!(failed_terminal, TutorSessionError::Storage(_)));
+        assert_eq!(attempt_rows(&database).len(), 8);
+        assert_eq!(event_rows(&database).len(), 6);
+        assert_eq!(session_row_by_id(&database, session_id), before_probe6);
+        database
+            .with_connection(|connection| {
+                connection.execute_batch("DROP TRIGGER fail_session_update;")
+            })
+            .expect("drop failing session trigger");
+
         let probe6 = submit_tutor_answer(
             &database,
             &catalog,
@@ -1677,6 +1729,10 @@ fn probes_rotate_apply_hint_zero_bkt_and_gap_on_sixth_probe() {
         assert_eq!(row.active_probe, None);
         assert_eq!(row.probe_count, 6);
         assert_eq!(row.revision, 10);
+        assert_eq!(
+            row.reteach_decision.as_deref(),
+            Some(r#"{"conceptId":"derivative-definition","uncertainty":null}"#)
+        );
         let probes: Value = serde_json::from_str(&row.probe_records).expect("probe records JSON");
         let probes = probes.as_array().expect("probe records array");
         assert_eq!(probes.len(), 6);
@@ -1744,6 +1800,7 @@ fn probes_rotate_apply_hint_zero_bkt_and_gap_on_sixth_probe() {
 fn diagnosis_budget_exhaustion_reviews_original_skill_with_uncertainty() {
     let (_directory, path) = temporary_database();
     let catalog = built_in_tutor_catalog().expect("tutor catalog");
+    let practice = built_in_catalog().expect("practice catalog");
     let wrong_composition = composition_answer("sin(t)", "x^2", "cos(t)", "2*x", "-cos(x^2)*2*x");
     let session_id;
     let final_snapshot;
@@ -1888,12 +1945,28 @@ fn diagnosis_budget_exhaustion_reviews_original_skill_with_uncertainty() {
         assert_eq!(row.active_probe, None);
         assert_eq!(row.item_rotation.as_deref(), Some("trig-cosine-derivative"));
         assert_eq!(row.revision, 10);
+        assert_eq!(
+            row.reteach_decision.as_deref(),
+            Some(r#"{"conceptId":"chain-rule","uncertainty":"budgetExhausted"}"#)
+        );
         final_snapshot = last.session;
+
+        let practice_submission =
+            submit_practice_answer(&database, &practice, "direct-square", &answer("x"))
+                .expect("independent practice update");
+        assert_eq!(practice_submission.verdict.verdict_name(), "Incorrect");
+        assert!(mastery_probability(&database, "power-rule").expect("updated power-rule") < 0.95);
     }
 
     let database = Database::open(&path).expect("reopen database");
     let resumed = start_or_resume_tutor(&database, &catalog).expect("resume inconclusive reteach");
     assert_eq!(resumed, final_snapshot);
+    assert_eq!(
+        session_row_by_id(&database, session_id)
+            .reteach_decision
+            .as_deref(),
+        Some(r#"{"conceptId":"chain-rule","uncertainty":"budgetExhausted"}"#)
+    );
     let serialized = serde_json::to_value(&resumed).expect("serialize inconclusive reteach");
     assert_eq!(serialized["phase"], "reteach");
     assert_eq!(serialized["reteach"]["conceptId"], "chain-rule");
@@ -2018,6 +2091,116 @@ fn probe_save_failure_rolls_back_atomically_and_can_retry() {
     assert_eq!(duplicate.code(), "TUTOR_STALE_REVISION");
     assert_eq!(row_count(&database, "attempts"), 4);
     assert_eq!(session_row_by_id(&database, session_id).revision, 5);
+}
+
+#[test]
+fn reteach_gap_survives_practice_mastery_update_and_reopen() {
+    let (_directory, path) = temporary_database();
+    let catalog = built_in_tutor_catalog().expect("tutor catalog");
+    let practice = built_in_catalog().expect("practice catalog");
+    let session_id;
+    let saved_reteach;
+    {
+        let database = Database::open(&path).expect("database");
+        seed_mastery(&database, &catalog, 0.95, &[("product-rule", 0.3)]);
+        let start = start_or_resume_tutor(&database, &catalog).expect("start");
+        session_id = start.session_id;
+        assert_eq!(start.concept_id.as_deref(), Some("product-rule"));
+        assert_eq!(
+            start.item.as_ref().map(|item| item.id.as_str()),
+            Some("product-x-sin-x")
+        );
+        let wrong_product = product_answer("x", "sin(x)", "1", "cos(x)", "cos(x)");
+        let mut revision = start.revision;
+        for _ in 0..3 {
+            let submission =
+                submit_tutor_answer(&database, &catalog, session_id, revision, &wrong_product)
+                    .expect("third product-rule incorrect");
+            revision = submission.session.revision;
+        }
+        let diagnosed = start_or_resume_tutor(&database, &catalog).expect("diagnosis");
+        assert_eq!(diagnosed.phase, TutorPhase::Diagnosis);
+        assert_eq!(diagnosed.revision, 4);
+        assert_eq!(
+            diagnosed.active_probe,
+            Some(ActiveProbe {
+                concept_id: "product-rule".to_string(),
+                item_id: "product-x-exp".to_string(),
+            })
+        );
+        let probe1 = submit_tutor_answer(
+            &database,
+            &catalog,
+            session_id,
+            diagnosed.revision,
+            &answer("exp(x)"),
+        )
+        .expect("first product-rule probe");
+        assert_eq!(probe1.session.revision, 5);
+        assert_eq!(probe1.session.probe_count, 1);
+        assert_eq!(
+            probe1.session.active_probe,
+            Some(ActiveProbe {
+                concept_id: "product-rule".to_string(),
+                item_id: "product-x-sin-x".to_string(),
+            })
+        );
+        let probe2 = submit_tutor_answer(
+            &database,
+            &catalog,
+            session_id,
+            probe1.session.revision,
+            &wrong_product,
+        )
+        .expect("second product-rule probe finds gap");
+        assert_eq!(probe2.session.revision, 6);
+        assert_eq!(probe2.session.phase, TutorPhase::Reteach);
+        assert_eq!(probe2.session.probe_count, 2);
+        assert_eq!(probe2.session.concept_id.as_deref(), Some("product-rule"));
+        let reteach = probe2.session.reteach.as_ref().expect("gap reteach");
+        assert_eq!(reteach.concept_id, "product-rule");
+        assert_eq!(reteach.uncertainty, None);
+        assert_eq!(mastery_probability(&database, "power-rule"), Some(0.95));
+        saved_reteach = probe2.session;
+
+        let practice_submission =
+            submit_practice_answer(&database, &practice, "direct-square", &answer("x"))
+                .expect("practice update");
+        assert_eq!(practice_submission.verdict.verdict_name(), "Incorrect");
+        assert!(
+            mastery_probability(&database, "power-rule").expect("updated power-rule mastery")
+                < 0.95
+        );
+    }
+
+    let database = Database::open(&path).expect("reopen database");
+    let resumed = start_or_resume_tutor(&database, &catalog)
+        .expect("resume committed Reteach after independent Practice mastery update");
+    assert_eq!(resumed, saved_reteach);
+    assert_eq!(resumed.revision, 6);
+    assert_eq!(resumed.phase, TutorPhase::Reteach);
+    assert_eq!(resumed.concept_id.as_deref(), Some("product-rule"));
+    let reteach = resumed.reteach.as_ref().expect("resumed reteach payload");
+    assert_eq!(reteach.concept_id, "product-rule");
+    assert_eq!(reteach.uncertainty, None);
+    assert_eq!(
+        session_row_by_id(&database, session_id)
+            .reteach_decision
+            .as_deref(),
+        Some(r#"{"conceptId":"product-rule","uncertainty":null}"#)
+    );
+
+    let continued = continue_tutor(&database, &catalog, session_id, resumed.revision)
+        .expect("continue uses current mastery for selection");
+    assert_eq!(continued.revision, 7);
+    assert_eq!(continued.phase, TutorPhase::Present);
+    assert_eq!(continued.concept_id.as_deref(), Some("power-rule"));
+    assert_eq!(
+        continued.item.as_ref().map(|item| item.id.as_str()),
+        Some("direct-square")
+    );
+    assert_eq!(continued.reteach, None);
+    assert_eq!(continued.probe_count, 0);
 }
 
 #[test]
