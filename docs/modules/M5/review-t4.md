@@ -13,3 +13,15 @@ Add failing delivery tests first. Constrain accepted phrasing to reviewed varian
 With Ollama disabled, submit two wrong answers on trig-sine-derivative. The prepared reminder gives cos(x), the exact requested result. The first question also names cosine. Similar direct answers appear on trig-cosine-derivative, exp-natural-derivative and log-natural-derivative in content/tutor.json. Fallback and resume expose the same content.
 
 Review both hint levels across all items. Keep a guiding question then a useful rule cue without supplying the final answer. Add regressions for disabled, fallback and resumed delivery. Keep detailed worked examples in Reteach.
+
+## Re-review at 8ae4372
+
+R02 closed after reviewing both levels across 24 items. R01 addresses the original word and Unicode disclosures but remains open for formula fidelity. Static findings against c732125 follow. Use fake delivery and require prepared fallback for each.
+
+### R01 — derivative marks lost
+
+For product-x-sin-x level two return {"text":"Product rule: (u*v) = u'*v + u*v."}. This removes both the left derivative and the final v prime. In hints.rs trim_prose_punctuation strips terminal apostrophes and is_expression_token excludes internal primes. Authored and altered spans therefore compare equal. Preserve complete authored math including primes and reject modifications. Cover loss of either mark separately.
+
+### M5-T4-R03 — major, reversed instructions
+
+For limit-infinity-rational level two prefix the authored reminder with "Do not " and lowercase "Divide". Both extra words are permitted and content coverage is unchanged. The resulting instruction contradicts the intended method. Require bounded reviewed sentence patterns or approved variants that preserve meaning and math. Keep a positive delivery case. Add failing regressions first and report evidence before T5.
