@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::classify::ErrorHypothesis;
 use crate::mastery::BktParameters;
-use crate::practice::ExerciseCatalog;
+use crate::practice::{Concept, ExerciseCatalog};
 
 /// Hard limit on completed probes in one diagnosis session, including Unverified.
 pub const MAX_DIAGNOSIS_PROBES: usize = 6;
@@ -23,14 +23,18 @@ pub struct ConceptGraph {
 }
 
 impl ConceptGraph {
-    /// Builds the diagnosis graph from the validated catalog's concepts.
-    pub fn from_catalog(catalog: &ExerciseCatalog) -> Self {
-        let prerequisites = catalog
-            .concepts()
+    /// Builds the diagnosis graph from validated catalog concepts.
+    pub fn from_concepts(concepts: &[Concept]) -> Self {
+        let prerequisites = concepts
             .iter()
             .map(|concept| (concept.id.clone(), concept.prerequisites.clone()))
             .collect();
         Self { prerequisites }
+    }
+
+    /// Builds the diagnosis graph from the validated catalog's concepts.
+    pub fn from_catalog(catalog: &ExerciseCatalog) -> Self {
+        Self::from_concepts(catalog.concepts())
     }
 
     /// Returns whether the validated graph declares a concept.

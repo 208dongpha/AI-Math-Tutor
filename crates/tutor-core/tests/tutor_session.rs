@@ -5,11 +5,12 @@ use rusqlite::{OptionalExtension, params};
 use serde_json::Value;
 use tempfile::TempDir;
 use tutor_core::db::Database;
+use tutor_core::diagnose::InconclusiveReason;
 use tutor_core::mastery::{BktParameters, Observation, update_mastery};
 use tutor_core::practice::{built_in_catalog, submit_practice_answer};
 use tutor_core::session::{
-    TutorPhase, TutorSessionError, TutorSessionSnapshot, TutorVerdict, restart_tutor_session,
-    start_or_resume_tutor, submit_tutor_answer,
+    ActiveProbe, TutorPhase, TutorSessionError, TutorSessionSnapshot, TutorVerdict, continue_tutor,
+    restart_tutor_session, start_or_resume_tutor, submit_tutor_answer,
 };
 use tutor_core::tutor::{
     TutorAnswers, TutorCatalog, TutorGradingError, TutorItemSummary, built_in_tutor_catalog,
@@ -25,6 +26,25 @@ fn answer(value: &str) -> TutorAnswers {
     [("answer".to_string(), value.to_string())]
         .into_iter()
         .collect()
+}
+
+fn composition_answer(
+    outer: &str,
+    inner: &str,
+    outer_prime: &str,
+    inner_prime: &str,
+    result: &str,
+) -> TutorAnswers {
+    [
+        ("outer", outer),
+        ("inner", inner),
+        ("outerPrime", outer_prime),
+        ("innerPrime", inner_prime),
+        ("result", result),
+    ]
+    .into_iter()
+    .map(|(field, value)| (field.to_string(), value.to_string()))
+    .collect()
 }
 
 fn assert_close(actual: f64, expected: f64) {
@@ -263,6 +283,7 @@ fn start_commits_safe_snapshot_and_resume_after_reopen() {
                 wrong_count: 0,
                 probe_count: 0,
                 active_probe: None,
+                reteach: None,
             }
         );
         assert_eq!(
@@ -293,6 +314,7 @@ fn start_commits_safe_snapshot_and_resume_after_reopen() {
         assert!(serialized["item"].get("workedExample").is_none());
         assert!(serialized.get("hypotheses").is_none());
         assert!(serialized.get("probeRecords").is_none());
+        assert!(serialized["reteach"].is_null());
         snapshot
     };
 
@@ -363,7 +385,7 @@ fn unverified_keeps_exercise_and_counters_without_mastery_update() {
 }
 
 #[test]
-fn incorrect_hints_and_third_incorrect_persist_diagnosis_state() {
+fn incorrect_hints_and_third_incorrect_enter_inconclusive_reteach() {
     let (_directory, path) = temporary_database();
     let catalog = built_in_tutor_catalog().expect("tutor catalog");
     let parameters = BktParameters::approved_defaults();
@@ -444,7 +466,7 @@ fn incorrect_hints_and_third_incorrect_persist_diagnosis_state() {
         assert!(matches!(third.verdict, TutorVerdict::Incorrect { .. }));
         assert_eq!(third.attempt_id, 4);
         assert_eq!(third.session.revision, 5);
-        assert_eq!(third.session.phase, TutorPhase::Diagnosis);
+        assert_eq!(third.session.phase, TutorPhase::Reteach);
         assert_eq!(third.session.item, None);
         assert_eq!(
             third.session.concept_id.as_deref(),
@@ -461,6 +483,18 @@ fn incorrect_hints_and_third_incorrect_persist_diagnosis_state() {
             ),
             (0, None)
         );
+        let reteach = third.session.reteach.as_ref().expect("reteach payload");
+        assert_eq!(reteach.concept_id, "algebraic-manipulation");
+        assert_eq!(reteach.concept_name, "Algebraic manipulation");
+        assert_eq!(reteach.uncertainty, Some(InconclusiveReason::NoHypotheses));
+        assert_eq!(
+            reteach.worked_example,
+            catalog
+                .get("algebra-expand-square")
+                .expect("first algebra item")
+                .worked_example
+        );
+        assert!(reteach.worked_example.steps.len() >= 2);
 
         let third_posterior =
             update_mastery(second_posterior, Observation::Incorrect, 2, &parameters)
@@ -502,7 +536,7 @@ fn incorrect_hints_and_third_incorrect_persist_diagnosis_state() {
         assert!(events.iter().all(|event| event.param_version == "bkt-v1"));
 
         let row = session_row_by_id(&database, session_id);
-        assert_eq!(row.state, "diagnosis");
+        assert_eq!(row.state, "reteach");
         assert_eq!(row.item_id, None);
         assert_eq!(row.concept_id.as_deref(), Some("algebraic-manipulation"));
         assert_eq!((row.wrong_count, row.hint_level), (0, 0));
@@ -516,9 +550,9 @@ fn incorrect_hints_and_third_incorrect_persist_diagnosis_state() {
     };
 
     let reopened = Database::open(&path).expect("reopen database");
-    let resumed = start_or_resume_tutor(&reopened, &catalog).expect("resume diagnosis phase");
+    let resumed = start_or_resume_tutor(&reopened, &catalog).expect("resume reteach phase");
     assert_eq!(resumed, third_snapshot);
-    assert_eq!(resumed.phase, TutorPhase::Diagnosis);
+    assert_eq!(resumed.phase, TutorPhase::Reteach);
     let error = submit_tutor_answer(
         &reopened,
         &catalog,
@@ -526,7 +560,7 @@ fn incorrect_hints_and_third_incorrect_persist_diagnosis_state() {
         resumed.revision,
         &answer("x^2 + 4*x + 4"),
     )
-    .expect_err("diagnosis phase cannot accept answers until T3");
+    .expect_err("reteach phase requires continue_tutor");
     assert_eq!(error.code(), "TUTOR_INVALID_PHASE");
     assert_eq!(row_count(&reopened, "attempts"), 4);
     assert_eq!(latest_session_row(&reopened).revision, 5);
@@ -579,10 +613,21 @@ fn third_incorrect_stores_answer_hypotheses_for_reviewed_practice_item() {
     .expect("third incorrect");
 
     assert_eq!(third.session.phase, TutorPhase::Diagnosis);
-    assert_eq!(third.session.item, None);
     assert_eq!(third.session.revision, 4);
     assert_eq!(third.session.probe_count, 0);
-    assert_eq!(third.session.active_probe, None);
+    assert_eq!(
+        third.session.active_probe,
+        Some(ActiveProbe {
+            concept_id: "power-rule".to_string(),
+            item_id: "power-cube".to_string(),
+        })
+    );
+    assert_eq!(
+        third.session.item.as_ref().map(|item| item.id.as_str()),
+        Some("power-cube")
+    );
+    assert_eq!(third.session.concept_id.as_deref(), Some("power-rule"));
+    assert_eq!(third.session.reteach, None);
     let attempts = attempt_rows(&database);
     assert_eq!(attempts.len(), 3);
     assert!(
@@ -592,16 +637,19 @@ fn third_incorrect_stores_answer_hypotheses_for_reviewed_practice_item() {
     );
     let row = session_row_by_id(&database, start.session_id);
     assert_eq!(row.state, "diagnosis");
-    assert_eq!(row.item_id, None);
+    assert_eq!(row.item_id.as_deref(), Some("power-cube"));
     assert_eq!(row.concept_id.as_deref(), Some("power-rule"));
     assert_eq!(
         row.hypotheses,
         r#"[{"errorId":"E4","conceptId":"power-rule"}]"#
     );
     assert_eq!(row.probe_records, "[]");
-    assert_eq!(row.active_probe, None);
+    assert_eq!(
+        row.active_probe.as_deref(),
+        Some(r#"{"conceptId":"power-rule","itemId":"power-cube"}"#)
+    );
     assert_eq!(row.probe_count, 0);
-    assert_eq!(row.item_rotation.as_deref(), Some("direct-square"));
+    assert_eq!(row.item_rotation.as_deref(), Some("power-cube"));
 }
 
 #[test]
@@ -1228,6 +1276,748 @@ fn practice_submission_keeps_full_counterexample_evidence() {
     let evidence = attempt_evidence(&database, submission.attempt_id);
     assert_eq!(evidence["status"], "incorrect");
     assert!(evidence["evidence"]["expected"].is_number());
+}
+
+#[test]
+fn third_incorrect_without_hypotheses_reteaches_original_skill_and_continue_resets() {
+    let (_directory, path) = temporary_database();
+    let catalog = built_in_tutor_catalog().expect("tutor catalog");
+    let wrong = answer("x^2 + 2*x + 4");
+    let session_id;
+    let third_snapshot;
+    {
+        let database = Database::open(&path).expect("database");
+        let start = start_or_resume_tutor(&database, &catalog).expect("start");
+        session_id = start.session_id;
+        let mut revision = start.revision;
+        let mut last = None;
+        for _ in 0..3 {
+            let submission = submit_tutor_answer(&database, &catalog, session_id, revision, &wrong)
+                .expect("incorrect attempt");
+            assert!(matches!(submission.verdict, TutorVerdict::Incorrect { .. }));
+            revision = submission.session.revision;
+            last = Some(submission.session);
+        }
+        third_snapshot = last.expect("third incorrect snapshot");
+        assert_eq!(third_snapshot.phase, TutorPhase::Reteach);
+        assert_eq!(third_snapshot.item, None);
+        assert_eq!(third_snapshot.revision, 4);
+        assert_eq!(
+            third_snapshot.concept_id.as_deref(),
+            Some("algebraic-manipulation")
+        );
+        assert_eq!(
+            (third_snapshot.hint_level, third_snapshot.wrong_count),
+            (0, 0)
+        );
+        assert_eq!(third_snapshot.active_probe, None);
+        assert_eq!(third_snapshot.probe_count, 0);
+        let reteach = third_snapshot.reteach.as_ref().expect("reteach payload");
+        assert_eq!(reteach.concept_id, "algebraic-manipulation");
+        assert_eq!(reteach.concept_name, "Algebraic manipulation");
+        assert_eq!(reteach.uncertainty, Some(InconclusiveReason::NoHypotheses));
+        assert_eq!(
+            reteach.worked_example,
+            catalog
+                .get("algebra-expand-square")
+                .expect("first algebra item")
+                .worked_example
+        );
+        assert!(reteach.worked_example.steps.len() >= 2);
+
+        let serialized = serde_json::to_value(&third_snapshot).expect("serialize reteach snapshot");
+        assert_eq!(serialized["phase"], "reteach");
+        assert_eq!(serialized["reteach"]["conceptId"], "algebraic-manipulation");
+        assert_eq!(serialized["reteach"]["uncertainty"], "noHypotheses");
+        assert!(
+            serialized["reteach"]["workedExample"]["steps"]
+                .as_array()
+                .is_some_and(|steps| steps.len() >= 2)
+        );
+        assert!(serialized.get("hypotheses").is_none());
+        assert!(serialized.get("probeRecords").is_none());
+        assert!(serialized["reteach"].get("hints").is_none());
+
+        let row = session_row_by_id(&database, session_id);
+        assert_eq!(row.state, "reteach");
+        assert_eq!(row.item_id, None);
+        assert_eq!(row.concept_id.as_deref(), Some("algebraic-manipulation"));
+        assert_eq!(row.hypotheses, "[]");
+        assert_eq!(row.probe_records, "[]");
+        assert_eq!(row.active_probe, None);
+        assert_eq!(row.probe_count, 0);
+        assert_eq!((row.revision, row.content_version), (4, 1));
+        assert_eq!(row_count(&database, "attempts"), 3);
+        assert_eq!(row_count(&database, "mastery_events"), 3);
+    }
+
+    let database = Database::open(&path).expect("reopen database");
+    let resumed = start_or_resume_tutor(&database, &catalog).expect("resume reteach");
+    assert_eq!(resumed, third_snapshot);
+    let stale = continue_tutor(&database, &catalog, session_id, 3)
+        .expect_err("stale continue revision must reject");
+    assert_eq!(stale.code(), "TUTOR_STALE_REVISION");
+    assert_eq!(row_count(&database, "attempts"), 3);
+    assert_eq!(session_row_by_id(&database, session_id).revision, 4);
+
+    let continued = continue_tutor(&database, &catalog, session_id, 4).expect("continue reteach");
+    assert_eq!(continued.revision, 5);
+    assert_eq!(continued.phase, TutorPhase::Present);
+    assert_eq!(
+        continued.concept_id.as_deref(),
+        Some("algebraic-manipulation")
+    );
+    assert_eq!(
+        continued.item.as_ref().map(|item| item.id.as_str()),
+        Some("algebra-factor-difference")
+    );
+    assert_eq!((continued.hint_level, continued.wrong_count), (0, 0));
+    assert_eq!(continued.probe_count, 0);
+    assert_eq!(continued.active_probe, None);
+    assert_eq!(continued.reteach, None);
+    let serialized = serde_json::to_value(&continued).expect("serialize continued snapshot");
+    assert_eq!(serialized["phase"], "present");
+    assert!(serialized["reteach"].is_null());
+    assert!(serialized.get("workedExample").is_none());
+
+    let row = session_row_by_id(&database, session_id);
+    assert_eq!(row.state, "present");
+    assert_eq!(row.item_id.as_deref(), Some("algebra-factor-difference"));
+    assert_eq!(row.hypotheses, "[]");
+    assert_eq!(row.probe_records, "[]");
+    assert_eq!(row.active_probe, None);
+    assert_eq!(row.probe_count, 0);
+    assert_eq!((row.wrong_count, row.hint_level), (0, 0));
+    assert_eq!(row.revision, 5);
+    assert_eq!(row_count(&database, "attempts"), 3);
+    assert_eq!(row_count(&database, "mastery_events"), 3);
+
+    let duplicate = continue_tutor(&database, &catalog, session_id, 4)
+        .expect_err("duplicate continue must reject");
+    assert_eq!(duplicate.code(), "TUTOR_STALE_REVISION");
+    let invalid = continue_tutor(&database, &catalog, session_id, 5)
+        .expect_err("present phase cannot continue");
+    assert_eq!(invalid.code(), "TUTOR_INVALID_PHASE");
+    assert_eq!(session_row_by_id(&database, session_id).revision, 5);
+}
+
+#[test]
+fn probes_rotate_apply_hint_zero_bkt_and_gap_on_sixth_probe() {
+    let (_directory, path) = temporary_database();
+    let catalog = built_in_tutor_catalog().expect("tutor catalog");
+    let parameters = BktParameters::approved_defaults();
+    let wrong_composition = composition_answer("sin(t)", "x^2", "cos(t)", "2*x", "-cos(x^2)*2*x");
+    let session_id;
+    let final_snapshot;
+    {
+        let database = Database::open(&path).expect("database");
+        seed_mastery(
+            &database,
+            &catalog,
+            0.95,
+            &[("chain-rule", 0.3), ("derivative-definition", 0.5)],
+        );
+        let start = start_or_resume_tutor(&database, &catalog).expect("start");
+        session_id = start.session_id;
+        assert_eq!(start.concept_id.as_deref(), Some("chain-rule"));
+        assert_eq!(
+            start.item.as_ref().map(|item| item.id.as_str()),
+            Some("composition-sin-x-squared")
+        );
+        let mut revision = start.revision;
+        for _ in 0..3 {
+            let submission = submit_tutor_answer(
+                &database,
+                &catalog,
+                session_id,
+                revision,
+                &wrong_composition,
+            )
+            .expect("third-incorrect episode");
+            assert!(matches!(submission.verdict, TutorVerdict::Incorrect { .. }));
+            revision = submission.session.revision;
+        }
+        let diagnosed = start_or_resume_tutor(&database, &catalog).expect("resume diagnosis");
+        assert_eq!(diagnosed.revision, 4);
+        assert_eq!(diagnosed.phase, TutorPhase::Diagnosis);
+        assert_eq!(diagnosed.concept_id.as_deref(), Some("chain-rule"));
+        assert_eq!(diagnosed.probe_count, 0);
+        assert_eq!(
+            diagnosed.active_probe,
+            Some(ActiveProbe {
+                concept_id: "trigonometric-derivatives".to_string(),
+                item_id: "trig-sine-derivative".to_string(),
+            })
+        );
+        assert_eq!(
+            diagnosed.item.as_ref().map(|item| item.id.as_str()),
+            Some("trig-sine-derivative")
+        );
+
+        let probe1 = submit_tutor_answer(
+            &database,
+            &catalog,
+            session_id,
+            diagnosed.revision,
+            &answer("sin(x)"),
+        )
+        .expect("probe 1 incorrect");
+        assert!(matches!(probe1.verdict, TutorVerdict::Incorrect { .. }));
+        assert!(!json_has_key(
+            &serde_json::to_value(&probe1).expect("serialize probe submission"),
+            "expected"
+        ));
+        assert_eq!(probe1.session.revision, 5);
+        assert_eq!(probe1.session.phase, TutorPhase::Diagnosis);
+        assert_eq!(probe1.session.probe_count, 1);
+        assert_eq!(
+            probe1.session.active_probe,
+            Some(ActiveProbe {
+                concept_id: "trigonometric-derivatives".to_string(),
+                item_id: "trig-cosine-derivative".to_string(),
+            })
+        );
+        assert_eq!(
+            probe1.session.item.as_ref().map(|item| item.id.as_str()),
+            Some("trig-cosine-derivative")
+        );
+
+        let stale = submit_tutor_answer(
+            &database,
+            &catalog,
+            session_id,
+            diagnosed.revision,
+            &answer("x +"),
+        )
+        .expect_err("stale probe submission must reject");
+        assert_eq!(stale.code(), "TUTOR_STALE_REVISION");
+        assert_eq!(row_count(&database, "attempts"), 4);
+        assert_eq!(session_row_by_id(&database, session_id).revision, 5);
+
+        let probe2 = submit_tutor_answer(
+            &database,
+            &catalog,
+            session_id,
+            probe1.session.revision,
+            &answer("x +"),
+        )
+        .expect("probe 2 unverified");
+        assert!(matches!(probe2.verdict, TutorVerdict::Unverified { .. }));
+        assert_eq!(probe2.session.revision, 6);
+        assert_eq!(probe2.session.probe_count, 2);
+        assert_eq!(
+            probe2.session.active_probe,
+            Some(ActiveProbe {
+                concept_id: "trigonometric-derivatives".to_string(),
+                item_id: "trig-sine-derivative".to_string(),
+            })
+        );
+
+        let probe3 = submit_tutor_answer(
+            &database,
+            &catalog,
+            session_id,
+            probe2.session.revision,
+            &answer("sin(x)"),
+        )
+        .expect("probe 3 incorrect descends");
+        assert_eq!(probe3.session.revision, 7);
+        assert_eq!(probe3.session.probe_count, 3);
+        assert_eq!(
+            probe3.session.active_probe,
+            Some(ActiveProbe {
+                concept_id: "derivative-definition".to_string(),
+                item_id: "derivative-definition-linear-quotient".to_string(),
+            })
+        );
+        assert_eq!(
+            probe3.session.item.as_ref().map(|item| item.id.as_str()),
+            Some("derivative-definition-linear-quotient")
+        );
+        assert_eq!(probe3.session.concept_id.as_deref(), Some("chain-rule"));
+
+        let probe4 = submit_tutor_answer(
+            &database,
+            &catalog,
+            session_id,
+            probe3.session.revision,
+            &answer("2"),
+        )
+        .expect("probe 4 incorrect");
+        assert_eq!(probe4.session.revision, 8);
+        assert_eq!(probe4.session.probe_count, 4);
+        assert_eq!(
+            probe4.session.active_probe,
+            Some(ActiveProbe {
+                concept_id: "derivative-definition".to_string(),
+                item_id: "derivative-definition-tangent-slope".to_string(),
+            })
+        );
+
+        let probe5 = submit_tutor_answer(
+            &database,
+            &catalog,
+            session_id,
+            probe4.session.revision,
+            &answer("x +"),
+        )
+        .expect("probe 5 unverified");
+        assert_eq!(probe5.session.revision, 9);
+        assert_eq!(probe5.session.probe_count, 5);
+        assert_eq!(
+            probe5.session.active_probe,
+            Some(ActiveProbe {
+                concept_id: "derivative-definition".to_string(),
+                item_id: "derivative-definition-linear-quotient".to_string(),
+            })
+        );
+
+        let probe6 = submit_tutor_answer(
+            &database,
+            &catalog,
+            session_id,
+            probe5.session.revision,
+            &answer("2"),
+        )
+        .expect("probe 6 incorrect finds gap");
+        assert!(matches!(probe6.verdict, TutorVerdict::Incorrect { .. }));
+        assert_eq!(probe6.session.revision, 10);
+        assert_eq!(probe6.session.phase, TutorPhase::Reteach);
+        assert_eq!(probe6.session.item, None);
+        assert_eq!(probe6.session.active_probe, None);
+        assert_eq!(probe6.session.probe_count, 6);
+        assert_eq!(
+            probe6.session.concept_id.as_deref(),
+            Some("derivative-definition")
+        );
+        let reteach = probe6
+            .session
+            .reteach
+            .as_ref()
+            .expect("gap reteach payload");
+        assert_eq!(reteach.concept_id, "derivative-definition");
+        assert_eq!(reteach.concept_name, "Definition of the derivative");
+        assert_eq!(reteach.uncertainty, None);
+        assert_eq!(
+            reteach.worked_example,
+            catalog
+                .get("derivative-definition-linear-quotient")
+                .expect("first derivative-definition item")
+                .worked_example
+        );
+
+        let attempts = attempt_rows(&database);
+        assert_eq!(attempts.len(), 9);
+        assert_eq!(
+            attempts
+                .iter()
+                .map(|attempt| (attempt.verdict.as_str(), attempt.hint_level))
+                .collect::<Vec<_>>(),
+            vec![
+                ("Incorrect", 0),
+                ("Incorrect", 1),
+                ("Incorrect", 2),
+                ("Incorrect", 0),
+                ("Unverified", 0),
+                ("Incorrect", 0),
+                ("Incorrect", 0),
+                ("Unverified", 0),
+                ("Incorrect", 0),
+            ]
+        );
+        let events = event_rows(&database);
+        assert_eq!(
+            events
+                .iter()
+                .map(|event| event.attempt_id)
+                .collect::<Vec<_>>(),
+            vec![1, 2, 3, 4, 6, 7, 9]
+        );
+        assert!(events.iter().all(|event| event.param_version == "bkt-v1"));
+        let mut expected_chain = parameters.prior;
+        for hint in [0, 1, 2] {
+            expected_chain =
+                update_mastery(expected_chain, Observation::Incorrect, hint, &parameters)
+                    .expect("chain BKT")
+                    .posterior;
+        }
+        assert_close(
+            mastery_probability(&database, "chain-rule").expect("chain mastery"),
+            expected_chain,
+        );
+        let trig1 = update_mastery(0.95, Observation::Incorrect, 0, &parameters)
+            .expect("first trig BKT")
+            .posterior;
+        let trig2 = update_mastery(trig1, Observation::Incorrect, 0, &parameters)
+            .expect("second trig BKT")
+            .posterior;
+        assert_close(
+            mastery_probability(&database, "trigonometric-derivatives").expect("trig mastery"),
+            trig2,
+        );
+        let deriv1 = update_mastery(0.5, Observation::Incorrect, 0, &parameters)
+            .expect("first derivative BKT")
+            .posterior;
+        let deriv2 = update_mastery(deriv1, Observation::Incorrect, 0, &parameters)
+            .expect("second derivative BKT")
+            .posterior;
+        assert_close(
+            mastery_probability(&database, "derivative-definition").expect("deriv mastery"),
+            deriv2,
+        );
+
+        let row = session_row_by_id(&database, session_id);
+        assert_eq!(row.state, "reteach");
+        assert_eq!(row.item_id, None);
+        assert_eq!(row.concept_id.as_deref(), Some("derivative-definition"));
+        assert_eq!(
+            row.hypotheses,
+            r#"[{"errorId":"E3","conceptId":"trigonometric-derivatives"}]"#
+        );
+        assert_eq!(row.active_probe, None);
+        assert_eq!(row.probe_count, 6);
+        assert_eq!(row.revision, 10);
+        let probes: Value = serde_json::from_str(&row.probe_records).expect("probe records JSON");
+        let probes = probes.as_array().expect("probe records array");
+        assert_eq!(probes.len(), 6);
+        assert_eq!(
+            probes
+                .iter()
+                .map(|probe| {
+                    (
+                        probe["conceptId"].as_str().expect("probe concept"),
+                        probe["outcome"].as_str().expect("probe outcome"),
+                    )
+                })
+                .collect::<Vec<_>>(),
+            vec![
+                ("trigonometric-derivatives", "incorrect"),
+                ("trigonometric-derivatives", "unverified"),
+                ("trigonometric-derivatives", "incorrect"),
+                ("derivative-definition", "incorrect"),
+                ("derivative-definition", "unverified"),
+                ("derivative-definition", "incorrect"),
+            ]
+        );
+        final_snapshot = probe6.session;
+    }
+
+    let database = Database::open(&path).expect("reopen database");
+    let resumed = start_or_resume_tutor(&database, &catalog).expect("resume sixth-probe reteach");
+    assert_eq!(resumed, final_snapshot);
+    let serialized = serde_json::to_value(&resumed).expect("serialize gap reteach");
+    assert_eq!(serialized["phase"], "reteach");
+    assert_eq!(serialized["reteach"]["conceptId"], "derivative-definition");
+    assert_eq!(serialized["reteach"]["uncertainty"], Value::Null);
+    assert!(
+        serialized["reteach"]["workedExample"]["steps"]
+            .as_array()
+            .is_some_and(|steps| steps.len() >= 2)
+    );
+    assert!(serialized.get("probeRecords").is_none());
+
+    let stale = continue_tutor(&database, &catalog, resumed.session_id, 9)
+        .expect_err("stale continue must reject");
+    assert_eq!(stale.code(), "TUTOR_STALE_REVISION");
+    let continued = continue_tutor(&database, &catalog, resumed.session_id, resumed.revision)
+        .expect("continue after gap");
+    assert_eq!(continued.revision, 11);
+    assert_eq!(continued.phase, TutorPhase::Present);
+    assert_eq!(continued.concept_id.as_deref(), Some("chain-rule"));
+    assert_eq!(
+        continued.item.as_ref().map(|item| item.id.as_str()),
+        Some("composition-sin-x-squared")
+    );
+    assert_eq!((continued.hint_level, continued.wrong_count), (0, 0));
+    assert_eq!(continued.probe_count, 0);
+    assert_eq!(continued.active_probe, None);
+    assert_eq!(continued.reteach, None);
+    let row = session_row_by_id(&database, resumed.session_id);
+    assert_eq!(row.state, "present");
+    assert_eq!(row.hypotheses, "[]");
+    assert_eq!(row.probe_records, "[]");
+    assert_eq!(row.probe_count, 0);
+    assert_eq!(row.revision, 11);
+}
+
+#[test]
+fn diagnosis_budget_exhaustion_reviews_original_skill_with_uncertainty() {
+    let (_directory, path) = temporary_database();
+    let catalog = built_in_tutor_catalog().expect("tutor catalog");
+    let wrong_composition = composition_answer("sin(t)", "x^2", "cos(t)", "2*x", "-cos(x^2)*2*x");
+    let session_id;
+    let final_snapshot;
+    {
+        let database = Database::open(&path).expect("database");
+        seed_mastery(&database, &catalog, 0.95, &[("chain-rule", 0.3)]);
+        let start = start_or_resume_tutor(&database, &catalog).expect("start");
+        session_id = start.session_id;
+        let mut revision = start.revision;
+        for _ in 0..3 {
+            let submission = submit_tutor_answer(
+                &database,
+                &catalog,
+                session_id,
+                revision,
+                &wrong_composition,
+            )
+            .expect("normal third-incorrect episode");
+            revision = submission.session.revision;
+        }
+        let diagnosis = start_or_resume_tutor(&database, &catalog).expect("resume diagnosis");
+        assert_eq!(diagnosis.phase, TutorPhase::Diagnosis);
+        assert_eq!(diagnosis.concept_id.as_deref(), Some("chain-rule"));
+        assert_eq!(
+            diagnosis.active_probe,
+            Some(ActiveProbe {
+                concept_id: "trigonometric-derivatives".to_string(),
+                item_id: "trig-sine-derivative".to_string(),
+            })
+        );
+        let mut revision = diagnosis.revision;
+        let expected_items = [
+            "trig-cosine-derivative",
+            "trig-sine-derivative",
+            "trig-cosine-derivative",
+            "trig-sine-derivative",
+            "trig-cosine-derivative",
+        ];
+        let probe_answers = [
+            answer("sin(x)"),
+            answer("x +"),
+            answer("cos(x)"),
+            answer("x +"),
+            answer("cos(x)"),
+            answer("-sin(x)"),
+        ];
+        let mut submissions = Vec::new();
+        for index in 0..6 {
+            let submission = submit_tutor_answer(
+                &database,
+                &catalog,
+                session_id,
+                revision,
+                &probe_answers[index],
+            )
+            .expect("budget probe");
+            if index < 5 {
+                assert_eq!(submission.session.phase, TutorPhase::Diagnosis);
+                assert_eq!(
+                    submission
+                        .session
+                        .item
+                        .as_ref()
+                        .map(|item| item.id.as_str()),
+                    Some(expected_items[index])
+                );
+                assert_eq!(submission.session.probe_count, (index + 1) as u32);
+            }
+            revision = submission.session.revision;
+            submissions.push(submission);
+        }
+        let last = submissions.pop().expect("sixth probe");
+        assert_eq!(last.session.phase, TutorPhase::Reteach);
+        assert_eq!(last.session.item, None);
+        assert_eq!(last.session.active_probe, None);
+        assert_eq!(last.session.probe_count, 6);
+        assert_eq!(last.session.concept_id.as_deref(), Some("chain-rule"));
+        assert_eq!(last.session.revision, 10);
+        let reteach = last.session.reteach.as_ref().expect("inconclusive reteach");
+        assert_eq!(reteach.concept_id, "chain-rule");
+        assert_eq!(reteach.concept_name, "Chain rule");
+        assert_eq!(
+            reteach.uncertainty,
+            Some(InconclusiveReason::BudgetExhausted)
+        );
+        assert_eq!(
+            reteach.worked_example,
+            catalog
+                .get("composition-sin-x-squared")
+                .expect("first chain item")
+                .worked_example
+        );
+
+        let attempts = attempt_rows(&database);
+        assert_eq!(attempts.len(), 9);
+        assert_eq!(
+            attempts
+                .iter()
+                .map(|attempt| (attempt.verdict.as_str(), attempt.hint_level))
+                .collect::<Vec<_>>(),
+            vec![
+                ("Incorrect", 0),
+                ("Incorrect", 1),
+                ("Incorrect", 2),
+                ("Incorrect", 0),
+                ("Unverified", 0),
+                ("Verified", 0),
+                ("Unverified", 0),
+                ("Verified", 0),
+                ("Verified", 0),
+            ]
+        );
+        let events = event_rows(&database);
+        assert_eq!(
+            events
+                .iter()
+                .map(|event| event.attempt_id)
+                .collect::<Vec<_>>(),
+            vec![1, 2, 3, 4, 6, 8, 9]
+        );
+        let parameters = BktParameters::approved_defaults();
+        let mut expected_trig = 0.95;
+        for observation in [
+            Observation::Incorrect,
+            Observation::Correct,
+            Observation::Correct,
+            Observation::Correct,
+        ] {
+            expected_trig = update_mastery(expected_trig, observation, 0, &parameters)
+                .expect("trig probe BKT")
+                .posterior;
+        }
+        assert_close(
+            mastery_probability(&database, "trigonometric-derivatives").expect("trig mastery"),
+            expected_trig,
+        );
+        let row = session_row_by_id(&database, session_id);
+        assert_eq!(row.state, "reteach");
+        assert_eq!(row.item_id, None);
+        assert_eq!(row.concept_id.as_deref(), Some("chain-rule"));
+        assert_eq!(row.probe_count, 6);
+        assert_eq!(row.active_probe, None);
+        assert_eq!(row.item_rotation.as_deref(), Some("trig-cosine-derivative"));
+        assert_eq!(row.revision, 10);
+        final_snapshot = last.session;
+    }
+
+    let database = Database::open(&path).expect("reopen database");
+    let resumed = start_or_resume_tutor(&database, &catalog).expect("resume inconclusive reteach");
+    assert_eq!(resumed, final_snapshot);
+    let serialized = serde_json::to_value(&resumed).expect("serialize inconclusive reteach");
+    assert_eq!(serialized["phase"], "reteach");
+    assert_eq!(serialized["reteach"]["conceptId"], "chain-rule");
+    assert_eq!(serialized["reteach"]["uncertainty"], "budgetExhausted");
+    assert_eq!(serialized["probeCount"], 6);
+    assert!(serialized.get("probeRecords").is_none());
+    assert!(
+        serialized["reteach"]["workedExample"]["steps"]
+            .as_array()
+            .is_some_and(|steps| steps.len() >= 2)
+    );
+}
+
+#[test]
+fn probe_save_failure_rolls_back_atomically_and_can_retry() {
+    let (_directory, path) = temporary_database();
+    let database = Database::open(&path).expect("database");
+    let catalog = built_in_tutor_catalog().expect("tutor catalog");
+    seed_mastery(&database, &catalog, 0.95, &[("power-rule", 0.3)]);
+    let start = start_or_resume_tutor(&database, &catalog).expect("start");
+    let session_id = start.session_id;
+    let mut revision = start.revision;
+    for _ in 0..3 {
+        let submission =
+            submit_tutor_answer(&database, &catalog, session_id, revision, &answer("x"))
+                .expect("normal incorrect");
+        revision = submission.session.revision;
+    }
+    let diagnosed = start_or_resume_tutor(&database, &catalog).expect("diagnosis");
+    assert_eq!(diagnosed.phase, TutorPhase::Diagnosis);
+    assert_eq!(
+        diagnosed.active_probe,
+        Some(ActiveProbe {
+            concept_id: "power-rule".to_string(),
+            item_id: "power-cube".to_string(),
+        })
+    );
+    assert_eq!(diagnosed.revision, 4);
+    assert_eq!(row_count(&database, "attempts"), 3);
+    assert_eq!(row_count(&database, "mastery_events"), 3);
+    let mastery_before = mastery_probability(&database, "power-rule").expect("mastery before");
+    let session_before = session_row_by_id(&database, session_id);
+
+    database
+        .with_connection(|connection| {
+            connection.execute_batch(
+                "CREATE TRIGGER fail_mastery_events BEFORE INSERT ON mastery_events \
+                 BEGIN SELECT RAISE(ABORT, 'forced event failure'); END;",
+            )
+        })
+        .expect("create failing trigger");
+    let failed = submit_tutor_answer(
+        &database,
+        &catalog,
+        session_id,
+        diagnosed.revision,
+        &answer("x"),
+    )
+    .expect_err("probe save failure must roll back");
+    assert!(matches!(failed, TutorSessionError::Storage(_)));
+    assert_eq!(row_count(&database, "attempts"), 3);
+    assert_eq!(row_count(&database, "mastery_events"), 3);
+    assert_close(
+        mastery_probability(&database, "power-rule").expect("mastery unchanged"),
+        mastery_before,
+    );
+    assert_eq!(session_row_by_id(&database, session_id), session_before);
+    assert_eq!(
+        start_or_resume_tutor(&database, &catalog).expect("resume after failed probe"),
+        diagnosed
+    );
+
+    database
+        .with_connection(|connection| connection.execute_batch("DROP TRIGGER fail_mastery_events;"))
+        .expect("drop failing trigger");
+    let recovered = submit_tutor_answer(
+        &database,
+        &catalog,
+        session_id,
+        diagnosed.revision,
+        &answer("x"),
+    )
+    .expect("retry probe after failure");
+    assert_eq!(recovered.attempt_id, 4);
+    assert!(matches!(recovered.verdict, TutorVerdict::Incorrect { .. }));
+    assert_eq!(recovered.session.revision, 5);
+    assert_eq!(recovered.session.phase, TutorPhase::Diagnosis);
+    assert_eq!(recovered.session.probe_count, 1);
+    assert_eq!(
+        recovered.session.active_probe,
+        Some(ActiveProbe {
+            concept_id: "power-rule".to_string(),
+            item_id: "direct-square".to_string(),
+        })
+    );
+    assert_eq!(row_count(&database, "attempts"), 4);
+    assert_eq!(row_count(&database, "mastery_events"), 4);
+    let expected_mastery = update_mastery(
+        mastery_before,
+        Observation::Incorrect,
+        0,
+        &BktParameters::approved_defaults(),
+    )
+    .expect("probe BKT")
+    .posterior;
+    assert_close(
+        mastery_probability(&database, "power-rule").expect("probe mastery"),
+        expected_mastery,
+    );
+    let serialized = serde_json::to_value(&recovered).expect("serialize recovered probe");
+    assert!(!json_has_key(&serialized, "expected"));
+    assert_eq!(serialized["verdict"]["status"], "incorrect");
+
+    let duplicate = submit_tutor_answer(
+        &database,
+        &catalog,
+        session_id,
+        diagnosed.revision,
+        &answer("x"),
+    )
+    .expect_err("duplicate probe submission must reject");
+    assert_eq!(duplicate.code(), "TUTOR_STALE_REVISION");
+    assert_eq!(row_count(&database, "attempts"), 4);
+    assert_eq!(session_row_by_id(&database, session_id).revision, 5);
 }
 
 #[test]
