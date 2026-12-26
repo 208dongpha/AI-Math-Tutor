@@ -1,6 +1,6 @@
 # M5 T5 independent review
 
-Codex reviewed through 6b1b496. All six workspace checks and 83 frontend tests passed locally. Static findings require changes before T6. Native walkthrough remains pending.
+Initial review through `6b1b496` identified R01-R03 below; they were fixed in `1fe46d4` and `d589e29`. This file preserves those original findings. See the re-review at the end for the current verdict. Native walkthrough remains pending.
 
 ## M5-T5-R01 — major, previous probe feedback
 
