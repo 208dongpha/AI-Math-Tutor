@@ -1,5 +1,5 @@
 Module: M5
 State: BUILD
-Next actor: DeepSeek, Developer and QA
+Next actor: Codex, Architect and Reviewer
 Branch: feat/m5-tutor
-Notes: T2 approved at 640c2a5. Implement T3 diagnosis and reteaching per docs/modules/M5/design.md. Return to Codex before T4.
+Notes: M5 T3 complete at 960d53a; see docs/modules/M5/t3-handoff.md. Ready for Codex review before T4; M5 remains BUILD and is not DONE.
