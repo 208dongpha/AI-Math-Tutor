@@ -15,3 +15,29 @@ Open algebra-expand-square and inspect the prompt and worked example. MathText r
 ## M5-T5-R03 — major, optional phrasing unreachable
 
 In commands.rs submit_tutor_answer_task calls the prepared-only core path. App.tsx passes no model or hint preference to TutorView. Even with a model installed the T4 optional path is unreachable. Expose opt-in local phrasing using the selected supported model, default off. Retain zero-call offline behavior, safe fallback, revision guards and exactly one submission. Cover both modes using deterministic clients. Leave live validation to T6.
+
+## Re-review: bilingual Riptide shell and T5 checkpoint
+
+Date: 2026-12-26. Fixed point: `d589e29`. Reviewed checkpoint: `23cd42f` on `feat/m5-tutor`.
+
+### Standards
+
+- No hard documented-standard violations or actionable code smells found in the new chat shell, bilingual UI, desktop sidebar collapse, or Riptide styling.
+- `1.ipynb` and `run.md` are Owner files and were left untouched.
+
+### Spec and Owner request
+
+- The default Chat view is local-only and clearly says document retrieval and citations are M6 work; it does not make chat backend or upload calls.
+- Vietnamese default/English switch, persisted language, persistent desktop icon rail, retained mobile drawer, and shared Riptide tokens across Chat, Tutor, and Practice match the approved T5 scope addendum.
+- The palette follows the Riptide direction but is not pixel-matched to every reference swatch; this is recorded in the handoff.
+- No code-level mismatch was found. The earlier R01-R03 findings are recorded as resolved in the T5 handoff and checkpoint commits.
+
+### Verification
+
+- Codex ran `npm run lint`, `npm run typecheck`, `npm test -- --run`, and `npm run build`: all exited 0; 105 frontend tests passed in 10 files. The build emitted the existing Vite chunk-size advisory. Log: `D:\DevTools\Logs\Codex-M5-riptide-independent-frontend-review.txt`.
+- The T5 handoff records the full Rust gates as passing with 201 tests. Rust source was unchanged in this UI checkpoint, so Codex did not rerun the Rust suite.
+- Native smoke preview: launched the Tauri dev app on Windows at 976x649. The default Vietnamese Chat screen and Riptide palette rendered without a blank window. The complete T6 native walkthrough and fresh QA evidence remain pending.
+
+### Verdict
+
+No open blocker or major finding for this checkpoint. T5 UI review is clear to proceed to T6 after the Owner syncs the branch to `main`. M5 remains `BUILD`, not `DONE`; final sign-off and merge decision remain with the Owner/Tech Lead.
