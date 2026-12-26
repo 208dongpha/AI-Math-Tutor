@@ -1083,6 +1083,114 @@ select:hover {
   overflow-wrap: anywhere;
 }
 
+.tutor-view {
+  max-width: 900px;
+}
+
+.tutor-hint,
+.tutor-feedback,
+.tutor-reteach,
+.tutor-complete {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.tutor-feedback,
+.tutor-hint,
+.tutor-reteach,
+.tutor-complete,
+.tutor-exercise,
+.tutor-form,
+.tutor-preview {
+  scroll-margin-top: 16px;
+}
+
+.tutor-feedback {
+  border-left: 4px solid var(--border);
+}
+
+.tutor-feedback--verified {
+  border-left-color: var(--accent);
+}
+
+.tutor-feedback--incorrect {
+  border-left-color: var(--accent-pink);
+}
+
+.tutor-feedback--unverified {
+  border-left-color: var(--warn);
+}
+
+.tutor-hint {
+  border-left: 4px solid var(--accent-pink);
+}
+
+.tutor-hint h3,
+.tutor-feedback h3,
+.tutor-reteach h3,
+.tutor-complete h3 {
+  font-size: 14px;
+}
+
+.tutor-hint__source {
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.tutor-feedback__status,
+.tutor-hint p,
+.tutor-reteach__answer {
+  overflow-wrap: anywhere;
+}
+
+.tutor-feedback h3:focus,
+.tutor-reteach h3:focus,
+.tutor-complete h3:focus,
+.tutor-exercise h3:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.tutor-reteach h4 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.tutor-reteach__steps {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding-left: 1.35rem;
+  list-style: decimal;
+  color: var(--text);
+  font-family: var(--font-reading);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.tutor-reteach__steps li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tutor-reteach__answer {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.tutor-reteach__answer span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
 @media (max-width: 960px) {
   .app__body {
     grid-template-columns: 220px minmax(0, 1fr);
@@ -1196,8 +1304,20 @@ select:hover {
   .practice-exercise,
   .practice-form,
   .practice-preview,
-  .practice-result {
+  .practice-result,
+  .tutor-hint,
+  .tutor-feedback,
+  .tutor-reteach,
+  .tutor-complete {
     padding: 14px;
+  }
+
+  .tutor-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .tutor-reteach__steps {
+    padding-left: 1.2rem;
   }
 }
 

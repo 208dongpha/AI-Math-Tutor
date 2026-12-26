@@ -15,6 +15,7 @@ import type {
   GenerationResult,
   OllamaStatus,
   PracticeExercise,
+  TutorSessionSnapshot,
 } from "./types";
 
 vi.mock("@tauri-apps/api/core", () => ({
@@ -277,6 +278,76 @@ describe("App shell", () => {
     expect(
       within(sidebar).getByRole("button", { name: "Practice" }),
     ).toHaveAttribute("aria-current", "page");
+  });
+
+  it("opens Tutor alongside Practice from the workspace navigation", async () => {
+    const user = userEvent.setup();
+    const tutorSnapshot: TutorSessionSnapshot = {
+      sessionId: 1,
+      revision: 1,
+      contentVersion: 1,
+      phase: "present",
+      conceptId: "algebraic-manipulation",
+      item: {
+        id: "algebra-expand-square",
+        conceptId: "algebraic-manipulation",
+        conceptName: "Algebraic manipulation",
+        title: "Expand a binomial square",
+        prompt: "Simplify (x + 2)^2.",
+        answerFields: ["answer"],
+      },
+      hintLevel: 0,
+      wrongCount: 0,
+      probeCount: 0,
+      activeProbe: null,
+      hint: null,
+      reteach: null,
+    };
+    invokeMock.mockImplementation((command: string) => {
+      if (command === "get_database_health") {
+        return Promise.resolve(healthyDatabase) as never;
+      }
+      if (command === "get_ollama_status") {
+        return Promise.resolve(readyOllama) as never;
+      }
+      if (command === "list_practice_exercises") {
+        return Promise.resolve([practiceExercise]) as never;
+      }
+      if (command === "start_or_resume_tutor") {
+        return Promise.resolve(tutorSnapshot) as never;
+      }
+      return Promise.reject(new Error(`unexpected command: ${command}`)) as never;
+    });
+
+    render(<App />);
+    expect(await screen.findByText("Ready")).toBeInTheDocument();
+    const sidebar = screen.getByRole("complementary", {
+      name: "Workspace",
+    });
+    expect(
+      within(sidebar).getByRole("button", { name: "Practice" }),
+    ).toBeInTheDocument();
+    await user.click(
+      within(sidebar).getByRole("button", { name: "Tutor" }),
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: "Tutor" }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Expand a binomial square" }),
+    ).toBeInTheDocument();
+    expect(
+      within(sidebar).getByRole("button", { name: "Tutor" }),
+    ).toHaveAttribute("aria-current", "page");
+
+    await user.click(
+      within(sidebar).getByRole("button", { name: "Practice" }),
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Practice" }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText("Derivative of x squared")).toBeInTheDocument();
   });
 
   it("shows a loading state, then the measured diagnostic result", async () => {

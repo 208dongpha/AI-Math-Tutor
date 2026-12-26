@@ -59,6 +59,16 @@ export function SettingsIcon({ className }: IconProps) {
   );
 }
 
+export function TutorIcon({ className }: IconProps) {
+  return (
+    <svg {...baseProps} className={className}>
+      <path d="M3 9l9-5 9 5-9 5z" />
+      <path d="M7 12v4c3 1.8 7 1.8 10 0v-4" />
+      <path d="M21 9v5" />
+    </svg>
+  );
+}
+
 export function PracticeIcon({ className }: IconProps) {
   return (
     <svg {...baseProps} className={className}>

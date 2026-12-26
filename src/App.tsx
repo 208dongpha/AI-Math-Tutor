@@ -12,6 +12,7 @@ import {
 import type { SupportedModel } from "./api";
 import { MathText } from "./components/MathText";
 import { PracticeView } from "./components/PracticeView";
+import { TutorView } from "./components/TutorView";
 import {
   BrandMark,
   CloseWindowIcon,
@@ -25,6 +26,7 @@ import {
   RefreshIcon,
   RestoreWindowIcon,
   SettingsIcon,
+  TutorIcon,
 } from "./components/Icons";
 import {
   describeError,
@@ -49,7 +51,7 @@ import type {
   OllamaStatus,
 } from "./types";
 
-type ViewId = "overview" | "practice" | "connection" | "settings";
+type ViewId = "overview" | "tutor" | "practice" | "connection" | "settings";
 
 type LoadState<T> =
   | { status: "idle" }
@@ -61,6 +63,7 @@ type Tone = "neutral" | "pending" | "ok" | "warn";
 
 const VIEWS: ReadonlyArray<{ id: ViewId; label: string }> = [
   { id: "overview", label: "Overview" },
+  { id: "tutor", label: "Tutor" },
   { id: "practice", label: "Practice" },
   { id: "connection", label: "Connection check" },
   { id: "settings", label: "Settings" },
@@ -125,6 +128,9 @@ function overallStatus(
 function ViewIcon({ id }: { id: ViewId }) {
   if (id === "overview") {
     return <OverviewIcon />;
+  }
+  if (id === "tutor") {
+    return <TutorIcon />;
   }
   if (id === "practice") {
     return <PracticeIcon />;
@@ -511,8 +517,8 @@ function SettingsView({
           <p className="eyebrow">M1 configuration</p>
           <h2 id="settings-heading">Settings</h2>
           <p className="lede">
-            M1 checks the local foundation only. Practice and chat belong to
-            later modules, so this interface does not simulate them.
+            Local Tutor, Practice, diagnostics and settings stay on this
+            machine. Later modules add study materials, image reading and MCP.
           </p>
         </div>
       </header>
@@ -905,6 +911,10 @@ export default function App() {
             </section>
           )}
 
+          {view === "tutor" && (
+            <TutorView onOpenPractice={() => switchView("practice")} />
+          )}
+
           {view === "practice" && <PracticeView />}
 
           {view === "connection" && (
@@ -1054,7 +1064,7 @@ export default function App() {
 
       <footer className="statusbar">
         <span>Local data · Nothing leaves this machine</span>
-        <span>M3 · Practice and diagnostics</span>
+        <span>M5 · Tutor, Practice and diagnostics</span>
       </footer>
     </div>
   );
