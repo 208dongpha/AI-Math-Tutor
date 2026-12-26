@@ -129,6 +129,10 @@ each shell. Focused commands do not replace the full gates.
   3. Trace Gap, NoHypotheses and BudgetExhausted, including Gap on the sixth probe and
      Unverified probes; exactly one mastery event per eligible submission; Reteach shows
      detailed parallel example and uncertainty for Inconclusive review; episode resets.
+  4. Persist the terminal Gap/Inconclusive Reteach target and uncertainty atomically
+     with the transition, reconstruct Reteach independently from later Practice mastery
+     updates, roll back the decision on failed save, preserve v1/v2 history through the
+     additive v3 migration, and use current mastery only for subsequent continue selection.
 
 ### M5-AC4 (T4, planned) — prepared and optional LLM hint delivery
 
