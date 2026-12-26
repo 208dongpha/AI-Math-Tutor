@@ -1,5 +1,5 @@
 Module: M5
 State: BUILD
-Next actor: Codex, Architect and Reviewer
+Next actor: DeepSeek, Developer and QA
 Branch: feat/m5-tutor
-Notes: T4 R04 complete token/numeric coverage pushed in a64b2f7 with evidence in docs/modules/M5/t4-handoff.md. Await re-review before T5.
+Notes: T4 approved at 96596cd. Implement T5 Tauri commands and Tutor UI per docs/modules/M5/design.md. Return to Codex before T6.

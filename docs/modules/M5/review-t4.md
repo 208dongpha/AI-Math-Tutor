@@ -30,8 +30,12 @@ For limit-infinity-rational level two prefix the authored reminder with "Do not 
 
 R01 prime cases and R03 negation cases closed at 3bb2728. All 18 focused hint tests passed independently.
 
-### M5-T4-R04 — major, unexamined numeric text
+### M5-T4-R04 — major, closed
 
 Static finding in hints.rs. On limit-removable-hole level two return the exact prepared rule reminder followed by a space and [4]. The expected response is the original prepared hint. The brackets exclude this token from both formula spans and expression_candidates. prose_word_sequence discards every character in it. The unchanged anchors therefore permit an appended answer. Also check [19] on composition-evaluate-at-point.
 
 Require complete input coverage. Reject added numeric material outside matched authored math even when attached to punctuation or prose. Use failing fake delivery regressions first, retain positive paraphrases and recheck all authored hints. Return evidence before T5.
+
+## T4 approved at 96596cd
+
+Codex reviewed a64b2f7 and the pre-fix failure at 8875eb5. The validator now rejects unaccounted numeric tokens. The delivery regression verifies exact prepared fallback for both affected items. All 19 hint tests and six local quality checks passed independently. Positive paraphrases remain covered. Live Ollama behavior and acceptance rates remain unmeasured. Proceed to T5.
