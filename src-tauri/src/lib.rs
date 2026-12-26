@@ -14,7 +14,12 @@ fn build() -> Builder<Wry> {
             commands::run_llm_diagnostic,
             commands::list_practice_exercises,
             commands::preview_practice_answer,
-            commands::submit_practice_answer
+            commands::submit_practice_answer,
+            commands::preview_tutor_answer,
+            commands::start_or_resume_tutor,
+            commands::restart_tutor_session,
+            commands::submit_tutor_answer,
+            commands::continue_tutor
         ])
 }
 
