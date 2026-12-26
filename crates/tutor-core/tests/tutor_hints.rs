@@ -161,6 +161,253 @@ fn row_count(database: &Database, table: &str) -> i64 {
         .expect("row count")
 }
 
+fn alphabetic_words(text: &str) -> Vec<String> {
+    text.split(|character: char| !character.is_ascii_alphabetic())
+        .filter(|word| !word.is_empty())
+        .map(str::to_ascii_lowercase)
+        .collect()
+}
+
+fn prepared_hint_findings(item_id: &str, text: &str) -> Vec<String> {
+    let words = alphabetic_words(text);
+    let lower = text.to_ascii_lowercase();
+    let compact: String = lower
+        .chars()
+        .filter(|character| !character.is_whitespace())
+        .collect();
+    let mut findings = Vec::new();
+    match item_id {
+        "trig-sine-derivative" => {
+            for word in words {
+                if word == "cos" || word == "cosine" {
+                    findings.push(format!("contains {word}"));
+                }
+            }
+        }
+        "trig-cosine-derivative" => {
+            for word in words {
+                if word == "sin" || word == "sine" {
+                    findings.push(format!("contains {word}"));
+                }
+            }
+        }
+        "exp-natural-derivative" => {
+            if words.iter().any(|word| word == "exp") {
+                findings.push("contains exp expression".to_string());
+            }
+            if lower.contains("own derivative")
+                || lower.contains("fixed point")
+                || lower.contains("same form")
+            {
+                findings.push("states self-derivative property".to_string());
+            }
+        }
+        "log-natural-derivative" if compact.contains("1/x") => {
+            findings.push("contains 1/x expression".to_string());
+        }
+        _ => {}
+    }
+    findings
+}
+
+fn assert_prepared_hint_safe(item_id: &str, text: &str) {
+    let findings = prepared_hint_findings(item_id, text);
+    assert!(
+        findings.is_empty(),
+        "{item_id} prepared hint leaks answer cues: {}",
+        findings.join("; ")
+    );
+}
+
+struct SkillHintCase<'a> {
+    item: &'a str,
+    wrong: &'a str,
+    correct: &'a str,
+    leak: &'a str,
+}
+
+async fn exercise_two_item_skill_hints(
+    concept_id: &str,
+    first: SkillHintCase<'_>,
+    second: SkillHintCase<'_>,
+) {
+    let SkillHintCase {
+        item: first_item,
+        wrong: first_wrong,
+        correct: first_correct,
+        leak: first_leak,
+    } = first;
+    let SkillHintCase {
+        item: second_item,
+        wrong: second_wrong,
+        correct: _,
+        leak: second_leak,
+    } = second;
+    let (_directory, path) = temporary_database();
+    let catalog = built_in_tutor_catalog().expect("tutor catalog");
+    let database = Database::open(&path).expect("database");
+    seed_mastery(&database, &catalog, 0.95, &[(concept_id, 0.3)]);
+    let start = start_or_resume_tutor(&database, &catalog).expect("start");
+    assert_eq!(
+        start.item.as_ref().map(|item| item.id.as_str()),
+        Some(first_item)
+    );
+    let disabled = HintDeliveryOptions {
+        enabled: false,
+        model: DEFAULT_MODEL.to_string(),
+    };
+    let disabled_fake = FakeHintClient::raw(r#"{"text":"ignored"}"#);
+
+    let first_hint_1 = submit_tutor_answer_with_hints(
+        &database,
+        &catalog,
+        start.session_id,
+        start.revision,
+        &answer(first_wrong),
+        &disabled,
+        Some(&disabled_fake),
+    )
+    .await
+    .expect("first item hint level 1");
+    assert_eq!(disabled_fake.calls(), 0);
+    assert_eq!(first_hint_1.session.hint_level, 1);
+    let first_hint_1_text = &first_hint_1
+        .session
+        .hint
+        .as_ref()
+        .expect("prepared guiding hint")
+        .text;
+    assert_prepared_hint_safe(first_item, first_hint_1_text);
+
+    let first_hint_2 = submit_tutor_answer_with_hints(
+        &database,
+        &catalog,
+        start.session_id,
+        first_hint_1.session.revision,
+        &answer(first_wrong),
+        &disabled,
+        Some(&disabled_fake),
+    )
+    .await
+    .expect("first item hint level 2");
+    assert_eq!(disabled_fake.calls(), 0);
+    assert_eq!(first_hint_2.session.hint_level, 2);
+    assert_eq!(
+        first_hint_2.session.hint.as_ref().map(|hint| hint.kind),
+        Some(TutorHintKind::RuleReminder)
+    );
+    let first_hint_2_text = &first_hint_2
+        .session
+        .hint
+        .as_ref()
+        .expect("prepared rule hint")
+        .text;
+    assert_prepared_hint_safe(first_item, first_hint_2_text);
+
+    let leak_response = serde_json::json!({"text": first_leak}).to_string();
+    let leak_fake = FakeHintClient::raw(&leak_response);
+    let fallback = phrase_tutor_hint(
+        &database,
+        &catalog,
+        &first_hint_2.session,
+        &enabled_options(),
+        Some(&leak_fake),
+    )
+    .await;
+    assert_eq!(fallback, first_hint_2.session);
+    assert_eq!(leak_fake.calls(), 1);
+
+    let reopened = Database::open(&path).expect("reopen first hints");
+    let resumed_first = start_or_resume_tutor(&reopened, &catalog).expect("resume first hints");
+    assert_eq!(resumed_first, first_hint_2.session);
+    assert_prepared_hint_safe(
+        first_item,
+        &resumed_first.hint.as_ref().expect("resumed hint").text,
+    );
+
+    let rotated = submit_tutor_answer_with_hints(
+        &reopened,
+        &catalog,
+        start.session_id,
+        resumed_first.revision,
+        &answer(first_correct),
+        &disabled,
+        Some(&disabled_fake),
+    )
+    .await
+    .expect("correct rotates to second item");
+    assert_eq!(disabled_fake.calls(), 0);
+    assert_eq!(
+        rotated.session.item.as_ref().map(|item| item.id.as_str()),
+        Some(second_item)
+    );
+    assert_eq!(rotated.session.hint, None);
+
+    let second_hint_1 = submit_tutor_answer_with_hints(
+        &reopened,
+        &catalog,
+        start.session_id,
+        rotated.session.revision,
+        &answer(second_wrong),
+        &disabled,
+        Some(&disabled_fake),
+    )
+    .await
+    .expect("second item hint level 1");
+    assert_eq!(second_hint_1.session.hint_level, 1);
+    let second_hint_1_text = &second_hint_1
+        .session
+        .hint
+        .as_ref()
+        .expect("second item guiding hint")
+        .text;
+    assert_prepared_hint_safe(second_item, second_hint_1_text);
+
+    let second_hint_2 = submit_tutor_answer_with_hints(
+        &reopened,
+        &catalog,
+        start.session_id,
+        second_hint_1.session.revision,
+        &answer(second_wrong),
+        &disabled,
+        Some(&disabled_fake),
+    )
+    .await
+    .expect("second item hint level 2");
+    assert_eq!(disabled_fake.calls(), 0);
+    assert_eq!(second_hint_2.session.hint_level, 2);
+    let second_hint_2_text = &second_hint_2
+        .session
+        .hint
+        .as_ref()
+        .expect("second item rule hint")
+        .text;
+    assert_prepared_hint_safe(second_item, second_hint_2_text);
+
+    let second_leak_response = serde_json::json!({"text": second_leak}).to_string();
+    let second_leak_fake = FakeHintClient::raw(&second_leak_response);
+    let second_fallback = phrase_tutor_hint(
+        &reopened,
+        &catalog,
+        &second_hint_2.session,
+        &enabled_options(),
+        Some(&second_leak_fake),
+    )
+    .await;
+    assert_eq!(second_fallback, second_hint_2.session);
+    assert_eq!(second_leak_fake.calls(), 1);
+
+    drop(reopened);
+    let reopened_again = Database::open(&path).expect("reopen second hints");
+    let resumed_second =
+        start_or_resume_tutor(&reopened_again, &catalog).expect("resume second hints");
+    assert_eq!(resumed_second, second_hint_2.session);
+    assert_prepared_hint_safe(
+        second_item,
+        &resumed_second.hint.as_ref().expect("resumed hint").text,
+    );
+}
+
 #[tokio::test]
 async fn disabled_and_missing_client_use_prepared_hints_with_zero_calls() {
     let (_directory, path) = temporary_database();
@@ -316,7 +563,7 @@ async fn enabled_phrasing_accepts_strict_json_and_keeps_authored_formulas() {
     assert_eq!(row_count(&database, "attempts"), 1);
 
     let second_fake = FakeHintClient::raw(
-        r#"{"text":"Use the binomial square pattern and combine all like terms."}"#,
+        r#"{"text":"Use the pattern (a + b)^2 = a^2 + 2ab + b^2 and then combine like terms."}"#,
     );
     let second = submit_tutor_answer_with_hints(
         &database,
@@ -336,7 +583,7 @@ async fn enabled_phrasing_accepts_strict_json_and_keeps_authored_formulas() {
     assert_eq!(hint.source, TutorHintSource::Ollama);
     assert_eq!(
         hint.text,
-        "Use the binomial square pattern and combine all like terms."
+        "Use the pattern (a + b)^2 = a^2 + 2ab + b^2 and then combine like terms."
     );
     assert_eq!(
         catalog
@@ -404,6 +651,14 @@ async fn invalid_responses_fall_back_to_prepared_with_one_call_each() {
         (
             "new formula",
             r#"{"text":"Try this expansion pattern with x^3 instead."}"#.to_string(),
+        ),
+        (
+            "removed authored formula",
+            r#"{"text":"Use the binomial square pattern and combine all like terms."}"#.to_string(),
+        ),
+        (
+            "unrecognized prose",
+            r#"{"text":"The answer is obvious from the pattern here."}"#.to_string(),
         ),
         (
             "new LaTeX formula",
@@ -616,7 +871,7 @@ async fn mock_ollama_phrase_accepts_success_after_one_retry() {
     .expect("prepared incorrect")
     .session;
     let response_json =
-        serde_json::json!({"text":"What binomial pattern helps you keep the middle term?"})
+        serde_json::json!({"text":"What expansion pattern for (a + b)^2 keeps the middle term?"})
             .to_string();
     let body = format!(
         "{}{}",
@@ -641,7 +896,7 @@ async fn mock_ollama_phrase_accepts_success_after_one_retry() {
     assert_eq!(hint.source, TutorHintSource::Ollama);
     assert_eq!(
         hint.text,
-        "What binomial pattern helps you keep the middle term?"
+        "What expansion pattern for (a + b)^2 keeps the middle term?"
     );
 }
 
@@ -779,6 +1034,240 @@ async fn reteach_has_no_hint_call_and_worked_example_stays_authored() {
             .map(|reteach| &reteach.worked_example),
         Some(&authored)
     );
+}
+
+#[tokio::test]
+async fn rejects_spelled_out_scalar_answer_disguised_as_prose() {
+    let (_directory, path) = temporary_database();
+    let database = Database::open(&path).expect("database");
+    let catalog = built_in_tutor_catalog().expect("tutor catalog");
+    seed_mastery(&database, &catalog, 0.95, &[("limits-and-continuity", 0.3)]);
+    let start = start_or_resume_tutor(&database, &catalog).expect("start");
+    assert_eq!(
+        start.item.as_ref().map(|item| item.id.as_str()),
+        Some("limit-removable-hole")
+    );
+    let snapshot = submit_tutor_answer(
+        &database,
+        &catalog,
+        start.session_id,
+        start.revision,
+        &answer("0"),
+    )
+    .expect("wrong limit")
+    .session;
+    let fake = FakeHintClient::raw(r#"{"text":"The answer is four."}"#);
+    let result = phrase_tutor_hint(
+        &database,
+        &catalog,
+        &snapshot,
+        &enabled_options(),
+        Some(&fake),
+    )
+    .await;
+    assert_eq!(result, snapshot);
+    assert_eq!(fake.calls(), 1);
+    assert_eq!(
+        result.hint.as_ref().map(|hint| hint.source),
+        Some(TutorHintSource::Prepared)
+    );
+}
+
+#[tokio::test]
+async fn rejects_unicode_multiplication_derivative_answer() {
+    let (_directory, path) = temporary_database();
+    let database = Database::open(&path).expect("database");
+    let catalog = built_in_tutor_catalog().expect("tutor catalog");
+    seed_mastery(&database, &catalog, 0.95, &[("power-rule", 0.3)]);
+    let start = start_or_resume_tutor(&database, &catalog).expect("start");
+    assert_eq!(
+        start.item.as_ref().map(|item| item.id.as_str()),
+        Some("direct-square")
+    );
+    let snapshot = submit_tutor_answer(
+        &database,
+        &catalog,
+        start.session_id,
+        start.revision,
+        &answer("x"),
+    )
+    .expect("wrong derivative")
+    .session;
+    let fake = FakeHintClient::raw(r#"{"text":"Try 2×x."}"#);
+    let result = phrase_tutor_hint(
+        &database,
+        &catalog,
+        &snapshot,
+        &enabled_options(),
+        Some(&fake),
+    )
+    .await;
+    assert_eq!(result, snapshot);
+    assert_eq!(fake.calls(), 1);
+    assert_eq!(
+        result.hint.as_ref().map(|hint| hint.source),
+        Some(TutorHintSource::Prepared)
+    );
+}
+
+#[tokio::test]
+async fn rejects_word_bag_answer_reconstruction_with_prepared_words() {
+    let (_directory, path) = temporary_database();
+    let database = Database::open(&path).expect("database");
+    let catalog = built_in_tutor_catalog().expect("tutor catalog");
+    seed_mastery(
+        &database,
+        &catalog,
+        0.95,
+        &[("exponential-logarithmic-derivatives", 0.3)],
+    );
+    let start = start_or_resume_tutor(&database, &catalog).expect("start");
+    assert_eq!(
+        start.item.as_ref().map(|item| item.id.as_str()),
+        Some("exp-natural-derivative")
+    );
+    let snapshot = submit_tutor_answer(
+        &database,
+        &catalog,
+        start.session_id,
+        start.revision,
+        &answer("0"),
+    )
+    .expect("wrong exponential derivative")
+    .session;
+    let fake = FakeHintClient::raw(
+        r#"{"text":"The derivative of the natural exponential is the natural exponential."}"#,
+    );
+    let result = phrase_tutor_hint(
+        &database,
+        &catalog,
+        &snapshot,
+        &enabled_options(),
+        Some(&fake),
+    )
+    .await;
+    assert_eq!(result, snapshot);
+    assert_eq!(fake.calls(), 1);
+    assert_eq!(
+        result.hint.as_ref().map(|hint| hint.source),
+        Some(TutorHintSource::Prepared)
+    );
+}
+
+#[tokio::test]
+async fn rejects_changed_authored_formula_operator_order() {
+    let (_directory, path) = temporary_database();
+    let database = Database::open(&path).expect("database");
+    let catalog = built_in_tutor_catalog().expect("tutor catalog");
+    let start = start_or_resume_tutor(&database, &catalog).expect("start");
+    let wrong = answer("x^2 + 2*x + 4");
+    let first = submit_tutor_answer(
+        &database,
+        &catalog,
+        start.session_id,
+        start.revision,
+        &wrong,
+    )
+    .expect("first wrong")
+    .session;
+    let second = submit_tutor_answer(
+        &database,
+        &catalog,
+        start.session_id,
+        first.revision,
+        &wrong,
+    )
+    .expect("second wrong")
+    .session;
+    assert_eq!(second.hint_level, 2);
+    let fake = FakeHintClient::raw(
+        r#"{"text":"Use (a + b)^2 = b^2 + 2ab + a^2, then combine like terms."}"#,
+    );
+    let result = phrase_tutor_hint(
+        &database,
+        &catalog,
+        &second,
+        &enabled_options(),
+        Some(&fake),
+    )
+    .await;
+    assert_eq!(result, second);
+    assert_eq!(fake.calls(), 1);
+    assert_eq!(
+        result.hint.as_ref().map(|hint| hint.source),
+        Some(TutorHintSource::Prepared)
+    );
+}
+
+#[test]
+fn prepared_hints_audit_blocks_direct_answers_for_all_items() {
+    let catalog = built_in_tutor_catalog().expect("tutor catalog");
+    assert_eq!(catalog.items().len(), 24);
+    let mut findings = Vec::new();
+    for item in catalog.items() {
+        if item.hints.guiding_question.trim().is_empty() {
+            findings.push(format!("{} guiding hint empty", item.id));
+        }
+        if item.hints.rule_reminder.trim().is_empty() {
+            findings.push(format!("{} rule hint empty", item.id));
+        }
+        if item
+            .hints
+            .guiding_question
+            .eq_ignore_ascii_case(&item.hints.rule_reminder)
+        {
+            findings.push(format!("{} hints are identical", item.id));
+        }
+        for (level, text) in [
+            (1, item.hints.guiding_question.as_str()),
+            (2, item.hints.rule_reminder.as_str()),
+        ] {
+            for finding in prepared_hint_findings(&item.id, text) {
+                findings.push(format!("{} L{level}: {finding}", item.id));
+            }
+        }
+    }
+    assert!(
+        findings.is_empty(),
+        "prepared hint answer-disclosure audit: {}",
+        findings.join("; ")
+    );
+}
+
+#[tokio::test]
+async fn disabled_fallback_and_resume_delivery_stays_safe_for_trig_and_exp_items() {
+    exercise_two_item_skill_hints(
+        "trigonometric-derivatives",
+        SkillHintCase {
+            item: "trig-sine-derivative",
+            wrong: "sin(x)",
+            correct: "cos(x)",
+            leak: "The derivative is cos(x).",
+        },
+        SkillHintCase {
+            item: "trig-cosine-derivative",
+            wrong: "sin(x)",
+            correct: "cos(x)",
+            leak: "The derivative is -sin(x).",
+        },
+    )
+    .await;
+    exercise_two_item_skill_hints(
+        "exponential-logarithmic-derivatives",
+        SkillHintCase {
+            item: "exp-natural-derivative",
+            wrong: "1",
+            correct: "exp(x)",
+            leak: "The derivative is exp(x).",
+        },
+        SkillHintCase {
+            item: "log-natural-derivative",
+            wrong: "ln(x)",
+            correct: "1/x",
+            leak: "The derivative is 1/x.",
+        },
+    )
+    .await;
 }
 
 #[tokio::test]
