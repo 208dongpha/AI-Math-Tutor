@@ -51,19 +51,49 @@ function resolve(block: string, name: string): string {
   return value.toLowerCase();
 }
 
-describe("Dusk palette acceptance", () => {
+describe("Riptide palette acceptance", () => {
   const dark = rootBlock(":root");
   const light = rootBlock(':root[data-theme="light"]');
 
-  it("defines the approved Dusk dark tokens", () => {
-    expect(tokenValue(dark, "--dusk-bg").toLowerCase()).toBe("#16112a");
-    expect(tokenValue(dark, "--dusk-surface").toLowerCase()).toBe("#231b3f");
-    expect(tokenValue(dark, "--dusk-primary").toLowerCase()).toBe("#9277ff");
-    expect(tokenValue(dark, "--dusk-pink").toLowerCase()).toBe("#ff7eb8");
-    expect(tokenValue(dark, "--dusk-text").toLowerCase()).toBe("#f4efff");
-    expect(resolve(dark, "--bg")).toBe("#16112a");
-    expect(resolve(dark, "--surface")).toBe("#231b3f");
-    expect(resolve(dark, "--text")).toBe("#f4efff");
+  it("defines the approved Riptide dark tokens", () => {
+    expect(tokenValue(dark, "--riptide-abyss").toLowerCase()).toBe("#050b16");
+    expect(tokenValue(dark, "--riptide-surface").toLowerCase()).toBe("#0b1a2b");
+    expect(tokenValue(dark, "--riptide-ocean").toLowerCase()).toBe("#38bdf8");
+    expect(tokenValue(dark, "--riptide-cyan").toLowerCase()).toBe("#22d3ee");
+    expect(tokenValue(dark, "--riptide-teal").toLowerCase()).toBe("#2dd4bf");
+    expect(tokenValue(dark, "--riptide-text").toLowerCase()).toBe("#eef8ff");
+    expect(resolve(dark, "--bg")).toBe("#050b16");
+    expect(resolve(dark, "--surface")).toBe("#0b1a2b");
+    expect(resolve(dark, "--text")).toBe("#eef8ff");
+    expect(css).not.toMatch(/--dusk-/);
+  });
+
+  it("defines performance-friendly Riptide ocean blue, cyan and teal gradients", () => {
+    for (const [name, block] of [
+      ["dark", dark],
+      ["light", light],
+    ] as const) {
+      const gradient = tokenValue(block, "--gradient-riptide").toLowerCase();
+      expect(gradient, `${name} riptide gradient`).toContain("linear-gradient");
+      expect(gradient, `${name} ocean blue`).toMatch(
+        /#(0b4f7a|0e7490|0369a1|7dd3fc)/,
+      );
+      expect(gradient, `${name} cyan`).toMatch(/#(0891b2|22d3ee|67e8f9)/);
+      expect(gradient, `${name} teal`).toMatch(
+        /#(14b8a6|2dd4bf|5eead4|99f6e4)/,
+      );
+      expect(tokenValue(block, "--gradient-riptide-soft")).toContain(
+        "radial-gradient",
+      );
+      expect(tokenValue(block, "--gradient-riptide-sidebar")).toContain(
+        "linear-gradient",
+      );
+      expect(tokenValue(block, "--gradient-riptide-fade")).toContain(
+        "linear-gradient",
+      );
+    }
+    expect(css).not.toMatch(/backdrop-filter|filter:\s*blur/);
+    expect(css).not.toMatch(/background-position[^;]*infinite/);
   });
 
   it("keeps both themes readable and interactive borders visible", () => {
@@ -76,10 +106,10 @@ describe("Dusk palette acceptance", () => {
       const text = resolve(block, "--text");
       const muted = resolve(block, "--muted");
       const accent = resolve(block, "--accent");
-      const pink = resolve(block, "--accent-pink");
+      const accentHighlight = resolve(block, "--accent-highlight");
       const border = resolve(block, "--border");
       const onPrimary = resolve(block, "--on-primary");
-      for (const foreground of [text, muted, accent, pink]) {
+      for (const foreground of [text, muted, accent, accentHighlight]) {
         expect(
           contrast(foreground, background),
           `${name} ${foreground} on ${background}`,
@@ -89,8 +119,14 @@ describe("Dusk palette acceptance", () => {
           `${name} ${foreground} on ${surface}`,
         ).toBeGreaterThanOrEqual(4.5);
       }
-      expect(contrast(border, surface), `${name} border on surface`).toBeGreaterThanOrEqual(3);
-      expect(contrast(border, background), `${name} border on background`).toBeGreaterThanOrEqual(3);
+      expect(
+        contrast(border, surface),
+        `${name} border on surface`,
+      ).toBeGreaterThanOrEqual(3);
+      expect(
+        contrast(border, background),
+        `${name} border on background`,
+      ).toBeGreaterThanOrEqual(3);
       expect(
         contrast(onPrimary, resolve(block, "--primary-bg")),
         `${name} primary button`,
@@ -98,11 +134,50 @@ describe("Dusk palette acceptance", () => {
     }
   });
 
-  it("keeps decorative starfield rules out of form and math reading surfaces", () => {
-    expect(css).not.toMatch(/\.practice-(form|preview|result|exercise)[^{]*\{[^}]*background-image/s);
+  it("uses shared Riptide tokens across Practice and Tutor surfaces in both themes", () => {
+    expect(css).toMatch(
+      /\.practice-exercise,\s*\.practice-form,\s*\.practice-preview,\s*\.practice-result\s*\{[^}]*background:\s*var\(--surface\)/s,
+    );
+    expect(css).toMatch(
+      /\.tutor-hint,\s*\.tutor-feedback,\s*\.tutor-reteach,\s*\.tutor-complete\s*\{[^}]*background:\s*var\(--surface\)/s,
+    );
+    expect(css).toMatch(
+      /\.practice-result--verified\s*\{[^}]*var\(--accent\)/s,
+    );
+    expect(css).toMatch(
+      /\.tutor-feedback--incorrect\s*\{[^}]*var\(--accent-highlight\)/s,
+    );
+    expect(css).toMatch(
+      /\.practice-result--incorrect\s*\{[^}]*var\(--accent-highlight\)/s,
+    );
+    for (const token of [
+      "--gradient-riptide",
+      "--gradient-riptide-soft",
+      "--gradient-riptide-sidebar",
+      "--gradient-riptide-fade",
+    ]) {
+      expect(tokenValue(light, token), `light ${token}`).toBeTruthy();
+    }
+  });
+
+  it("applies Riptide gradients to shell, sidebar, chat and practice/tutor heroes without reading-surface starfields", () => {
+    expect(css).toMatch(
+      /\.app\s*\{[^}]*background-image:\s*var\(--gradient-riptide-soft\)/s,
+    );
+    expect(css).toMatch(
+      /\.sidebar\s*\{[^}]*background-image:\s*var\(--gradient-riptide-sidebar\)/s,
+    );
+    expect(css).toMatch(
+      /\.practice-hero::before\s*\{[^}]*background-image:\s*var\(--gradient-riptide\)/s,
+    );
+    expect(css).toMatch(
+      /\.chat-welcome__mark,\s*\.chat-message__mark\s*\{[^}]*background-image:\s*var\(--gradient-riptide\)/s,
+    );
+    expect(css).not.toMatch(
+      /\.practice-(form|preview|result|exercise)[^{]*\{[^}]*background-image/s,
+    );
     expect(css).not.toMatch(/input[^{]*\{[^}]*background-image/s);
     expect(css).not.toMatch(/\.math-(text|block)[^{]*\{[^}]*background-image/s);
-    expect(css).toMatch(/\.practice-hero::before\s*\{[^}]*background-image/s);
-    expect(css).not.toMatch(/animation[^;]*(star|twinkle)/);
+    expect(css).not.toMatch(/animation[^;]*(star|twinkle|gradient)/);
   });
 });

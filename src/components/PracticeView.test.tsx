@@ -10,6 +10,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { I18nProvider } from "../i18n";
 import type { PracticeExercise, PracticePreview, PracticeSubmission } from "../types";
 import { PracticeView } from "./PracticeView";
 
@@ -367,5 +368,37 @@ describe("PracticeView", () => {
     await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("Derivative of x squared")).toBeInTheDocument();
     expect(attempts).toBe(2);
+  });
+
+  it("renders the practice surface in Vietnamese", async () => {
+    mockCommands();
+
+    render(
+      <I18nProvider initialLanguage="vi">
+        <PracticeView />
+      </I18nProvider>,
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: "Luyện tập" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Luyện tập đạo hàm có hướng dẫn"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Khái niệm")).toBeInTheDocument();
+    expect(screen.getByText("Bài 1 / 2")).toBeInTheDocument();
+    expect(screen.getByLabelText("Đáp án")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Xem trước" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Xác nhận công thức" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Kiểm tra đáp án" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Bài tiếp theo" }),
+    ).toBeInTheDocument();
   });
 });

@@ -14,6 +14,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { I18nProvider } from "../i18n";
 import type {
   TutorHint,
   TutorItemSummary,
@@ -1202,5 +1203,39 @@ describe("TutorView", () => {
     });
     expect(screen.getByText("Ollama phrasing")).toBeInTheDocument();
     expect(screen.queryByText("Prepared offline hint")).toBeNull();
+  });
+
+  it("renders the tutor surface in Vietnamese with phrasing default off", async () => {
+    mockCommands();
+
+    render(
+      <I18nProvider initialLanguage="vi">
+        <TutorView selectedModel="qwen3.5:9b" />
+      </I18nProvider>,
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: "Gia sư" }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Expand a binomial square" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Kỹ năng")).toBeInTheDocument();
+    expect(screen.getByText("Bài có hướng dẫn")).toBeInTheDocument();
+    const phraseToggle = screen.getByRole("checkbox", {
+      name: "Dùng Ollama cục bộ để diễn đạt gợi ý",
+    });
+    expect(phraseToggle).not.toBeChecked();
+    expect(screen.getByText(/Mặc định tắt/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Đáp án")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Xem trước" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Xác nhận công thức" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Kiểm tra đáp án" }),
+    ).toBeInTheDocument();
   });
 });

@@ -140,17 +140,27 @@ function mockFoundation(
   });
 }
 
+async function openView(
+  user: ReturnType<typeof userEvent.setup>,
+  name: string,
+) {
+  const sidebar = screen.getByRole("complementary", { name: "Workspace" });
+  await user.click(within(sidebar).getByRole("button", { name }));
+}
+
 describe("App shell", () => {
   beforeEach(() => {
     invokeMock.mockReset();
     mockFoundation();
+    window.localStorage.clear();
+    window.localStorage.setItem("ai-math-tutor.language", "en");
   });
 
   afterEach(() => {
     cleanup();
   });
 
-  it("switches between the three local views and marks the selected one", async () => {
+  it("switches between local views and marks the selected one", async () => {
     const user = userEvent.setup();
     render(<App />);
 
@@ -378,6 +388,7 @@ describe("App shell", () => {
 
     render(<App />);
     expect(await screen.findByText("Ready")).toBeInTheDocument();
+    await openView(user, "Overview");
 
     const runButton = screen.getByRole("button", {
       name: "Run diagnostic",
@@ -424,6 +435,7 @@ describe("App shell", () => {
 
     render(<App />);
     expect(await screen.findByText("Ready")).toBeInTheDocument();
+    await openView(user, "Overview");
 
     await user.click(screen.getByRole("button", { name: "Run diagnostic" }));
 
@@ -455,6 +467,7 @@ describe("App shell", () => {
 
     render(<App />);
     expect(await screen.findByText("Ready")).toBeInTheDocument();
+    await openView(user, "Overview");
 
     await user.click(screen.getByRole("button", { name: "Run diagnostic" }));
 
@@ -474,6 +487,7 @@ describe("App shell", () => {
     );
 
     render(<App />);
+    await openView(user, "Overview");
 
     expect(
       (await screen.findAllByText("Not ready")).length,
@@ -495,6 +509,7 @@ describe("App shell", () => {
   });
 
   it("only accepts an exact installed model name", async () => {
+    const user = userEvent.setup();
     expect(
       isSelectedModelInstalled([{ name: "qwen3.5:4b" }], "qwen3.5:4b"),
     ).toBe(true);
@@ -517,6 +532,7 @@ describe("App shell", () => {
     });
 
     render(<App />);
+    await openView(user, "Overview");
     expect(
       await screen.findByRole("button", { name: "Run diagnostic" }),
     ).toBeDisabled();
@@ -577,12 +593,249 @@ describe("App shell", () => {
     render(<App />);
 
     expect(
-      await screen.findByRole("heading", { name: "Overview" }),
+      await screen.findByRole("heading", {
+        name: "What would you like to study today?",
+      }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Minimize window" }),
     ).toBeNull();
     expect(windowMock.isMaximized).not.toHaveBeenCalled();
+  });
+
+  it("defaults to Vietnamese and switches language with persistence", async () => {
+    window.localStorage.clear();
+    const user = userEvent.setup();
+    render(<App />);
+
+    expect(
+      screen.getByRole("heading", { name: "Hôm nay bạn muốn học gì?" }),
+    ).toBeInTheDocument();
+    expect(document.documentElement.lang).toBe("vi");
+    expect(
+      within(
+        screen.getByRole("navigation", { name: "Các mục trong không gian làm việc" }),
+      ).getByRole("button", { name: "Trò chuyện" }),
+    ).toHaveAttribute("aria-current", "page");
+    expect(
+      screen.getByRole("button", { name: "Mở Gia sư" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Mở Luyện tập" }),
+    ).toBeInTheDocument();
+
+    const sidebar = screen.getByRole("complementary", {
+      name: "Không gian làm việc",
+    });
+    const languageSelect = within(sidebar).getByRole("combobox", {
+      name: "Ngôn ngữ",
+    });
+    expect(languageSelect).toHaveValue("vi");
+
+    await user.selectOptions(languageSelect, "en");
+
+    expect(
+      screen.getByRole("heading", {
+        name: "What would you like to study today?",
+      }),
+    ).toBeInTheDocument();
+    expect(document.documentElement.lang).toBe("en");
+    expect(window.localStorage.getItem("ai-math-tutor.language")).toBe("en");
+    expect(
+      within(sidebar).getByRole("button", { name: "Chat" }),
+    ).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("button", { name: "Send" })).toBeInTheDocument();
+  });
+
+  it("shows translated error guidance when Vietnamese is active", async () => {
+    window.localStorage.clear();
+    const user = userEvent.setup();
+    invokeMock.mockImplementation((command: string) => {
+      if (command === "get_database_health") {
+        return Promise.resolve(healthyDatabase);
+      }
+      if (command === "get_ollama_status") {
+        return Promise.resolve(readyOllama);
+      }
+      if (command === "run_llm_diagnostic") {
+        return Promise.reject({
+          code: "OLLAMA_UNAVAILABLE",
+          message: "raw upstream body that must not be displayed",
+        });
+      }
+      return Promise.reject(new Error(`unexpected command: ${command}`));
+    });
+    render(<App />);
+
+    await screen.findByText("Sẵn sàng");
+    const sidebar = screen.getByRole("complementary", {
+      name: "Không gian làm việc",
+    });
+    await user.click(
+      within(sidebar).getByRole("button", { name: "Tổng quan" }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Chạy chẩn đoán" }),
+    );
+
+    expect(
+      await screen.findByText(/Không thể kết nối Ollama tại 127\.0\.0\.1:11434/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Mã: OLLAMA_UNAVAILABLE"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("raw upstream body that must not be displayed"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("starts on a chat-first shell and composes local messages without backend calls", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    expect(await screen.findByText("Ready")).toBeInTheDocument();
+
+    expect(
+      screen.getByRole("heading", {
+        name: "What would you like to study today?",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("navigation", { name: "Workspace views" }),
+    ).toHaveTextContent("Chat");
+    expect(
+      within(
+        screen.getByRole("navigation", { name: "Workspace views" }),
+      ).getByRole("button", { name: "Tutor" }),
+    ).toBeInTheDocument();
+    expect(
+      within(
+        screen.getByRole("navigation", { name: "Workspace views" }),
+      ).getByRole("button", { name: "Practice" }),
+    ).toBeInTheDocument();
+
+    const log = screen.getByRole("log", { name: "Conversation" });
+    expect(
+      within(log).getByText("Hello! I am AI Math Tutor."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/M6 · Study materials and citations are not connected yet/),
+    ).toBeInTheDocument();
+
+    const composer = screen.getByRole("textbox", {
+      name: "Message for the study assistant",
+    });
+    const send = screen.getByRole("button", { name: "Send" });
+    expect(send).toBeDisabled();
+
+    await user.type(composer, "First question{Enter}");
+    expect(
+      within(log).getByText("First question"),
+    ).toBeInTheDocument();
+    expect(
+      within(log).getByText(/The chat shell received your message/),
+    ).toBeInTheDocument();
+    expect(composer).toHaveValue("");
+    expect(composer).toHaveFocus();
+
+    await user.type(composer, "Shift line one{Shift>}{Enter}{/Shift}line two");
+    expect(composer).toHaveValue("Shift line one\nline two");
+    expect(within(log).queryByText(/Shift line one/)).toBeNull();
+
+    await user.click(send);
+    expect(
+      within(log).getByText(/Shift line one\s+line two/),
+    ).toBeInTheDocument();
+
+    const calledCommands = new Set(
+      invokeMock.mock.calls.map(([command]) => command),
+    );
+    expect(calledCommands).toEqual(
+      new Set(["get_database_health", "get_ollama_status"]),
+    );
+  });
+
+  it("collapses the desktop sidebar into an accessible icon rail and persists it", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    expect(await screen.findByText("Ready")).toBeInTheDocument();
+
+    const sidebar = screen.getByRole("complementary", { name: "Workspace" });
+    const collapse = within(sidebar).getByRole("button", {
+      name: "Collapse sidebar",
+    });
+    expect(collapse).toHaveAttribute("aria-expanded", "true");
+    expect(document.querySelector(".app")).toHaveAttribute(
+      "data-sidebar-collapsed",
+      "false",
+    );
+
+    await user.click(collapse);
+
+    const app = document.querySelector(".app");
+    expect(app).toHaveAttribute("data-sidebar-collapsed", "true");
+    expect(
+      within(sidebar).getByRole("button", { name: "Expand sidebar" }),
+    ).toHaveAttribute("aria-expanded", "false");
+    expect(
+      within(sidebar).queryByRole("button", { name: "Collapse sidebar" }),
+    ).toBeNull();
+    expect(
+      window.localStorage.getItem("ai-math-tutor.sidebar-collapsed"),
+    ).toBe("true");
+
+    const chatButton = within(sidebar).getByRole("button", { name: "Chat" });
+    expect(chatButton).toHaveAttribute("aria-current", "page");
+    await user.click(
+      within(sidebar).getByRole("button", { name: "Settings" }),
+    );
+    expect(
+      screen.getByRole("heading", { name: "Settings" }),
+    ).toBeInTheDocument();
+
+    const modelSelect = within(sidebar).getByRole("combobox", {
+      name: "Model",
+    });
+    await user.selectOptions(modelSelect, "qwen3.5:9b");
+    expect(modelSelect).toHaveValue("qwen3.5:9b");
+
+    const expand = within(sidebar).getByRole("button", {
+      name: "Expand sidebar",
+    });
+    expand.focus();
+    await user.keyboard("{Enter}");
+    expect(
+      within(sidebar).getByRole("button", { name: "Collapse sidebar" }),
+    ).toHaveAttribute("aria-expanded", "true");
+    expect(app).toHaveAttribute("data-sidebar-collapsed", "false");
+    expect(
+      window.localStorage.getItem("ai-math-tutor.sidebar-collapsed"),
+    ).toBe("false");
+  });
+
+  it("restores a saved collapsed sidebar preference on launch", async () => {
+    window.localStorage.setItem("ai-math-tutor.sidebar-collapsed", "true");
+    const user = userEvent.setup();
+    render(<App />);
+    expect(await screen.findByText("Ready")).toBeInTheDocument();
+
+    const sidebar = screen.getByRole("complementary", { name: "Workspace" });
+    expect(document.querySelector(".app")).toHaveAttribute(
+      "data-sidebar-collapsed",
+      "true",
+    );
+    const expand = within(sidebar).getByRole("button", {
+      name: "Expand sidebar",
+    });
+    expect(expand).toHaveAttribute("aria-expanded", "false");
+
+    await user.click(expand);
+    expect(document.querySelector(".app")).toHaveAttribute(
+      "data-sidebar-collapsed",
+      "false",
+    );
+    expect(
+      window.localStorage.getItem("ai-math-tutor.sidebar-collapsed"),
+    ).toBe("false");
   });
 });
 
@@ -591,6 +844,7 @@ describe("Theme", () => {
     invokeMock.mockReset();
     mockFoundation();
     window.localStorage.clear();
+    window.localStorage.setItem("ai-math-tutor.language", "en");
     delete document.documentElement.dataset.theme;
   });
 

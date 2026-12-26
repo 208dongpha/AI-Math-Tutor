@@ -6,6 +6,7 @@ import {
   submitPracticeAnswer,
   toApiError,
 } from "../api";
+import { useI18n, type TranslationKey } from "../i18n";
 import { describeError } from "../messages";
 import type {
   ApiError,
@@ -28,14 +29,14 @@ type FieldConfig = {
   hint?: string;
 };
 
-const STAGE_LABELS: Record<DecompositionStage, string> = {
-  exercise: "Exercise",
-  recomposition: "Recomposition",
-  uDerivative: "u'",
-  vDerivative: "v'",
-  outerDerivative: "Outer derivative",
-  innerDerivative: "Inner derivative",
-  result: "Result",
+const STAGE_KEYS: Record<DecompositionStage, TranslationKey> = {
+  exercise: "practiceStageExercise",
+  recomposition: "practiceStageRecomposition",
+  uDerivative: "practiceStageUDerivative",
+  vDerivative: "practiceStageVDerivative",
+  outerDerivative: "practiceStageOuterDerivative",
+  innerDerivative: "practiceStageInnerDerivative",
+  result: "practiceStageResult",
 };
 
 const STAGE_FIELDS: Partial<Record<DecompositionStage, string>> = {
@@ -46,7 +47,10 @@ const STAGE_FIELDS: Partial<Record<DecompositionStage, string>> = {
   result: "result",
 };
 
-function fieldConfigs(exercise: PracticeExercise): FieldConfig[] {
+function fieldConfigs(
+  exercise: PracticeExercise,
+  t: ReturnType<typeof useI18n>["t"],
+): FieldConfig[] {
   const variable = exercise.variable;
   const outer = exercise.outerVariable ?? "t";
   switch (exercise.inputForm) {
@@ -54,44 +58,64 @@ function fieldConfigs(exercise: PracticeExercise): FieldConfig[] {
       return [
         {
           name: "answer",
-          label: "Answer",
-          hint: `Derivative with respect to ${variable}`,
+          label: t("practiceFieldAnswer"),
+          hint: t("practiceFieldAnswerHint", { variable }),
         },
       ];
     case "product":
       return [
-        { name: "u", label: "u", hint: "First factor" },
-        { name: "v", label: "v", hint: "Second factor" },
-        { name: "uPrime", label: "u'", hint: "Derivative of u" },
-        { name: "vPrime", label: "v'", hint: "Derivative of v" },
+        { name: "u", label: t("practiceFieldU"), hint: t("practiceFieldUHint") },
+        { name: "v", label: t("practiceFieldV"), hint: t("practiceFieldVHint") },
+        {
+          name: "uPrime",
+          label: t("practiceFieldUPrime"),
+          hint: t("practiceFieldUPrimeHint"),
+        },
+        {
+          name: "vPrime",
+          label: t("practiceFieldVPrime"),
+          hint: t("practiceFieldVPrimeHint"),
+        },
         {
           name: "result",
-          label: "Result",
-          hint: "Product rule result u'v + uv'",
+          label: t("practiceFieldResult"),
+          hint: t("practiceFieldResultProductHint"),
         },
       ];
     case "quotient":
       return [
-        { name: "u", label: "u (numerator)" },
-        { name: "v", label: "v (denominator)" },
-        { name: "uPrime", label: "u'" },
-        { name: "vPrime", label: "v'" },
+        { name: "u", label: t("practiceFieldUNumerator") },
+        { name: "v", label: t("practiceFieldVDenominator") },
+        { name: "uPrime", label: t("practiceFieldUPrime") },
+        { name: "vPrime", label: t("practiceFieldVPrime") },
         {
           name: "result",
-          label: "Result",
-          hint: "Quotient rule result (u'v - uv') / v²",
+          label: t("practiceFieldResult"),
+          hint: t("practiceFieldResultQuotientHint"),
         },
       ];
     case "composition":
       return [
-        { name: "outer", label: `Outer h(${outer})` },
-        { name: "inner", label: `Inner g(${variable})` },
-        { name: "outerPrime", label: `Outer derivative h'(${outer})` },
-        { name: "innerPrime", label: `Inner derivative g'(${variable})` },
+        {
+          name: "outer",
+          label: t("practiceFieldOuter", { outer }),
+        },
+        {
+          name: "inner",
+          label: t("practiceFieldInner", { variable }),
+        },
+        {
+          name: "outerPrime",
+          label: t("practiceFieldOuterPrime", { outer }),
+        },
+        {
+          name: "innerPrime",
+          label: t("practiceFieldInnerPrime", { variable }),
+        },
         {
           name: "result",
-          label: "Result",
-          hint: "Chain rule result h'(g(x)) · g'(x)",
+          label: t("practiceFieldResult"),
+          hint: t("practiceFieldResultChainHint"),
         },
       ];
   }
@@ -112,6 +136,7 @@ function PracticeResult({
   submission: PracticeSubmission;
   fields: FieldConfig[];
 }) {
+  const { t } = useI18n();
   const { attemptId, verdict } = submission;
   return (
     <section
@@ -119,49 +144,58 @@ function PracticeResult({
       aria-labelledby="practice-result-heading"
       aria-live="polite"
     >
-      <p className="eyebrow">Saved attempt #{attemptId}</p>
+      <p className="eyebrow">
+        {t("practiceSavedAttempt", { id: attemptId })}
+      </p>
       <h3 id="practice-result-heading">
         {verdict.status === "verified"
-          ? "Verified"
+          ? t("practiceVerified")
           : verdict.status === "incorrect"
-            ? "Incorrect"
-            : "Unverified"}
+            ? t("practiceIncorrect")
+            : t("practiceUnverified")}
       </h3>
       {verdict.status === "verified" && (
         <>
           <p>
-            Numerical match on {verdict.evidence.validPoints} valid points.
+            {t("practiceNumericMatch", {
+              points: verdict.evidence.validPoints,
+            })}
           </p>
-          <p className="hint">
-            Verified means numerical evidence on seeded sample points, not a
-            symbolic proof.
-          </p>
+          <p className="hint">{t("practiceNumericProofHint")}</p>
         </>
       )}
       {verdict.status === "incorrect" && (
         <>
           <p>
             {verdict.stage === null
-              ? "The sampled answer does not match the expected derivative."
+              ? t("practiceIncorrectNoStage")
               : STAGE_FIELDS[verdict.stage] === undefined
-                ? `Mismatch at stage ${STAGE_LABELS[verdict.stage]}.`
-                : `Check ${fieldLabel(fields, STAGE_FIELDS[verdict.stage] ?? "result")}: mismatch at stage ${STAGE_LABELS[verdict.stage]}.`}
+                ? t("practiceMismatchStage", {
+                    stage: t(STAGE_KEYS[verdict.stage]),
+                  })
+                : t("practiceCheckFieldStage", {
+                    field: fieldLabel(
+                      fields,
+                      STAGE_FIELDS[verdict.stage] ?? "result",
+                    ),
+                    stage: t(STAGE_KEYS[verdict.stage]),
+                  })}
           </p>
           <dl className="practice-result__values">
             <div>
-              <dt>Sample x</dt>
+              <dt>{t("practiceSampleX")}</dt>
               <dd>{String(verdict.evidence.x)}</dd>
             </div>
             <div>
-              <dt>Expected</dt>
+              <dt>{t("practiceExpected")}</dt>
               <dd>{String(verdict.evidence.expected)}</dd>
             </div>
             <div>
-              <dt>Actual</dt>
+              <dt>{t("practiceActual")}</dt>
               <dd>
                 {verdict.evidence.actual.kind === "finite"
                   ? String(verdict.evidence.actual.value)
-                  : "Undefined"}
+                  : t("practiceUndefined")}
               </dd>
             </div>
           </dl>
@@ -171,7 +205,10 @@ function PracticeResult({
         <p role="alert">
           {verdict.field === null
             ? verdict.message
-            : `Check ${fieldLabel(fields, verdict.field)}: ${verdict.message}`}
+            : t("practiceCheckFieldMessage", {
+                field: fieldLabel(fields, verdict.field),
+                message: verdict.message,
+              })}
         </p>
       )}
     </section>
@@ -179,6 +216,7 @@ function PracticeResult({
 }
 
 export function PracticeView() {
+  const { language, t } = useI18n();
   const [catalog, setCatalog] = useState<CatalogState>({ status: "loading" });
   const [exerciseIndex, setExerciseIndex] = useState(0);
   const [answers, setAnswers] = useState<PracticeAnswers>({});
@@ -222,7 +260,7 @@ export function PracticeView() {
     catalog.status === "ready"
       ? (catalog.exercises[exerciseIndex] ?? null)
       : null;
-  const fields = exercise === null ? [] : fieldConfigs(exercise);
+  const fields = exercise === null ? [] : fieldConfigs(exercise, t);
   const busy = previewing || submitting;
 
   if (catalog.status === "loading") {
@@ -230,13 +268,13 @@ export function PracticeView() {
       <section className="view practice-view" aria-labelledby="practice-heading">
         <header className="view__header">
           <div>
-            <p className="eyebrow">Guided derivative practice</p>
-            <h2 id="practice-heading">Practice</h2>
+            <p className="eyebrow">{t("practiceEyebrow")}</p>
+            <h2 id="practice-heading">{t("practiceHeading")}</h2>
           </div>
         </header>
         <p className="loading-line" role="status" aria-live="polite">
           <span className="spinner" aria-hidden="true" />
-          Loading exercises…
+          {t("practiceLoading")}
         </p>
       </section>
     );
@@ -247,14 +285,16 @@ export function PracticeView() {
       <section className="view practice-view" aria-labelledby="practice-heading">
         <header className="view__header">
           <div>
-            <p className="eyebrow">Guided derivative practice</p>
-            <h2 id="practice-heading">Practice</h2>
+            <p className="eyebrow">{t("practiceEyebrow")}</p>
+            <h2 id="practice-heading">{t("practiceHeading")}</h2>
           </div>
         </header>
         <div className="notice notice--error" role="alert">
-          <strong>Could not load Practice</strong>
-          <p>{describeError(catalog.error)}</p>
-          <span className="notice__code">Code: {catalog.error.code}</span>
+          <strong>{t("practiceLoadError")}</strong>
+          <p>{describeError(catalog.error, language)}</p>
+          <span className="notice__code">
+            {t("codeLabel", { code: catalog.error.code })}
+          </span>
         </div>
         <div>
           <button
@@ -262,7 +302,7 @@ export function PracticeView() {
             className="button"
             onClick={() => void loadCatalog()}
           >
-            Try again
+            {t("practiceTryAgain")}
           </button>
         </div>
       </section>
@@ -274,11 +314,11 @@ export function PracticeView() {
       <section className="view practice-view" aria-labelledby="practice-heading">
         <header className="view__header">
           <div>
-            <p className="eyebrow">Guided derivative practice</p>
-            <h2 id="practice-heading">Practice</h2>
+            <p className="eyebrow">{t("practiceEyebrow")}</p>
+            <h2 id="practice-heading">{t("practiceHeading")}</h2>
           </div>
         </header>
-        <p className="empty">No practice exercises are available.</p>
+        <p className="empty">{t("practiceNoExercises")}</p>
       </section>
     );
   }
@@ -326,7 +366,9 @@ export function PracticeView() {
         apiError.field !== undefined &&
         exerciseFields.some((field) => field.name === apiError.field)
       ) {
-        setFieldErrors({ [apiError.field]: describeError(apiError) });
+        setFieldErrors({
+          [apiError.field]: describeError(apiError, language),
+        });
       } else {
         setPreviewError(apiError);
       }
@@ -365,7 +407,9 @@ export function PracticeView() {
         apiError.field !== undefined &&
         exerciseFields.some((field) => field.name === apiError.field)
       ) {
-        setFieldErrors({ [apiError.field]: describeError(apiError) });
+        setFieldErrors({
+          [apiError.field]: describeError(apiError, language),
+        });
       }
       setSubmitError(apiError);
     } finally {
@@ -388,37 +432,37 @@ export function PracticeView() {
     <section className="view practice-view" aria-labelledby="practice-heading">
       <header className="view__header practice-hero">
         <div className="practice-hero__content">
-          <p className="eyebrow">Guided derivative practice</p>
-          <h2 id="practice-heading">Practice</h2>
-          <p className="lede">
-            Read the function, enter the requested steps, preview and confirm the
-            interpreted formulas, then check the answer.
-          </p>
+          <p className="eyebrow">{t("practiceEyebrow")}</p>
+          <h2 id="practice-heading">{t("practiceHeading")}</h2>
+          <p className="lede">{t("practiceLede")}</p>
           <dl className="practice-facts">
             <div>
-              <dt>Concept</dt>
+              <dt>{t("practiceFactConcept")}</dt>
               <dd>{exercise.conceptName}</dd>
             </div>
             <div>
-              <dt>Interval</dt>
+              <dt>{t("practiceFactInterval")}</dt>
               <dd>
                 ({formatBound(exercise.interval.lower)},{" "}
                 {formatBound(exercise.interval.upper)})
               </dd>
             </div>
             <div>
-              <dt>Allowed functions</dt>
+              <dt>{t("practiceFactAllowedFunctions")}</dt>
               <dd>
                 {exercise.allowedFunctions.length > 0
                   ? exercise.allowedFunctions.join(", ")
-                  : "None"}
+                  : t("practiceNone")}
               </dd>
             </div>
           </dl>
         </div>
         <div className="practice-hero__aside">
           <span className="badge">
-            Exercise {exerciseIndex + 1} of {catalog.exercises.length}
+            {t("practiceExerciseCount", {
+              current: exerciseIndex + 1,
+              total: catalog.exercises.length,
+            })}
           </span>
           <button
             type="button"
@@ -426,7 +470,7 @@ export function PracticeView() {
             onClick={nextExercise}
             disabled={busy}
           >
-            Next exercise
+            {t("practiceNextExercise")}
           </button>
         </div>
       </header>
@@ -435,7 +479,10 @@ export function PracticeView() {
         <p className="eyebrow">{exercise.conceptName}</p>
         <h3 id="practice-exercise-title">{exercise.title}</h3>
         <p className="lede">{exercise.prompt}</p>
-        <div className="practice-function" aria-label="Exercise function">
+        <div
+          className="practice-function"
+          aria-label={t("practiceExerciseFunction")}
+        >
           <span className="practice-function__label">
             f({exercise.variable}) =
           </span>
@@ -443,7 +490,7 @@ export function PracticeView() {
         </div>
       </article>
 
-      <div className="practice-form" aria-label="Answer draft">
+      <div className="practice-form" aria-label={t("practiceAnswerDraft")}>
         <div className="practice-fields">
           {exerciseFields.map((field) => {
             const errorMessage = visibleFieldErrors[field.name];
@@ -505,7 +552,7 @@ export function PracticeView() {
             onClick={() => void runPreview()}
             disabled={busy}
           >
-            {previewing ? "Previewing…" : "Preview"}
+            {previewing ? t("practicePreviewing") : t("practicePreview")}
           </button>
           <button
             type="button"
@@ -513,7 +560,7 @@ export function PracticeView() {
             onClick={confirmPreview}
             disabled={preview === null || confirmed || busy}
           >
-            Confirm formulas
+            {t("practiceConfirm")}
           </button>
           <button
             type="button"
@@ -521,15 +568,17 @@ export function PracticeView() {
             onClick={() => void submitCurrent()}
             disabled={!confirmed || busy || result !== null}
           >
-            {submitting ? "Checking and saving…" : "Check answer"}
+            {submitting ? t("practiceChecking") : t("practiceCheck")}
           </button>
         </div>
 
         {previewError !== null && (
           <div className="notice notice--error" role="alert">
-            <strong>Could not preview the draft</strong>
-            <p>{describeError(previewError)}</p>
-            <span className="notice__code">Code: {previewError.code}</span>
+            <strong>{t("practicePreviewError")}</strong>
+            <p>{describeError(previewError, language)}</p>
+            <span className="notice__code">
+              {t("codeLabel", { code: previewError.code })}
+            </span>
           </div>
         )}
 
@@ -539,7 +588,7 @@ export function PracticeView() {
             aria-labelledby="practice-preview-heading"
             aria-live="polite"
           >
-            <h3 id="practice-preview-heading">Interpreted formulas</h3>
+            <h3 id="practice-preview-heading">{t("practicePreviewHeading")}</h3>
             <ul className="practice-preview__list">
               {preview.fields.map((previewField) => (
                 <li className="practice-preview__item" key={previewField.field}>
@@ -555,7 +604,7 @@ export function PracticeView() {
             </ul>
             {confirmed && (
               <p className="hint" role="status">
-                Formulas confirmed. Ready to check.
+                {t("practiceConfirmed")}
               </p>
             )}
           </section>
@@ -564,15 +613,17 @@ export function PracticeView() {
         {submitting && (
           <p className="loading-line" role="status" aria-live="polite">
             <span className="spinner" aria-hidden="true" />
-            Checking and saving attempt…
+            {t("practiceCheckingLine")}
           </p>
         )}
 
         {submitError !== null && (
           <div className="notice notice--error" role="alert">
-            <strong>Attempt was not saved</strong>
-            <p>{describeError(submitError)}</p>
-            <span className="notice__code">Code: {submitError.code}</span>
+            <strong>{t("practiceSaveError")}</strong>
+            <p>{describeError(submitError, language)}</p>
+            <span className="notice__code">
+              {t("codeLabel", { code: submitError.code })}
+            </span>
             <div className="practice-actions">
               <button
                 type="button"
@@ -580,7 +631,7 @@ export function PracticeView() {
                 onClick={() => void submitCurrent()}
                 disabled={busy || !confirmed || result !== null}
               >
-                Retry saving attempt
+                {t("practiceRetrySave")}
               </button>
             </div>
           </div>

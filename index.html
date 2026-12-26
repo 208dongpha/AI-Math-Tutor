@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="vi">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -30,6 +30,21 @@
           }
         }
         document.documentElement.dataset.theme = theme;
+      })();
+    </script>
+    <script>
+      // Apply the saved language before the first paint. Vietnamese is default.
+      (function () {
+        var language = "vi";
+        try {
+          var stored = window.localStorage.getItem("ai-math-tutor.language");
+          if (stored === "vi" || stored === "en") {
+            language = stored;
+          }
+        } catch (error) {
+          language = "vi";
+        }
+        document.documentElement.lang = language;
       })();
     </script>
   </head>
