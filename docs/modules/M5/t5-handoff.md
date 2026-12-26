@@ -53,14 +53,15 @@ cargo clippy --locked --workspace --all-targets -- -D warnings     exit 0
 cargo test --locked --workspace                                   exit 0, 201 tests passed; 0 failed
 npm run lint                                                      exit 0
 npm run typecheck                                                 exit 0
-npm test -- --run                                                 exit 0, 104 tests passed in 10 files
+npm test -- --run                                                 exit 0, 105 tests passed in 10 files (Codex independent rerun)
 npm run build                                                     exit 0 (existing Vite chunk-size advisory only)
 ```
 
 Latest logs:
 
-- `D:\DevTools\Logs\M5-t5-riptide-ui-shell-frontend-gates.txt`
-- `D:\DevTools\Logs\M5-t5-riptide-ui-shell-rust-gates.txt`
+- `D:\DevTools\Logs\Codex-M5-riptide-independent-frontend-review.txt` (Codex independent rerun on the exact current tree: lint, typecheck, test and build exit 0; 105 tests passed in 10 files).
+- `D:\DevTools\Logs\M5-t5-riptide-ui-shell-frontend-gates.txt` (earlier DeepSeek checkpoint run: lint, typecheck, test and build exit 0; 104 tests passed in 10 files).
+- `D:\DevTools\Logs\M5-t5-riptide-ui-shell-rust-gates.txt` (DeepSeek Rust gates: fmt, clippy and test exit 0; 201 tests passed).
 
 Focused frontend coverage added/updated for this checkpoint:
 

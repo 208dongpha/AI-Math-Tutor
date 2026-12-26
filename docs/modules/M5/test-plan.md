@@ -11,8 +11,8 @@ Sources: [AI Tutor specification](../../spec/AI_TUTOR_SPEC.md) sections 4-7, 11 
 This plan is written from the specification and approved design, not from the
 implementation. M5 delivers the deterministic tutoring loop and prepared content on top
 of M4. The complete module must work with Ollama disabled; optional LLM phrasing must
-never control correctness, mastery, diagnosis or progression. T1 is implemented first;
-T2-T6 remain planned tasks until their handoffs are delivered.
+never control correctness, mastery, diagnosis or progression. T1-T5 are delivered;
+T6 remains the pending task until its native walkthrough and QA handoff are delivered.
 
 ## 1. Test classification and commands
 
