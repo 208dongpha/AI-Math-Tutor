@@ -602,6 +602,7 @@ export default function App() {
   const [view, setView] = useState<ViewId>("overview");
   const [selectedModel, setSelectedModel] =
     useState<SupportedModel>(DEFAULT_MODEL);
+  const [phraseHints, setPhraseHints] = useState(false);
   const [database, setDatabase] = useState<LoadState<DatabaseHealth>>({
     status: "idle",
   });
@@ -912,7 +913,12 @@ export default function App() {
           )}
 
           {view === "tutor" && (
-            <TutorView onOpenPractice={() => switchView("practice")} />
+            <TutorView
+              selectedModel={selectedModel}
+              phraseHints={phraseHints}
+              onPhraseHintsChange={setPhraseHints}
+              onOpenPractice={() => switchView("practice")}
+            />
           )}
 
           {view === "practice" && <PracticeView />}

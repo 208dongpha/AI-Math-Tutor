@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import {
+  DEFAULT_MODEL,
   continueTutor,
   previewTutorAnswer,
   restartTutorSession,
@@ -8,11 +9,13 @@ import {
   submitTutorAnswer,
   toApiError,
 } from "../api";
+import { formatAuthoredMath } from "../authoredMath";
 import { describeError } from "../messages";
 import type {
   ApiError,
   DecompositionStage,
   TutorAnswers,
+  TutorPhase,
   TutorPreview,
   TutorSessionSnapshot,
   TutorVerdict,
@@ -27,6 +30,9 @@ type LoadState =
 type Feedback = {
   attemptId: number;
   verdict: TutorVerdict;
+  exerciseUnchanged: boolean;
+  previousPhase: TutorPhase;
+  targetField: string | null;
 };
 
 const EMPTY_FIELDS: string[] = [];
@@ -118,13 +124,21 @@ function feedbackText(feedback: Feedback): string {
   }
   if (verdict.status === "incorrect") {
     if (verdict.stage === null) {
-      return "The submitted answer is incorrect. Use the feedback and try again.";
+      return feedback.exerciseUnchanged
+        ? "The submitted answer is incorrect. Use the feedback and try again."
+        : "The previous answer was Incorrect.";
     }
     const stageField = STAGE_FIELDS[verdict.stage];
+    if (!feedback.exerciseUnchanged) {
+      return `The previous answer was Incorrect at stage ${STAGE_LABELS[verdict.stage]}.`;
+    }
     if (stageField === undefined) {
       return `Incorrect at stage ${STAGE_LABELS[verdict.stage]}.`;
     }
     return `Check ${fieldLabel(stageField)}: mismatch at stage ${STAGE_LABELS[verdict.stage]}.`;
+  }
+  if (!feedback.exerciseUnchanged) {
+    return `The previous answer was Unverified: ${verdict.message}`;
   }
   return verdict.field === null
     ? verdict.message
@@ -132,10 +146,16 @@ function feedbackText(feedback: Feedback): string {
 }
 
 export function TutorView({
+  selectedModel = DEFAULT_MODEL,
+  phraseHints = false,
+  onPhraseHintsChange,
   onOpenPractice,
 }: {
+  selectedModel?: string;
+  phraseHints?: boolean;
+  onPhraseHintsChange?: (enabled: boolean) => void;
   onOpenPractice?: () => void;
-}) {
+} = {}) {
   const [loadState, setLoadState] = useState<LoadState>({ status: "loading" });
   const [loadNonce, setLoadNonce] = useState(0);
   const [answers, setAnswers] = useState<TutorAnswers>({});
@@ -325,6 +345,7 @@ export function TutorView({
       return;
     }
     const previousItemId = item.id;
+    const previousPhase = snapshot.phase;
     const submittedFields = fields;
     const submittedAnswers = completeAnswers(submittedFields, answers);
     submittingRef.current = true;
@@ -336,12 +357,15 @@ export function TutorView({
         snapshot.sessionId,
         snapshot.revision,
         submittedAnswers,
+        { phraseHints, model: selectedModel },
       );
-      const sameItem =
-        submission.session.phase !== "complete" &&
+      const unchangedExercise =
+        (submission.session.phase === "present" ||
+          submission.session.phase === "diagnosis") &&
+        submission.session.phase === previousPhase &&
         submission.session.item?.id === previousItemId;
       const keepDraft =
-        submission.verdict.status !== "verified" && sameItem;
+        submission.verdict.status !== "verified" && unchangedExercise;
       if (!keepDraft) {
         setAnswers({});
       }
@@ -349,21 +373,33 @@ export function TutorView({
       setPreview(null);
       setConfirmed(false);
       setPreviewError(null);
-      if (
-        submission.verdict.status === "unverified" &&
-        submission.verdict.field !== null &&
-        submittedFields.includes(submission.verdict.field)
-      ) {
-        setFieldErrors({
-          [submission.verdict.field]: submission.verdict.message,
-        });
-      } else {
-        setFieldErrors({});
+      let nextFieldErrors: Record<string, string> = {};
+      let targetField: string | null = null;
+      if (unchangedExercise) {
+        if (
+          submission.verdict.status === "unverified" &&
+          submission.verdict.field !== null &&
+          submittedFields.includes(submission.verdict.field)
+        ) {
+          nextFieldErrors = {
+            [submission.verdict.field]: submission.verdict.message,
+          };
+          targetField = submission.verdict.field;
+        } else if (
+          submission.verdict.status === "incorrect" &&
+          submission.verdict.stage !== null
+        ) {
+          targetField = STAGE_FIELDS[submission.verdict.stage] ?? null;
+        }
       }
-      focusStepRef.current = false;
+      setFieldErrors(nextFieldErrors);
+      focusStepRef.current = !unchangedExercise;
       setFeedback({
         attemptId: submission.attemptId,
         verdict: submission.verdict,
+        exerciseUnchanged: unchangedExercise,
+        previousPhase,
+        targetField,
       });
       setLoadState({ status: "ready", snapshot: submission.session });
     } catch (error: unknown) {
@@ -416,12 +452,9 @@ export function TutorView({
     RESTARTABLE_CODES.has(loadState.error.code);
 
   const feedbackField =
-    feedback?.verdict.status === "unverified"
-      ? feedback.verdict.field
-      : feedback?.verdict.status === "incorrect" &&
-          feedback.verdict.stage !== null
-        ? (STAGE_FIELDS[feedback.verdict.stage] ?? null)
-        : null;
+    feedback !== null && feedback.exerciseUnchanged
+      ? feedback.targetField
+      : null;
 
   const renderActionError = (title: string) =>
     submitError !== null && (
@@ -558,12 +591,16 @@ export function TutorView({
 
       {snapshot !== null && feedback !== null && (
         <section
-          className={`tutor-feedback tutor-feedback--${feedback.verdict.status}`}
+          className={`tutor-feedback tutor-feedback--${feedback.verdict.status}${feedback.exerciseUnchanged ? "" : " tutor-feedback--previous"}`}
           aria-labelledby="tutor-feedback-heading"
           aria-live="polite"
           aria-atomic="true"
         >
-          <p className="eyebrow">Saved attempt #{feedback.attemptId}</p>
+          <p className="eyebrow">
+            {feedback.exerciseUnchanged
+              ? `Saved attempt #${feedback.attemptId}`
+              : `${feedback.previousPhase === "diagnosis" ? "Previous probe outcome" : "Previous attempt outcome"} · Attempt #${feedback.attemptId}`}
+          </p>
           <h3
             id="tutor-feedback-heading"
             ref={feedbackHeadingRef}
@@ -582,10 +619,16 @@ export function TutorView({
               symbolic proof.
             </p>
           )}
-          {feedback.verdict.status === "unverified" && (
+          {feedback.verdict.status === "unverified" &&
+            feedback.exerciseUnchanged && (
+              <p className="hint">
+                Your draft is still here. Edit the highlighted field and preview
+                again.
+              </p>
+            )}
+          {!feedback.exerciseUnchanged && (
             <p className="hint">
-              Your draft is still here. Edit the highlighted field and preview
-              again.
+              Previous outcome recorded. The new step is ready below.
             </p>
           )}
         </section>
@@ -612,20 +655,31 @@ export function TutorView({
           {snapshot.reteach !== null ? (
             <>
               <h4>{snapshot.reteach.workedExample.title}</h4>
-              <p className="lede">
-                <MathText text={snapshot.reteach.workedExample.prompt} />
-              </p>
+              <div className="lede">
+                <MathText
+                  text={formatAuthoredMath(
+                    snapshot.reteach.workedExample.prompt,
+                  )}
+                />
+              </div>
               <ol className="tutor-reteach__steps">
                 {snapshot.reteach.workedExample.steps.map((step, index) => (
                   <li key={index}>
-                    <MathText text={step} />
+                    <div className="tutor-reteach__step">
+                      <MathText text={formatAuthoredMath(step)} />
+                    </div>
                   </li>
                 ))}
               </ol>
-              <p className="tutor-reteach__answer">
+              <div className="tutor-reteach__answer">
                 <span>Example answer: </span>
-                <MathText text={snapshot.reteach.workedExample.answer} />
-              </p>
+                <MathText
+                  inline
+                  text={formatAuthoredMath(
+                    snapshot.reteach.workedExample.answer,
+                  )}
+                />
+              </div>
             </>
           ) : (
             <p className="notice notice--neutral" role="status">
@@ -706,9 +760,9 @@ export function TutorView({
               >
                 {item.title}
               </h3>
-              <p className="lede">
-                <MathText text={item.prompt} />
-              </p>
+              <div className="lede">
+                <MathText text={formatAuthoredMath(item.prompt)} />
+              </div>
             </article>
 
             {snapshot.hint !== null && (
@@ -725,9 +779,9 @@ export function TutorView({
                     ? "Guiding question"
                     : "Rule reminder"}
                 </h3>
-                <p>
-                  <MathText text={snapshot.hint.text} />
-                </p>
+                <div className="tutor-hint__text">
+                  <MathText text={formatAuthoredMath(snapshot.hint.text)} />
+                </div>
                 <span className="tutor-hint__source">
                   {snapshot.hint.source === "prepared"
                     ? "Prepared offline hint"
@@ -737,6 +791,25 @@ export function TutorView({
             )}
 
             <div className="practice-form tutor-form" aria-label="Answer draft">
+              <div className="tutor-phrasing">
+                <label className="tutor-phrasing__toggle">
+                  <input
+                    type="checkbox"
+                    checked={phraseHints}
+                    onChange={(event) =>
+                      onPhraseHintsChange?.(event.target.checked)
+                    }
+                    disabled={submitting || continuing || restarting}
+                  />
+                  <span>Use local Ollama to phrase hints</span>
+                </label>
+                <p className="hint">
+                  Off by default. Prepared hints work offline with zero model
+                  calls. When enabled, the selected model ({selectedModel}) may
+                  rephrase a hint with a timeout and one retry; unavailable or
+                  unsafe phrasing falls back to authored text.
+                </p>
+              </div>
               <div className="practice-fields tutor-fields">
                 {fields.map((field) => {
                   const errorMessage = fieldErrors[field];

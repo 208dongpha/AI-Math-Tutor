@@ -327,6 +327,7 @@ describe("App shell", () => {
     expect(
       within(sidebar).getByRole("button", { name: "Practice" }),
     ).toBeInTheDocument();
+    await user.selectOptions(within(sidebar).getByLabelText("Model"), "qwen3.5:9b");
     await user.click(
       within(sidebar).getByRole("button", { name: "Tutor" }),
     );
@@ -340,6 +341,13 @@ describe("App shell", () => {
     expect(
       within(sidebar).getByRole("button", { name: "Tutor" }),
     ).toHaveAttribute("aria-current", "page");
+    const phraseToggle = screen.getByRole("checkbox", {
+      name: "Use local Ollama to phrase hints",
+    });
+    expect(phraseToggle).not.toBeChecked();
+    expect(screen.getByText(/selected model \(qwen3\.5:9b\)/)).toBeInTheDocument();
+    await user.click(phraseToggle);
+    expect(phraseToggle).toBeChecked();
 
     await user.click(
       within(sidebar).getByRole("button", { name: "Practice" }),

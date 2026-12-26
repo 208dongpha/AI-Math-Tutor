@@ -18,44 +18,51 @@ const KATEX_OPTIONS = {
  * HTML is KaTeX's own escaped markup, including accessible MathML. Invalid or
  * unsupported formulas fall back to the original literal text.
  */
-export function MathText({ text }: { text: string }) {
+export function MathText({
+  text,
+  inline = false,
+}: {
+  text: string;
+  inline?: boolean;
+}) {
   const segments = splitMathText(text);
 
-  return (
-    <div className="math-text">
-      {segments.map((segment, index) => {
-        if (segment.kind === "text") {
-          return <span key={index}>{segment.value}</span>;
-        }
+  const content = segments.map((segment, index) => {
+    if (segment.kind === "text") {
+      return <span key={index}>{segment.value}</span>;
+    }
 
-        let html: string;
-        try {
-          html = katex.renderToString(segment.value, {
-            ...KATEX_OPTIONS,
-            displayMode: segment.display,
-          });
-        } catch {
-          return <span key={index}>{segment.raw}</span>;
-        }
+    let html: string;
+    try {
+      html = katex.renderToString(segment.value, {
+        ...KATEX_OPTIONS,
+        displayMode: segment.display,
+      });
+    } catch {
+      return <span key={index}>{segment.raw}</span>;
+    }
 
-        if (segment.display) {
-          return (
-            <div
-              key={index}
-              className="math-block"
-              dangerouslySetInnerHTML={{ __html: html }}
-            />
-          );
-        }
+    if (segment.display) {
+      return (
+        <span
+          key={index}
+          className="math-block"
+          dangerouslySetInnerHTML={{ __html: html }}
+        />
+      );
+    }
 
-        return (
-          <span
-            key={index}
-            className="math-inline"
-            dangerouslySetInnerHTML={{ __html: html }}
-          />
-        );
-      })}
-    </div>
-  );
+    return (
+      <span
+        key={index}
+        className="math-inline"
+        dangerouslySetInnerHTML={{ __html: html }}
+      />
+    );
+  });
+
+  if (inline) {
+    return <span className="math-text">{content}</span>;
+  }
+  return <div className="math-text">{content}</div>;
 }

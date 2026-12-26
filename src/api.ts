@@ -72,15 +72,23 @@ export function previewTutorAnswer(
   return invoke<TutorPreview>("preview_tutor_answer", { itemId, answers });
 }
 
+export type TutorHintRequestOptions = {
+  phraseHints?: boolean;
+  model?: string;
+};
+
 export function submitTutorAnswer(
   sessionId: number,
   revision: number,
   answers: TutorAnswers,
+  options: TutorHintRequestOptions = {},
 ): Promise<TutorSubmission> {
   return invoke<TutorSubmission>("submit_tutor_answer", {
     sessionId,
     revision,
     answers,
+    phraseHints: options.phraseHints ?? false,
+    model: options.model ?? DEFAULT_MODEL,
   });
 }
 

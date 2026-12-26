@@ -682,6 +682,7 @@ select:hover {
 }
 
 .math-block {
+  display: block;
   max-width: 100%;
   margin: 10px 0;
   padding-bottom: 2px;
@@ -1176,9 +1177,36 @@ select:hover {
   line-height: 1.55;
 }
 
-.tutor-reteach__steps li {
+.tutor-reteach__steps li,
+.tutor-reteach__step {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.tutor-phrasing {
+  display: grid;
+  gap: 4px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.tutor-phrasing__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.tutor-phrasing__toggle input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+}
+
+.tutor-phrasing .hint {
+  margin-top: 0;
 }
 
 .tutor-reteach__answer {
