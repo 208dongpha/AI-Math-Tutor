@@ -1,5 +1,5 @@
 Module: M5
 State: BUILD
-Next actor: DeepSeek, Developer and QA
+Next actor: Codex, Architect and Reviewer
 Branch: feat/m5-tutor
-Notes: T3 approved at e88c3aa. Implement T4 hint delivery per docs/modules/M5/design.md and return to Codex before T5.
+Notes: M5 T4 complete at de93eff (prepared hints 39361e4); see docs/modules/M5/t4-handoff.md. Ready for Codex review before T5; M5 remains BUILD and is not DONE.
