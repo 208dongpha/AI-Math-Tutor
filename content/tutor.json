@@ -400,7 +400,7 @@
       },
       "hints": {
         "guidingQuestion": "Differentiate 2*x^3 and the constant -5 separately.",
-        "ruleReminder": "The constant multiple rule keeps 2 in front while the power rule reduces x^3; the constant derivative is zero."
+        "ruleReminder": "Keep 2 in front while the power rule lowers the exponent by one; the constant term differentiates to zero."
       },
       "workedExample": {
         "title": "Worked example: derivative of 5*x^4 + 9",
@@ -434,8 +434,8 @@
         ]
       },
       "hints": {
-        "guidingQuestion": "Which basic trigonometric derivative equals cosine?",
-        "ruleReminder": "The derivative of sin(x) with respect to x is cos(x)."
+        "guidingQuestion": "Which basic trigonometric derivative rule applies to sine, and does its sign stay positive?",
+        "ruleReminder": "Use the basic trigonometric derivative sign pattern; sine keeps the positive sign."
       },
       "workedExample": {
         "title": "Worked example: derivative of 2*sin(x)",
@@ -469,8 +469,8 @@
         ]
       },
       "hints": {
-        "guidingQuestion": "Which basic trigonometric derivative changes the sign of sine?",
-        "ruleReminder": "The derivative of cos(x) with respect to x is -sin(x)."
+        "guidingQuestion": "Which basic trigonometric derivative rule applies to cosine, and does its sign flip?",
+        "ruleReminder": "Use the basic trigonometric derivative sign pattern; cosine changes sign when differentiated."
       },
       "workedExample": {
         "title": "Worked example: derivative of -2*cos(x)",
@@ -503,8 +503,8 @@
         ]
       },
       "hints": {
-        "guidingQuestion": "Which function is its own derivative?",
-        "ruleReminder": "The derivative of exp(x) with respect to x is exp(x)."
+        "guidingQuestion": "Which basic differentiation rule applies to the natural exponential, and does an extra factor appear?",
+        "ruleReminder": "Use the basic natural-exponential derivative rule; check whether any extra factor appears when differentiating."
       },
       "workedExample": {
         "title": "Worked example: derivative of 4*exp(x)",
@@ -537,8 +537,8 @@
         ]
       },
       "hints": {
-        "guidingQuestion": "Which power of x appears in the derivative of ln(x)?",
-        "ruleReminder": "For x > 0, the derivative of ln(x) with respect to x is 1/x."
+        "guidingQuestion": "How does the inverse-function derivative rule relate the natural logarithm to the natural exponential?",
+        "ruleReminder": "For positive inputs, apply the inverse-function derivative rule pairing the natural logarithm with the natural exponential."
       },
       "workedExample": {
         "title": "Worked example: derivative of 3*ln(x)",
@@ -607,7 +607,7 @@
       },
       "hints": {
         "guidingQuestion": "Apply the product rule with u = x and v = exp(x).",
-        "ruleReminder": "Product rule: (u*v)' = u'*v + u*v'; the derivative of x is 1 and the derivative of exp(x) is exp(x)."
+        "ruleReminder": "Product rule: (u*v)' = u'*v + u*v'; differentiate each factor using the power and natural-exponential rules."
       },
       "workedExample": {
         "title": "Worked example: derivative of 2*x*exp(x)",
@@ -676,7 +676,7 @@
       },
       "hints": {
         "guidingQuestion": "Use the quotient rule with u = x^2 and v = exp(x).",
-        "ruleReminder": "Quotient rule: (u/v)' = (u'*v - u*v')/v^2; here u' = 2*x and v' = exp(x)."
+        "ruleReminder": "Quotient rule: (u/v)' = (u'*v - u*v')/v^2; differentiate numerator and denominator separately using the power and natural-exponential rules."
       },
       "workedExample": {
         "title": "Worked example: derivative of x/exp(x)",
