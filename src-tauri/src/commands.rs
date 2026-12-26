@@ -12,16 +12,18 @@ use serde::Serialize;
 use tauri::State;
 use tutor_core::{
     CatalogError, ConfigError, DEFAULT_MODEL, Database, DatabaseHealth, DbError, GenerationResult,
-    LlmError, OllamaClient, OllamaStatus, PracticeAnswers, PracticeError, PracticeExercise,
-    PracticePreview, PracticeSubmission, TutorAnswers, TutorContentError, TutorPreview,
-    TutorPreviewError, TutorSessionError, TutorSessionSnapshot, TutorSubmission, built_in_catalog,
-    built_in_tutor_catalog, continue_tutor as continue_tutor_core, ollama_status,
+    HintDeliveryOptions, LlmClient, LlmError, OllamaClient, OllamaStatus, PracticeAnswers,
+    PracticeError, PracticeExercise, PracticePreview, PracticeSubmission, TutorAnswers,
+    TutorCatalog, TutorContentError, TutorPreview, TutorPreviewError, TutorSessionError,
+    TutorSessionSnapshot, TutorSubmission, built_in_catalog, built_in_tutor_catalog,
+    continue_tutor as continue_tutor_core, is_supported_model, ollama_status,
     preview_practice_answer as preview_practice_answer_core,
     preview_tutor_answer as preview_tutor_answer_core, resolve_database_path_from_env,
     restart_tutor_session as restart_tutor_session_core, run_diagnostic,
     start_or_resume_tutor as start_or_resume_tutor_core,
     submit_practice_answer as submit_practice_answer_core,
     submit_tutor_answer as submit_tutor_answer_core,
+    submit_tutor_answer_with_hints as submit_tutor_answer_with_hints_core,
 };
 
 /// JSON error returned to the webview.
@@ -60,7 +62,7 @@ impl ApiError {
 /// Managed desktop state.
 pub struct AppState {
     db_path: Arc<Result<PathBuf, ConfigError>>,
-    database: Arc<Mutex<Option<Database>>>,
+    database: Arc<Mutex<Option<Arc<Database>>>>,
     llm: Arc<Result<OllamaClient, LlmError>>,
     diagnostic_busy: Arc<AtomicBool>,
     practice_busy: Arc<AtomicBool>,
@@ -189,27 +191,60 @@ pub async fn restart_tutor_session(
         .map_err(|_| ApiError::new("DB_OPEN_FAILED", "the tutor restart task did not complete"))?
 }
 
-/// Grades and commits one tutor answer draft using prepared offline hints.
+/// Grades and commits one tutor answer draft.
+///
+/// Prepared hints are used with zero model calls unless the caller opts in to
+/// local phrasing with a supported model. Optional phrasing uses the existing
+/// bounded T4 path outside DB transactions and falls back safely on failure.
 #[tauri::command]
 pub async fn submit_tutor_answer(
     session_id: i64,
     revision: u64,
     answers: TutorAnswers,
+    phrase_hints: Option<bool>,
+    model: Option<String>,
     state: State<'_, AppState>,
 ) -> Result<TutorSubmission, ApiError> {
+    let options = hint_delivery_options(phrase_hints, model)?;
+    if !options.enabled {
+        let path = Arc::clone(&state.db_path);
+        let slot = Arc::clone(&state.database);
+
+        return tauri::async_runtime::spawn_blocking(move || {
+            submit_tutor_answer_task(&path, &slot, session_id, revision, &answers)
+        })
+        .await
+        .map_err(|_| {
+            ApiError::new(
+                "DB_OPEN_FAILED",
+                "the tutor submission task did not complete",
+            )
+        })?;
+    }
+
+    let catalog = built_in_tutor_catalog().map_err(map_tutor_content)?;
     let path = Arc::clone(&state.db_path);
     let slot = Arc::clone(&state.database);
-
-    tauri::async_runtime::spawn_blocking(move || {
-        submit_tutor_answer_task(&path, &slot, session_id, revision, &answers)
-    })
+    let llm = Arc::clone(&state.llm);
+    let database = tauri::async_runtime::spawn_blocking(move || database_handle(&path, &slot))
+        .await
+        .map_err(|_| {
+            ApiError::new("DB_OPEN_FAILED", "the tutor session task did not complete")
+        })??;
+    let client = llm
+        .as_ref()
+        .as_ref()
+        .map_err(|error| map_llm(error.clone()))?;
+    submit_tutor_answer_with_phrasing(
+        database.as_ref(),
+        &catalog,
+        session_id,
+        revision,
+        &answers,
+        &options,
+        Some(client),
+    )
     .await
-    .map_err(|_| {
-        ApiError::new(
-            "DB_OPEN_FAILED",
-            "the tutor submission task did not complete",
-        )
-    })?
 }
 
 /// Continues from Reteach into normal selection using the current revision.
@@ -229,27 +264,71 @@ pub async fn continue_tutor(
     .map_err(|_| ApiError::new("DB_OPEN_FAILED", "the tutor continue task did not complete"))?
 }
 
-fn with_database<T>(
+fn hint_delivery_options(
+    phrase_hints: Option<bool>,
+    model: Option<String>,
+) -> Result<HintDeliveryOptions, ApiError> {
+    if !phrase_hints.unwrap_or(false) {
+        return Ok(HintDeliveryOptions::default());
+    }
+    let model = model.unwrap_or_default();
+    if !is_supported_model(&model) {
+        return Err(ApiError::new(
+            "INVALID_INPUT",
+            "unsupported tutor hint model",
+        ));
+    }
+    Ok(HintDeliveryOptions {
+        enabled: true,
+        model,
+    })
+}
+
+async fn submit_tutor_answer_with_phrasing<C: LlmClient + ?Sized>(
+    database: &Database,
+    catalog: &TutorCatalog,
+    session_id: i64,
+    revision: u64,
+    answers: &TutorAnswers,
+    options: &HintDeliveryOptions,
+    client: Option<&C>,
+) -> Result<TutorSubmission, ApiError> {
+    submit_tutor_answer_with_hints_core(
+        database, catalog, session_id, revision, answers, options, client,
+    )
+    .await
+    .map_err(map_tutor_session)
+}
+
+fn database_handle(
     path: &Result<PathBuf, ConfigError>,
-    slot: &Mutex<Option<Database>>,
-    action: impl FnOnce(&Database) -> Result<T, ApiError>,
-) -> Result<T, ApiError> {
+    slot: &Mutex<Option<Arc<Database>>>,
+) -> Result<Arc<Database>, ApiError> {
     let path = path.as_ref().map_err(map_config)?;
     let mut guard = slot
         .lock()
         .map_err(|_| ApiError::new("DB_OPEN_FAILED", "the database lock is poisoned"))?;
     if guard.is_none() {
-        *guard = Some(Database::open(path).map_err(map_db)?);
+        *guard = Some(Arc::new(Database::open(path).map_err(map_db)?));
     }
-    let database = guard
+    guard
         .as_ref()
-        .ok_or_else(|| ApiError::new("DB_OPEN_FAILED", "the database is unavailable"))?;
-    action(database)
+        .cloned()
+        .ok_or_else(|| ApiError::new("DB_OPEN_FAILED", "the database is unavailable"))
+}
+
+fn with_database<T>(
+    path: &Result<PathBuf, ConfigError>,
+    slot: &Mutex<Option<Arc<Database>>>,
+    action: impl FnOnce(&Database) -> Result<T, ApiError>,
+) -> Result<T, ApiError> {
+    let database = database_handle(path, slot)?;
+    action(database.as_ref())
 }
 
 fn start_or_resume_tutor_task(
     path: &Result<PathBuf, ConfigError>,
-    slot: &Mutex<Option<Database>>,
+    slot: &Mutex<Option<Arc<Database>>>,
 ) -> Result<TutorSessionSnapshot, ApiError> {
     let catalog = built_in_tutor_catalog().map_err(map_tutor_content)?;
     with_database(path, slot, |database| {
@@ -259,7 +338,7 @@ fn start_or_resume_tutor_task(
 
 fn restart_tutor_session_task(
     path: &Result<PathBuf, ConfigError>,
-    slot: &Mutex<Option<Database>>,
+    slot: &Mutex<Option<Arc<Database>>>,
 ) -> Result<TutorSessionSnapshot, ApiError> {
     let catalog = built_in_tutor_catalog().map_err(map_tutor_content)?;
     with_database(path, slot, |database| {
@@ -269,7 +348,7 @@ fn restart_tutor_session_task(
 
 fn submit_tutor_answer_task(
     path: &Result<PathBuf, ConfigError>,
-    slot: &Mutex<Option<Database>>,
+    slot: &Mutex<Option<Arc<Database>>>,
     session_id: i64,
     revision: u64,
     answers: &TutorAnswers,
@@ -283,7 +362,7 @@ fn submit_tutor_answer_task(
 
 fn continue_tutor_task(
     path: &Result<PathBuf, ConfigError>,
-    slot: &Mutex<Option<Database>>,
+    slot: &Mutex<Option<Arc<Database>>>,
     session_id: i64,
     revision: u64,
 ) -> Result<TutorSessionSnapshot, ApiError> {
@@ -312,7 +391,7 @@ fn map_tutor_session(error: TutorSessionError) -> ApiError {
 
 fn database_health(
     path: &Result<PathBuf, ConfigError>,
-    slot: &Mutex<Option<Database>>,
+    slot: &Mutex<Option<Arc<Database>>>,
 ) -> Result<DatabaseHealth, ApiError> {
     let path = path.as_ref().map_err(map_config)?;
     let mut guard = slot
@@ -320,7 +399,7 @@ fn database_health(
         .map_err(|_| ApiError::new("DB_OPEN_FAILED", "the database lock is poisoned"))?;
 
     if guard.is_none() {
-        *guard = Some(Database::open(path).map_err(map_db)?);
+        *guard = Some(Arc::new(Database::open(path).map_err(map_db)?));
     }
 
     guard
@@ -339,7 +418,7 @@ fn llm_client(state: &AppState) -> Result<&OllamaClient, ApiError> {
 
 fn submit_practice(
     path: &Result<PathBuf, ConfigError>,
-    slot: &Mutex<Option<Database>>,
+    slot: &Mutex<Option<Arc<Database>>>,
     catalog: &tutor_core::ExerciseCatalog,
     exercise_id: &str,
     answers: &PracticeAnswers,
@@ -349,12 +428,13 @@ fn submit_practice(
         .lock()
         .map_err(|_| ApiError::new("DB_OPEN_FAILED", "the database lock is poisoned"))?;
     if guard.is_none() {
-        *guard = Some(Database::open(path).map_err(map_db)?);
+        *guard = Some(Arc::new(Database::open(path).map_err(map_db)?));
     }
     let database = guard
         .as_ref()
         .ok_or_else(|| ApiError::new("DB_OPEN_FAILED", "the database is unavailable"))?;
-    submit_practice_answer_core(database, catalog, exercise_id, answers).map_err(map_practice)
+    submit_practice_answer_core(database.as_ref(), catalog, exercise_id, answers)
+        .map_err(map_practice)
 }
 
 fn map_config(error: &ConfigError) -> ApiError {
@@ -437,6 +517,7 @@ impl Drop for PracticeSubmissionGuard {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::AtomicUsize;
     use tutor_core::SCHEMA_VERSION;
 
     fn temporary_database_path() -> (tempfile::TempDir, PathBuf) {
@@ -723,7 +804,7 @@ mod tests {
         );
     }
 
-    fn tutor_table_count(slot: &Mutex<Option<Database>>, table: &str) -> i64 {
+    fn tutor_table_count(slot: &Mutex<Option<Arc<Database>>>, table: &str) -> i64 {
         slot.lock()
             .expect("database lock")
             .as_ref()
@@ -1141,5 +1222,202 @@ mod tests {
                 .expect("resume restarted mismatch session"),
             restarted_mismatch
         );
+    }
+
+    struct FakeHintClient {
+        response: Result<String, LlmError>,
+        calls: AtomicUsize,
+    }
+
+    impl FakeHintClient {
+        fn raw(response: &str) -> Self {
+            Self {
+                response: Ok(response.to_string()),
+                calls: AtomicUsize::new(0),
+            }
+        }
+
+        fn calls(&self) -> usize {
+            self.calls.load(Ordering::SeqCst)
+        }
+    }
+
+    impl LlmClient for FakeHintClient {
+        async fn available_models(&self) -> Result<Vec<tutor_core::ModelInfo>, LlmError> {
+            Ok(Vec::new())
+        }
+
+        fn generate(
+            &self,
+            _request: tutor_core::GenerationRequest,
+        ) -> impl std::future::Future<Output = Result<GenerationResult, LlmError>> + Send {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            let response = self.response.clone();
+            async move {
+                response.map(|text| GenerationResult {
+                    text,
+                    metrics: tutor_core::GenerationMetrics {
+                        output_tokens: Some(10),
+                        generation_duration_ns: Some(1_000_000_000),
+                        tokens_per_second: Some(10.0),
+                        first_text_ms: 1,
+                        total_ms: 10,
+                        attempts: 1,
+                    },
+                })
+            }
+        }
+    }
+
+    fn attempt_count(database: &Database) -> i64 {
+        database
+            .with_connection(|connection| {
+                connection.query_row("SELECT count(*) FROM attempts", [], |row| row.get(0))
+            })
+            .expect("attempt count")
+    }
+
+    #[test]
+    fn tutor_optional_phrasing_defaults_off_and_validates_model() {
+        let default = hint_delivery_options(None, None).expect("default options");
+        assert!(!default.enabled);
+        assert_eq!(default.model, tutor_core::DEFAULT_MODEL);
+
+        let explicitly_off =
+            hint_delivery_options(Some(false), Some("qwen3.5:9b".to_string())).expect("off");
+        assert!(!explicitly_off.enabled);
+
+        let enabled = hint_delivery_options(Some(true), Some("qwen3.5:9b".to_string()))
+            .expect("enabled supported model");
+        assert!(enabled.enabled);
+        assert_eq!(enabled.model, "qwen3.5:9b");
+
+        let unsupported = hint_delivery_options(Some(true), Some("bad-model".to_string()))
+            .expect_err("unsupported model");
+        assert_eq!(unsupported.code, "INVALID_INPUT");
+        let missing = hint_delivery_options(Some(true), None).expect_err("missing model");
+        assert_eq!(missing.code, "INVALID_INPUT");
+    }
+
+    #[test]
+    fn tutor_optional_phrasing_covers_disabled_enabled_fallback_and_stale() {
+        let catalog = built_in_tutor_catalog().expect("tutor catalog");
+        let item = catalog.get("algebra-expand-square").expect("algebra item");
+        let wrong = tutor_answer("x^2 + 2*x + 4");
+        let valid_text = "How do you expand (a + b)^2 without omitting the middle term?";
+        let valid_response = serde_json::json!({ "text": valid_text }).to_string();
+
+        // Disabled: deterministic client is never called and prepared hints remain.
+        let (_disabled_directory, disabled_path) = temporary_database_path();
+        let disabled_db = Database::open(&disabled_path).expect("disabled database");
+        let disabled_start =
+            tutor_core::start_or_resume_tutor(&disabled_db, &catalog).expect("disabled start");
+        let disabled_fake = FakeHintClient::raw(&valid_response);
+        let disabled_options = hint_delivery_options(None, None).expect("disabled options");
+        let disabled_submission =
+            tauri::async_runtime::block_on(submit_tutor_answer_with_phrasing(
+                &disabled_db,
+                &catalog,
+                disabled_start.session_id,
+                disabled_start.revision,
+                &wrong,
+                &disabled_options,
+                Some(&disabled_fake),
+            ))
+            .expect("disabled submission");
+        assert_eq!(disabled_fake.calls(), 0);
+        assert_eq!(attempt_count(&disabled_db), 1);
+        let disabled_hint = disabled_submission
+            .session
+            .hint
+            .as_ref()
+            .expect("prepared hint");
+        assert_eq!(disabled_hint.text, item.hints.guiding_question);
+        assert_eq!(
+            serde_json::to_value(disabled_hint).expect("hint json")["source"],
+            "prepared"
+        );
+
+        // Enabled: one call, one committed attempt, accepted phrasing returned.
+        let (_enabled_directory, enabled_path) = temporary_database_path();
+        let enabled_db = Database::open(&enabled_path).expect("enabled database");
+        let enabled_start =
+            tutor_core::start_or_resume_tutor(&enabled_db, &catalog).expect("enabled start");
+        let enabled_fake = FakeHintClient::raw(&valid_response);
+        let enabled_options = hint_delivery_options(Some(true), Some("qwen3.5:4b".to_string()))
+            .expect("enabled options");
+        let enabled_submission = tauri::async_runtime::block_on(submit_tutor_answer_with_phrasing(
+            &enabled_db,
+            &catalog,
+            enabled_start.session_id,
+            enabled_start.revision,
+            &wrong,
+            &enabled_options,
+            Some(&enabled_fake),
+        ))
+        .expect("enabled submission");
+        assert_eq!(enabled_fake.calls(), 1);
+        assert_eq!(attempt_count(&enabled_db), 1);
+        let enabled_hint = enabled_submission
+            .session
+            .hint
+            .as_ref()
+            .expect("phrased hint");
+        assert_eq!(enabled_hint.text, valid_text);
+        assert_eq!(
+            serde_json::to_value(enabled_hint).expect("hint json")["source"],
+            "ollama"
+        );
+
+        // Enabled but invalid/unsafe output: one call and prepared fallback.
+        let (_fallback_directory, fallback_path) = temporary_database_path();
+        let fallback_db = Database::open(&fallback_path).expect("fallback database");
+        let fallback_start =
+            tutor_core::start_or_resume_tutor(&fallback_db, &catalog).expect("fallback start");
+        let fallback_fake =
+            FakeHintClient::raw(r#"{"text":"The simplified result is x^2 + 4*x + 4."}"#);
+        let fallback_submission =
+            tauri::async_runtime::block_on(submit_tutor_answer_with_phrasing(
+                &fallback_db,
+                &catalog,
+                fallback_start.session_id,
+                fallback_start.revision,
+                &wrong,
+                &enabled_options,
+                Some(&fallback_fake),
+            ))
+            .expect("fallback submission");
+        assert_eq!(fallback_fake.calls(), 1);
+        assert_eq!(attempt_count(&fallback_db), 1);
+        let fallback_hint = fallback_submission
+            .session
+            .hint
+            .as_ref()
+            .expect("fallback hint");
+        assert_eq!(fallback_hint.text, item.hints.guiding_question);
+        assert_eq!(
+            serde_json::to_value(fallback_hint).expect("hint json")["source"],
+            "prepared"
+        );
+
+        // Stale revision: rejected before any attempt or model call.
+        let (_stale_directory, stale_path) = temporary_database_path();
+        let stale_db = Database::open(&stale_path).expect("stale database");
+        let stale_start =
+            tutor_core::start_or_resume_tutor(&stale_db, &catalog).expect("stale start");
+        let stale_fake = FakeHintClient::raw(&valid_response);
+        let stale = tauri::async_runtime::block_on(submit_tutor_answer_with_phrasing(
+            &stale_db,
+            &catalog,
+            stale_start.session_id,
+            stale_start.revision + 99,
+            &wrong,
+            &enabled_options,
+            Some(&stale_fake),
+        ))
+        .expect_err("stale submission");
+        assert_eq!(stale.code, "TUTOR_STALE_REVISION");
+        assert_eq!(stale_fake.calls(), 0);
+        assert_eq!(attempt_count(&stale_db), 0);
     }
 }
