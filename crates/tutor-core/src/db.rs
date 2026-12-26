@@ -13,7 +13,7 @@ use serde::Serialize;
 use crate::error::DbError;
 
 /// Current schema version stored in `PRAGMA user_version`.
-pub const SCHEMA_VERSION: u32 = 2;
+pub const SCHEMA_VERSION: u32 = 3;
 
 /// Bounded default wait for a locked database.
 pub const DEFAULT_BUSY_TIMEOUT: Duration = Duration::from_millis(5000);
@@ -92,6 +92,14 @@ ALTER TABLE sessions ADD COLUMN probe_records TEXT NOT NULL DEFAULT '[]';
 ALTER TABLE sessions ADD COLUMN active_probe TEXT;
 ALTER TABLE sessions ADD COLUMN revision INTEGER NOT NULL DEFAULT 0 CHECK (revision >= 0);
 ALTER TABLE sessions ADD COLUMN content_version INTEGER NOT NULL DEFAULT 0 CHECK (content_version >= 0);
+"#;
+
+/// Additive v2 -> v3 migration for committed Reteach terminal decisions.
+///
+/// The nullable JSON column stores `{conceptId, uncertainty}` once a Gap or
+/// Inconclusive decision is committed, independent of later mastery changes.
+const MIGRATION_V2_TO_V3: &str = r#"
+ALTER TABLE sessions ADD COLUMN reteach_decision TEXT;
 "#;
 
 /// Connection options.
@@ -264,6 +272,11 @@ fn migrate(connection: &mut Connection, from_version: i64) -> Result<(), DbError
             .execute_batch(MIGRATION_V1_TO_V2)
             .map_err(map_rusqlite_error)?;
     }
+    if from_version <= 2 {
+        transaction
+            .execute_batch(MIGRATION_V2_TO_V3)
+            .map_err(map_rusqlite_error)?;
+    }
     transaction
         .pragma_update(None, "user_version", i64::from(SCHEMA_VERSION))
         .map_err(map_rusqlite_error)?;
@@ -419,11 +432,16 @@ mod tests {
 
         let database = Database::open(&path).expect("migrate v1 database");
         let health = database.health().expect("migrated health");
-        assert_eq!(SCHEMA_VERSION, 2);
-        assert_eq!(health.schema_version, 2);
+        assert_eq!(SCHEMA_VERSION, 3);
+        assert_eq!(health.schema_version, 3);
+        let columns = column_names(&database, "sessions");
         assert!(
-            column_names(&database, "sessions").contains(&"revision".to_string()),
+            columns.contains(&"revision".to_string()),
             "migration must add tutor session columns"
+        );
+        assert!(
+            columns.contains(&"reteach_decision".to_string()),
+            "migration must add persisted Reteach decision"
         );
 
         let session = database
@@ -431,7 +449,7 @@ mod tests {
                 connection.query_row(
                     "SELECT state, concept_id, wrong_count, probe_count, updated_at, \
                             item_id, hint_level, item_rotation, hypotheses, probe_records, \
-                            active_probe, revision, content_version \
+                            active_probe, revision, content_version, reteach_decision \
                      FROM sessions WHERE id = 4",
                     [],
                     |row| {
@@ -449,6 +467,7 @@ mod tests {
                             row.get::<_, Option<String>>(10)?,
                             row.get::<_, i64>(11)?,
                             row.get::<_, i64>(12)?,
+                            row.get::<_, Option<String>>(13)?,
                         ))
                     },
                 )
@@ -466,6 +485,7 @@ mod tests {
         assert_eq!(session.10, None);
         assert_eq!(session.11, 0);
         assert_eq!(session.12, 0);
+        assert_eq!(session.13, None);
 
         let history = database
             .with_connection(|connection| {
@@ -518,6 +538,109 @@ mod tests {
         assert_eq!(probability, 0.7);
         assert_eq!(posterior, 0.7);
         assert_eq!(chunk_text, "saved text");
+    }
+
+    #[test]
+    fn migrates_v2_schema_additively_and_preserves_tutor_session_rows() {
+        let (_directory, path) = temporary_database();
+        {
+            let raw = Connection::open(&path).expect("raw v2 connection");
+            raw.execute_batch(SCHEMA_V1).expect("create v1 schema");
+            raw.execute_batch(MIGRATION_V1_TO_V2)
+                .expect("apply v2 schema");
+            raw.pragma_update(None, "user_version", 2)
+                .expect("set v2 user_version");
+            raw.execute_batch(
+                r#"
+                INSERT INTO attempts
+                    (id, concept_id, exercise, answer, verdict, evidence, hint_level, error_ids, created_at)
+                VALUES
+                    (1, 'product-rule', '{"id":"product-x-sin-x"}', '{"result":"cos(x)"}',
+                     'Incorrect', '{"status":"incorrect"}', 2, '["E2"]', '2026-12-26T00:00:00.000Z');
+                INSERT INTO mastery (concept_id, probability, updated_at)
+                VALUES ('product-rule', 0.12, '2026-12-26T00:00:00.000Z');
+                INSERT INTO mastery_events
+                    (id, attempt_id, concept_id, prior, posterior, param_version)
+                VALUES (1, 1, 'product-rule', 0.3, 0.12, 'bkt-v1');
+                INSERT INTO sessions
+                    (id, state, concept_id, wrong_count, probe_count, updated_at, item_id,
+                     hint_level, item_rotation, hypotheses, probe_records, active_probe,
+                     revision, content_version)
+                VALUES
+                    (9, 'reteach', 'product-rule', 0, 2, '2026-12-26T00:00:00.000Z', NULL,
+                     0, 'product-x-sin-x', '[{"errorId":"E2","conceptId":"product-rule"}]',
+                     '[{"conceptId":"product-rule","outcome":"incorrect"},{"conceptId":"product-rule","outcome":"incorrect"}]',
+                     NULL, 6, 1);
+                "#,
+            )
+            .expect("seed v2 tutor session history");
+        }
+
+        let database = Database::open(&path).expect("migrate v2 database");
+        let health = database.health().expect("migrated health");
+        assert_eq!(health.schema_version, SCHEMA_VERSION);
+        assert_eq!(SCHEMA_VERSION, 3);
+        assert!(
+            column_names(&database, "sessions").contains(&"reteach_decision".to_string()),
+            "migration must add persisted Reteach decision"
+        );
+        let row = database
+            .with_connection(|connection| {
+                connection.query_row(
+                    "SELECT state, concept_id, item_id, item_rotation, hypotheses, \
+                            probe_records, probe_count, revision, content_version, \
+                            reteach_decision \
+                     FROM sessions WHERE id = 9",
+                    [],
+                    |row| {
+                        Ok((
+                            row.get::<_, String>(0)?,
+                            row.get::<_, Option<String>>(1)?,
+                            row.get::<_, Option<String>>(2)?,
+                            row.get::<_, Option<String>>(3)?,
+                            row.get::<_, String>(4)?,
+                            row.get::<_, String>(5)?,
+                            row.get::<_, i64>(6)?,
+                            row.get::<_, i64>(7)?,
+                            row.get::<_, i64>(8)?,
+                            row.get::<_, Option<String>>(9)?,
+                        ))
+                    },
+                )
+            })
+            .expect("preserved v2 session row");
+        assert_eq!(row.0, "reteach");
+        assert_eq!(row.1.as_deref(), Some("product-rule"));
+        assert_eq!(row.2, None);
+        assert_eq!(row.3.as_deref(), Some("product-x-sin-x"));
+        assert_eq!(row.4, r#"[{"errorId":"E2","conceptId":"product-rule"}]"#);
+        assert_eq!(
+            row.5,
+            r#"[{"conceptId":"product-rule","outcome":"incorrect"},{"conceptId":"product-rule","outcome":"incorrect"}]"#
+        );
+        assert_eq!((row.6, row.7, row.8), (2, 6, 1));
+        assert_eq!(
+            row.9, None,
+            "legacy rows preserve null decision without invention"
+        );
+        let history_counts = database
+            .with_connection(|connection| {
+                connection.query_row(
+                    "SELECT (SELECT count(*) FROM attempts), \
+                            (SELECT count(*) FROM mastery), \
+                            (SELECT count(*) FROM mastery_events)",
+                    [],
+                    |row| {
+                        Ok((
+                            row.get::<_, i64>(0)?,
+                            row.get::<_, i64>(1)?,
+                            row.get::<_, i64>(2)?,
+                        ))
+                    },
+                )
+            })
+            .expect("preserved v2 history counts");
+        assert_eq!(history_counts, (1, 1, 1));
     }
 
     #[test]
@@ -593,6 +716,7 @@ mod tests {
                     "active_probe",
                     "revision",
                     "content_version",
+                    "reteach_decision",
                 ],
             ),
             ("documents", &["id", "name", "hash"]),
