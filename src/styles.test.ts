@@ -121,7 +121,70 @@ describe("cardless content layout", () => {
     expect(reduced).toMatch(/transition-delay:\s*0s\s*!important/);
   });
 
-  it("keeps Tutor reading surfaces free of starfield and stacks fields narrowly", () => {
+  it("styles the Riptide chat-first conversation and future-RAG composer", () => {
+    expect(declarationsFor(".chat-view")).toMatch(
+      /grid-template-rows:\s*auto minmax\(0, 1fr\) auto/,
+    );
+    expect(declarationsFor(".chat-conversation")).toMatch(/overflow:\s*auto/);
+    expect(declarationsFor(".chat-composer")).toMatch(
+      /border:\s*1px solid var\(--border\)/,
+    );
+    expect(declarationsFor(".chat-message--user")).toMatch(
+      /justify-self:\s*end/,
+    );
+    expect(declarationsFor(".chat-message--user")).toMatch(
+      /background-image:\s*var\(--gradient-riptide-sidebar\)/,
+    );
+    expect(css).toMatch(/@keyframes chat-enter/);
+    expect(css).not.toMatch(
+      /\.chat-(conversation|composer)\s*\{[^}]*background-image/s,
+    );
+    const narrow = mediaBlock("(max-width: 720px)");
+    expect(narrow).toMatch(/\.chat-message\s*\{[^}]*max-width:\s*92%/s);
+    expect(narrow).toMatch(
+      /\.chat-composer__footer\s*\{[^}]*flex-direction:\s*column/s,
+    );
+  });
+
+  it("collapses the desktop sidebar into an icon rail while preserving the mobile drawer", () => {
+    const desktop = mediaBlock("(min-width: 721px)");
+    expect(desktop).toMatch(
+      /\.app\[data-sidebar-collapsed="true"\] \.app__body\s*\{[^}]*grid-template-columns:\s*72px minmax\(0, 1fr\) 280px/s,
+    );
+    expect(desktop).toMatch(
+      /\.app\[data-sidebar-collapsed="true"\] \.nav-button span\s*\{[^}]*display:\s*none/s,
+    );
+    expect(desktop).toMatch(
+      /\.app\[data-sidebar-collapsed="true"\] \.sidebar__label[\s\S]*?position:\s*absolute/s,
+    );
+    expect(desktop).toMatch(
+      /\.app\[data-sidebar-collapsed="true"\] \.nav-button\s*\{[^}]*justify-content:\s*center/s,
+    );
+    expect(mediaBlock("(max-width: 960px)")).toMatch(
+      /\.app\[data-sidebar-collapsed="true"\] \.app__body\s*\{[^}]*grid-template-columns:\s*72px minmax\(0, 1fr\)/s,
+    );
+    const narrow = mediaBlock("(max-width: 720px)");
+    expect(narrow).toMatch(
+      /\.app\[data-sidebar-collapsed="true"\] \.app__body\s*\{[^}]*grid-template-columns:\s*48px minmax\(0, 1fr\)/s,
+    );
+    expect(narrow).toMatch(/\.sidebar__toggle\s*\{[^}]*display:\s*none/s);
+    expect(narrow).toMatch(
+      /\.sidebar\s*\{[^}]*transform:\s*translateX\(calc\(-100% - 48px\)\)/s,
+    );
+  });
+
+  it("keeps collapse and chat motion restrained and honors reduced motion", () => {
+    expect(declarationsFor(".sidebar__toggle")).toMatch(/transition:/);
+    expect(css).toMatch(
+      /grid-template-columns 200ms cubic-bezier\(0\.22, 1, 0\.36, 1\)/,
+    );
+    expect(css).toMatch(/animation:\s*chat-enter 180ms/);
+    const reduced = mediaBlock("(prefers-reduced-motion: reduce)");
+    expect(reduced).toMatch(/animation-duration:\s*0\.01ms\s*!important/);
+    expect(reduced).toMatch(/transition-duration:\s*0\.01ms\s*!important/);
+  });
+
+  it("keeps Tutor reading surfaces free of gradients and stacks fields narrowly", () => {
     expect(css).toMatch(/\.tutor-view\s*\{[^}]*max-width:\s*900px/s);
     expect(css).not.toMatch(
       /\.tutor-(form|preview|result|exercise|hint|feedback|reteach|complete)[^{]*\{[^}]*background-image/s,

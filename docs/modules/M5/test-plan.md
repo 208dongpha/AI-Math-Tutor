@@ -11,8 +11,8 @@ Sources: [AI Tutor specification](../../spec/AI_TUTOR_SPEC.md) sections 4-7, 11 
 This plan is written from the specification and approved design, not from the
 implementation. M5 delivers the deterministic tutoring loop and prepared content on top
 of M4. The complete module must work with Ollama disabled; optional LLM phrasing must
-never control correctness, mastery, diagnosis or progression. T1 is implemented first;
-T2-T6 remain planned tasks until their handoffs are delivered.
+never control correctness, mastery, diagnosis or progression. T1-T5 are delivered;
+T6 remains the pending task until its native walkthrough and QA handoff are delivered.
 
 ## 1. Test classification and commands
 
@@ -20,7 +20,7 @@ T2-T6 remain planned tasks until their handoffs are delivered.
 | --- | --- | --- | --- |
 | Deterministic `tutor-core` unit/integration tests | T1 tutor content validation, coverage, targets/domains, hints/worked examples, deterministic selection, M2/M4 grading; later T2-T4 session/hints/diagnosis | None; temporary databases/fake LLM only | Mandatory |
 | Tauri boundary tests | T5 commands, snapshot payload boundaries, no hidden targets/templates/future hints, Practice command regression | Temporary local SQLite file | Mandatory from T5 |
-| Frontend Vitest tests | T5 Tutor UI, KaTeX preview/confirmation, field errors, keyboard/focus, responsive Dusk UI, preserved Practice UI | jsdom/mocked invoke | Mandatory from T5 |
+| Frontend Vitest tests | T5 Tutor UI, KaTeX preview/confirmation, field errors, keyboard/focus, responsive Riptide UI, chat-first bilingual shell and collapse, preserved Practice UI | jsdom/mocked invoke | Mandatory from T5 |
 | Workspace quality gates | Rust fmt/clippy/tests, frontend lint/typecheck/build/tests | No live model | Mandatory before every push |
 | Native Windows walkthrough | T6 complete session with Ollama stopped, restart, both hints, diagnosis, reteaching and next item, DB evidence | Windows 11 + WebView2; temporary QA DB; Ollama stopped | Mandatory for T6 |
 | Static boundary review | Business logic in `tutor-core`; no Tauri/UI business rules; no runtime `unwrap()`/`expect()`; hidden content not in serialized snapshots | None | Mandatory each task |
@@ -154,10 +154,12 @@ each shell. Focused commands do not replace the full gates.
      `submit_tutor_answer`, `continue_tutor` return safe snapshots/field-aware errors;
      Rust resolves item/phase/hint level; snapshots never include server targets,
      templates or future hints.
-  2. Tutor view sits alongside Practice in Dusk theme; exercises require KaTeX preview
-     and confirmation after edits; field errors identify malformed fields; feedback is
-     announced; focus/current step stays visible; narrow layout and keyboard operation
-     pass.
+  2. Tutor view sits alongside Practice in the Riptide theme (both dark and light
+     variants); exercises require KaTeX preview and confirmation after edits; field
+     errors identify malformed fields; feedback is announced; focus/current step stays
+     visible; narrow layout and keyboard operation pass. The chat-first shell, Vietnamese
+     default/English switch and persistent desktop sidebar collapse preserve the mobile
+     drawer, with local-only composer behavior and reduced-motion support.
   3. Practice remains fully functional with its existing payload/UI behavior and tests.
 
 ### M5-AC6 (T6, planned) — native walkthrough, QA and English walkthrough
