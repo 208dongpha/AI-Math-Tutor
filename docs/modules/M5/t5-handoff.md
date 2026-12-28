@@ -11,7 +11,7 @@ Brand icon commit: `3c097dce5f92982da16e7d5b71c2d62407e86fb4`.
 Optional phrasing backend commit: `1fe46d4563db836358e57da97e5dda35747c174a`.
 R01-R03 frontend commit: `d589e29df54765ce37d0d4f9974ff57c45676180`.
 Bilingual Riptide chat shell / collapse commit: `611912418000beac0f2aeafcea72e9f86a433497`.
-Status: T5 baseline, Codex review findings R01-R03, the Owner icon request, and the Owner chat-first bilingual shell / persistent sidebar collapse / Riptide replacement are implemented and ready for Codex independent review and Owner sync to `main`. T6 native walkthrough/QA is not started; M5 remains `BUILD`, not `DONE` or merged. Independent review and final sign-off/merge remain with Codex and the Owner/Tech Lead.
+Status: T5 baseline and R01-R03 fixes passed Codex review. The Owner icon request and chat-first bilingual shell / persistent sidebar collapse / Riptide replacement are integrated on `main` at `91ac25a` (2026-12-27). T6 native walkthrough/QA is not started; M5 remains `BUILD`, not `DONE`. Final sign-off remains with the Owner/Tech Lead.
 
 ## Scope completed
 
@@ -95,5 +95,5 @@ Static boundary: business rules stay in `tutor-core`; Tauri commands are thin; n
 - Chat/conversation is local-only shell behavior; document ingestion, retrieval, grounding and citations remain M6 work. Chat messages reset on view unmount.
 - Optional Ollama phrasing is implemented and tested with deterministic clients/default-off offline path; live native Ollama phrasing validation remains T6 work, and T4 live acceptance rates remain unmeasured.
 - Legacy migration/restart preservation and numerical/BKT limitations from the baseline T5 handoff remain unchanged; numerical verdicts are seeded-sample evidence, not symbolic proofs, and mastery estimates make no learner-improvement claim.
-- Untracked Owner files `1.ipynb` and `run.md` remain untouched. `main` was not modified and `feat/m5-tutor` was not deleted; Owner will review and sync/merge to `main` and remove the feature branch as requested.
-- Independent review belongs to Codex; final sign-off and merge belong to Owner/Tech Lead. Next action: Codex review of T5 including commits `3c097dc`, `1fe46d4`, `d589e29`, `6119124` and this docs checkpoint before T6. Developer pauses before T6.
+- Untracked Owner files `1.ipynb` and `run.md` remain untouched. The Owner's main-only policy is recorded in [AGENTS.md](../../../AGENTS.md); the feature branch has been deleted after integration.
+- Independent review belongs to Codex; final sign-off belongs to the Owner/Tech Lead. T5 review is clear. Next action: T6 native Windows/WebView2 walkthrough, screenshots and live optional-Ollama validation on `main`. Developer pauses before T6.

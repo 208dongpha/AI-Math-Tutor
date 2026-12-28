@@ -20,13 +20,13 @@ State your role at the start of a session. Act only within that role.
 |---|---|---|---|
 | Architect and Reviewer | Codex | Module design, interfaces, code review | Review code it wrote |
 | Developer and QA | DeepSeek | Implementation, unit and integration tests, spec-driven test plans, test reports, bug reports, commits, module docs | Approve its own work or weaken tests |
-| Owner and Tech Lead | Kai | Scope, task breakdown, disputes, module sign-off, manual acceptance, merging | Merge without a passing gate |
+| Owner and Tech Lead | Kai | Scope, task breakdown, disputes, module sign-off, manual acceptance, main-branch governance | Accept changes without a passing gate |
 
 Only two AI agents work on this project: Codex and DeepSeek. They coordinate through Herdr and keep durable handoffs and evidence in repository files. DeepSeek executes tests but cannot independently approve its own implementation; Codex reviews the code and test evidence. Final sign-off belongs to the Owner.
 
 ### Active M1 assignment
 
-The Owner is acting as Tech Lead and approved the M1 design at commit `0031280` on 2026-12-07. On 2026-12-08 the Owner confirmed the two-agent arrangement: DeepSeek V4.1 Flash 1017 through OpenCode owns development and QA execution; Codex retains architecture, coordination and independent review. No other AI agent is assigned. Design approval is recorded in `docs/modules/M1/design-approval.md`; final sign-off and merge still belong to the Owner.
+The Owner is acting as Tech Lead and approved the M1 design at commit `0031280` on 2026-12-07. On 2026-12-08 the Owner confirmed the two-agent arrangement: DeepSeek V4.1 Flash 1017 through OpenCode owns development and QA execution; Codex retains architecture, coordination and independent review. No other AI agent is assigned. Design approval is recorded in `docs/modules/M1/design-approval.md`; final sign-off and acceptance on `main` still belong to the Owner.
 
 ### M1 checkpoint and resumption
 
@@ -57,7 +57,7 @@ docs/
 Module: M1
 State: DESIGN | DESIGN_APPROVAL | BUILD | TEST | REVIEW | SIGNOFF | DONE | BLOCKED
 Next actor: <role>
-Branch: feat/m1-foundation
+Branch: main
 Notes: <one or two lines>
 ```
 
@@ -71,12 +71,12 @@ One module at a time. Do not start the next module until the current one is `DON
 |---|---|---|---|---|
 | 1 | `DESIGN` | Architect | `design.md` | Interfaces, data, errors, task list, risks |
 | 2 | `DESIGN_APPROVAL` | Tech Lead | Approve or request changes | Approved |
-| 3 | `BUILD` | Developer | Code, unit tests, English walkthrough | Quality checks pass, branch pushed |
+| 3 | `BUILD` | Developer | Code, unit tests, English walkthrough | Quality checks pass, commit pushed to `main` |
 | 3b | `BUILD` | DeepSeek as QA | `test-plan.md` | Written from the spec, not from the code |
 | 4 | `TEST` | DeepSeek as QA | `test-report.md` | All acceptance criteria pass; independent review still required |
 | 5 | `REVIEW` | Architect | `review.md` | No open `blocker` or `major` |
 | 6 | `SIGNOFF` | Tech Lead | `signoff.md` | Approved |
-| 7 | `DONE` | Owner | Merge to `main`, tag `m1` | `main` builds |
+| 7 | `DONE` | Owner | Sign-off and final verification on `main` | `main` builds |
 
 - A failed test or review returns the module to `BUILD`. The fix is then retested and re-reviewed.
 - After **3 failed loops** on the same issue, set `BLOCKED` and escalate.
@@ -87,11 +87,10 @@ One module at a time. Do not start the next module until the current one is `DON
 
 ### Branches
 
-- `main` is always buildable. **No agent commits or pushes to `main`.**
-- M1 exception (Owner decision, 2026-12-07): build M1 directly on `main`. The Owner authorized creating local `main` from `23fde57`, preserving the worktree, and pushing the documentation baseline to establish `origin/main`; CI also runs on push to `main`. This supersedes the per-module branch rule for M1 only. Independent QA/review and Owner sign-off still apply.
-- One branch per module: `feat/mN-short-name` (for example `feat/m2-math-checker`).
-- Only one agent writes to a branch at a time. Pull before starting; push before handing off.
-- Never force-push or rewrite pushed history.
+- The Owner's 2026-12-27 decision is to use **only `main`** for this personal project. Do not create module, feature, fix, release, or temporary topic branches.
+- `main` is the shared working branch. Only one agent/person writes to the repository at a time. Before starting, inspect the worktree and pull the latest `main`; after each completed logical change, run the quality checks, commit, and push to `main`.
+- Keep commits small, independently understandable, and reversible. Never force-push or rewrite pushed history. If `main` has moved during work, stop and integrate the new commits without discarding either side.
+- The earlier M1 direct-on-main exception is superseded by this general main-only policy.
 
 ### Conventional Commits, English only
 
@@ -120,18 +119,8 @@ docs(repo): add english walkthrough for m2
 
 - **One commit per feature or logical change.** No "update", "wip" or "fix stuff".
 - Each commit builds and passes its tests. Tests ship with the feature they cover.
-- **Push after every completed feature**, to the module branch.
-- Open one pull request per module. Merge with a merge commit so feature history is kept.
-
-Pull request body:
-
-```
-## Summary
-## Module and acceptance criteria
-## How to verify
-## Test results (commands and real output)
-## Known limitations
-```
+- **Push after every completed feature to `main`**; include the exact test results in the commit handoff and module docs.
+- Do not open pull requests for this repository unless the Owner explicitly requests one. Independent review and Owner sign-off still apply after commits land on `main`.
 
 ## 6. Quality checks
 
@@ -165,7 +154,7 @@ Bug format: `ID, severity, steps, expected, actual, commit`.
 
 **Review severities:**
 
-| Severity | Meaning | Blocks merge |
+| Severity | Meaning | Blocks acceptance |
 |---|---|---|
 | `blocker` | Wrong result, data loss, security issue, spec violation | Yes |
 | `major` | Likely bug, missing test, broken boundary | Yes |
@@ -219,7 +208,7 @@ The Owner brings it to the Tech Lead.
 - [ ] English module walkthrough written and accurate
 - [ ] README updated if behavior or setup changed
 - [ ] Tech Lead sign-off saved
-- [ ] Owner ran it, understands it, and merged it
+- [ ] Owner ran it, understands it, and approved it on `main`
 
 ## 13. Session start
 
@@ -227,5 +216,5 @@ Every session, before acting:
 
 1. Read this file, the spec, and `docs/STATUS.md`.
 2. Confirm your role and that you are the `Next actor`. If not, say so and stop.
-3. Run `git status` and pull the module branch.
+3. Run `git status` and pull `main`.
 4. State your plan in a few lines, then work only on the current step.

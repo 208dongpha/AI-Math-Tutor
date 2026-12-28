@@ -18,7 +18,7 @@ In commands.rs submit_tutor_answer_task calls the prepared-only core path. App.t
 
 ## Re-review: bilingual Riptide shell and T5 checkpoint
 
-Date: 2026-12-26. Fixed point: `d589e29`. Reviewed checkpoint: `23cd42f` on `feat/m5-tutor`.
+Date: 2026-12-26. Fixed point: `d589e29`. Reviewed checkpoint: `23cd42f` on the then-current `feat/m5-tutor` branch. Integrated to `main` at `91ac25a` on 2026-12-27.
 
 ### Standards
 
@@ -40,4 +40,4 @@ Date: 2026-12-26. Fixed point: `d589e29`. Reviewed checkpoint: `23cd42f` on `fea
 
 ### Verdict
 
-No open blocker or major finding for this checkpoint. T5 UI review is clear to proceed to T6 after the Owner syncs the branch to `main`. M5 remains `BUILD`, not `DONE`; final sign-off and merge decision remain with the Owner/Tech Lead.
+No open blocker or major finding for this checkpoint. T5 UI review is clear to proceed to T6 on `main`. M5 remains `BUILD`, not `DONE`; final sign-off remains with the Owner/Tech Lead.
