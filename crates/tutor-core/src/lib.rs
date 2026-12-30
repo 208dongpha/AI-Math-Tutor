@@ -59,14 +59,14 @@ pub use practice::{
 pub use session::{
     ActiveProbe, TutorHint, TutorHintKind, TutorHintSource, TutorPhase, TutorReteach,
     TutorSessionError, TutorSessionSnapshot, TutorSubmission, TutorVerdict, continue_tutor,
-    restart_tutor_session, start_or_resume_tutor, submit_tutor_answer,
+    localize_tutor_snapshot, restart_tutor_session, start_or_resume_tutor, submit_tutor_answer,
 };
 pub use tutor::{
     MIN_ITEMS_PER_SKILL, SUPPORTED_TUTOR_CATALOG_VERSION, TutorAnswers, TutorCatalog,
     TutorContentError, TutorGrading, TutorGradingError, TutorHints, TutorItem, TutorItemSummary,
-    TutorPreview, TutorPreviewError, TutorSelection, TutorSelectionError, WorkedExample,
-    built_in_tutor_catalog, grade_tutor_answer, parse_tutor_catalog, preview_tutor_answer,
-    select_next_tutor_item,
+    TutorLanguage, TutorLocalizedContent, TutorPreview, TutorPreviewError, TutorSelection,
+    TutorSelectionError, WorkedExample, built_in_tutor_catalog, grade_tutor_answer,
+    parse_tutor_catalog, preview_tutor_answer, select_next_tutor_item,
 };
 
 /// Version reported by the crate manifest.

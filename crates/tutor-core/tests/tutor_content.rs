@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use tutor_core::practice::{PracticeVerdict, built_in_catalog};
 use tutor_core::tutor::{
     MIN_ITEMS_PER_SKILL, TutorAnswers, TutorCatalog, TutorContentError, TutorGrading,
-    built_in_tutor_catalog, grade_tutor_answer, parse_tutor_catalog,
+    TutorLanguage, built_in_tutor_catalog, grade_tutor_answer, parse_tutor_catalog,
 };
 
 const TUTOR_JSON: &str = include_str!("../../../content/tutor.json");
@@ -152,6 +152,179 @@ fn builtin_catalog_covers_all_twelve_skills_with_reviewed_content() {
             assert!(!item.worked_example.answer.trim().is_empty());
         }
     }
+}
+
+#[test]
+fn localized_catalog_copy_is_reviewed_and_keeps_canonical_summaries() {
+    let catalog = built_in_tutor_catalog().expect("built-in tutor catalog");
+    assert_eq!(catalog.version(), 1);
+    assert_eq!(catalog.concepts().len(), 12);
+    for concept in catalog.concepts() {
+        let name = catalog
+            .concept_name_in(&concept.id, TutorLanguage::Vietnamese)
+            .expect("vietnamese concept name");
+        let english_name = catalog
+            .concept_name_in(&concept.id, TutorLanguage::English)
+            .expect("english concept name");
+        assert_ne!(name, english_name);
+        assert_eq!(english_name, concept.name);
+        assert!(!name.is_ascii());
+    }
+    let power_rule_name = catalog
+        .concept_name_in("power-rule", TutorLanguage::Vietnamese)
+        .expect("power rule vietnamese name");
+    assert!(power_rule_name.contains('\u{1eaf}'));
+    assert!(power_rule_name.contains('\u{0169}'));
+    assert!(power_rule_name.contains('\u{1eeb}'));
+    for item in catalog.items() {
+        let vi = &item.vi;
+        assert!(!vi.title.trim().is_empty());
+        assert!(!vi.prompt.trim().is_empty());
+        assert!(!vi.hints.guiding_question.trim().is_empty());
+        assert!(!vi.hints.rule_reminder.trim().is_empty());
+        assert!(
+            !vi.hints
+                .guiding_question
+                .eq_ignore_ascii_case(&vi.hints.rule_reminder)
+        );
+        assert_eq!(
+            vi.worked_example.steps.len(),
+            item.worked_example.steps.len()
+        );
+        assert!(vi.worked_example.steps.len() >= 2);
+        assert!(
+            vi.worked_example
+                .steps
+                .iter()
+                .all(|step| !step.trim().is_empty())
+        );
+        assert!(!vi.worked_example.title.trim().is_empty());
+        assert!(!vi.worked_example.prompt.trim().is_empty());
+        assert_eq!(vi.worked_example.answer, item.worked_example.answer);
+        assert_ne!(vi.title, item.title);
+        assert_ne!(vi.prompt, item.prompt);
+        assert!(!vi.title.is_ascii());
+        assert!(!vi.prompt.is_ascii());
+        assert_eq!(item.summary(), item.summary_in(TutorLanguage::English));
+        let english =
+            serde_json::to_value(item.summary_in(TutorLanguage::English)).expect("english summary");
+        let vietnamese = serde_json::to_value(item.summary_in(TutorLanguage::Vietnamese))
+            .expect("vietnamese summary");
+        let english_keys: BTreeSet<&str> = english
+            .as_object()
+            .expect("object")
+            .keys()
+            .map(String::as_str)
+            .collect();
+        let vietnamese_keys: BTreeSet<&str> = vietnamese
+            .as_object()
+            .expect("object")
+            .keys()
+            .map(String::as_str)
+            .collect();
+        assert_eq!(english_keys, vietnamese_keys);
+        assert_eq!(vietnamese["id"], item.id);
+        assert_eq!(vietnamese["conceptId"], item.concept_id);
+        assert_eq!(vietnamese["conceptName"], item.concept_name_vi);
+        assert_eq!(vietnamese["title"], vi.title);
+        assert_eq!(vietnamese["prompt"], vi.prompt);
+        let text = vietnamese.to_string();
+        for hidden in [
+            "grading",
+            "target",
+            "hints",
+            "workedExample",
+            "guidingQuestion",
+            "ruleReminder",
+            vi.hints.guiding_question.as_str(),
+            vi.hints.rule_reminder.as_str(),
+            vi.worked_example.answer.as_str(),
+        ] {
+            if hidden.len() > 8 {
+                assert!(
+                    !text.contains(hidden),
+                    "localized summary for {} leaked {hidden}",
+                    item.id
+                );
+            }
+        }
+    }
+    let first = catalog.get("algebra-expand-square").expect("first item");
+    assert!(
+        first.vi.title.contains('\u{1ec3}'),
+        "representative Vietnamese title must contain the expected diacritic"
+    );
+    assert!(first.vi.title.contains('\u{01b0}'));
+    assert_eq!(first.vi.worked_example.answer, "x^2 + 10*x + 25");
+}
+
+#[test]
+fn rejects_invalid_localized_content() {
+    let mut value = tutor_value();
+    value["conceptNames"]["vi"]
+        .as_object_mut()
+        .expect("concept names")
+        .remove("power-rule");
+    assert!(matches!(
+        parse_value(&value),
+        Err(TutorContentError::InvalidLocalization { target, .. }) if target == "power-rule"
+    ));
+
+    let mut value = tutor_value();
+    value["conceptNames"]["vi"]["power-rule"] = json!(" ");
+    assert!(matches!(
+        parse_value(&value),
+        Err(TutorContentError::InvalidLocalization { target, .. }) if target == "power-rule"
+    ));
+
+    let mut value = tutor_value();
+    value["conceptNames"]["vi"]["unknown-concept"] = json!("unknown");
+    assert!(matches!(
+        parse_value(&value),
+        Err(TutorContentError::InvalidLocalization { target, .. }) if target == "unknown-concept"
+    ));
+
+    let mut value = tutor_value();
+    item_mut(&mut value, "algebra-expand-square")["vi"]["title"] = json!(" ");
+    assert!(matches!(
+        parse_value(&value),
+        Err(TutorContentError::InvalidItem { item_id, message })
+            if item_id == "algebra-expand-square" && message == "Vietnamese title is empty"
+    ));
+
+    let mut value = tutor_value();
+    item_mut(&mut value, "algebra-expand-square")["vi"]["prompt"] = json!("");
+    assert!(matches!(
+        parse_value(&value),
+        Err(TutorContentError::InvalidItem { item_id, message })
+            if item_id == "algebra-expand-square" && message == "Vietnamese prompt is empty"
+    ));
+
+    let mut value = tutor_value();
+    let same =
+        item_mut(&mut value, "algebra-expand-square")["vi"]["hints"]["guidingQuestion"].clone();
+    item_mut(&mut value, "algebra-expand-square")["vi"]["hints"]["ruleReminder"] = same;
+    assert!(matches!(
+        parse_value(&value),
+        Err(TutorContentError::InvalidHints { item_id, .. }) if item_id == "algebra-expand-square"
+    ));
+
+    let mut value = tutor_value();
+    item_mut(&mut value, "algebra-expand-square")["vi"]["workedExample"]["steps"] = json!(["one"]);
+    assert!(matches!(
+        parse_value(&value),
+        Err(TutorContentError::InvalidWorkedExample { item_id, .. })
+            if item_id == "algebra-expand-square"
+    ));
+
+    let mut value = tutor_value();
+    let first_vi_prompt = item_mut(&mut value, "algebra-expand-square")["vi"]["prompt"].clone();
+    item_mut(&mut value, "algebra-factor-difference")["vi"]["prompt"] = first_vi_prompt;
+    assert!(matches!(
+        parse_value(&value),
+        Err(TutorContentError::InvalidItem { item_id, message })
+            if item_id == "algebra-factor-difference" && message == "duplicate Vietnamese prompt"
+    ));
 }
 
 #[test]

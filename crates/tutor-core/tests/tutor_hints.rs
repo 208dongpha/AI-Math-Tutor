@@ -15,10 +15,10 @@ use tutor_core::hints::{
 use tutor_core::llm::{DEFAULT_MODEL, GenerationRequest, GenerationResult, LlmClient, ModelInfo};
 use tutor_core::metrics::GenerationMetrics;
 use tutor_core::session::{
-    TutorHintKind, TutorHintSource, TutorPhase, TutorSessionSnapshot, start_or_resume_tutor,
-    submit_tutor_answer,
+    TutorHintKind, TutorHintSource, TutorPhase, TutorSessionSnapshot, localize_tutor_snapshot,
+    start_or_resume_tutor, submit_tutor_answer,
 };
-use tutor_core::tutor::{TutorAnswers, TutorCatalog, built_in_tutor_catalog};
+use tutor_core::tutor::{TutorAnswers, TutorCatalog, TutorLanguage, built_in_tutor_catalog};
 
 mod support;
 
@@ -1569,6 +1569,49 @@ async fn disabled_fallback_and_resume_delivery_stays_safe_for_trig_and_exp_items
         },
     )
     .await;
+}
+
+#[tokio::test]
+async fn localized_prepared_hint_stays_safe_when_optional_phrasing_falls_back() {
+    let (_directory, path) = temporary_database();
+    let database = Database::open(&path).expect("database");
+    let catalog = built_in_tutor_catalog().expect("tutor catalog");
+    let item = catalog.get("algebra-expand-square").expect("algebra item");
+    let start = start_or_resume_tutor(&database, &catalog).expect("start");
+    let english = submit_tutor_answer(
+        &database,
+        &catalog,
+        start.session_id,
+        start.revision,
+        &answer("x^2 + 2*x + 4"),
+    )
+    .expect("first wrong")
+    .session;
+    let localized = localize_tutor_snapshot(&catalog, &english, TutorLanguage::Vietnamese);
+    assert_eq!(
+        localized.hint.as_ref().map(|hint| hint.text.as_str()),
+        Some(item.vi.hints.guiding_question.as_str())
+    );
+    let fake = FakeHintClient::raw(
+        r#"{"text":"How do you expand (a + b)^2 without dropping the middle term?"}"#,
+    );
+    let result = phrase_tutor_hint(
+        &database,
+        &catalog,
+        &localized,
+        &enabled_options(),
+        Some(&fake),
+    )
+    .await;
+    assert_eq!(result, localized);
+    assert_eq!(fake.calls(), 1);
+    assert_eq!(
+        result.hint.as_ref().map(|hint| hint.source),
+        Some(TutorHintSource::Prepared)
+    );
+    let serialized = serde_json::to_string(&result).expect("localized hint json");
+    assert!(!serialized.contains(&item.vi.hints.rule_reminder));
+    assert!(!serialized.contains("workedExample"));
 }
 
 #[tokio::test]

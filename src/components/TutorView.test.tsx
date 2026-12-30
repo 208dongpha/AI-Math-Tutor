@@ -14,7 +14,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { I18nProvider } from "../i18n";
+import { I18nProvider, translate, useI18n } from "../i18n";
 import type {
   TutorHint,
   TutorItemSummary,
@@ -233,6 +233,7 @@ describe("TutorView", () => {
         answers: { answer: "x^2 + 2*x + 4" },
         phraseHints: false,
         model: "qwen3.5:4b",
+        language: "en",
       },
     ]);
     expect(screen.getByText("Guiding question")).toBeInTheDocument();
@@ -536,7 +537,7 @@ describe("TutorView", () => {
         } satisfies TutorSubmission);
       }
       if (command === "continue_tutor") {
-        expect(args).toEqual({ sessionId: 1, revision: 5 });
+        expect(args).toEqual({ sessionId: 1, revision: 5, language: "en" });
         return Promise.resolve(continuedSnapshot);
       }
       return undefined;
@@ -1176,6 +1177,7 @@ describe("TutorView", () => {
       answers: { answer: "x^2 + 2*x + 4" },
       phraseHints: false,
       model: "qwen3.5:9b",
+      language: "en",
     });
     expect(screen.getByText("Prepared offline hint")).toBeInTheDocument();
     unmount();
@@ -1200,13 +1202,93 @@ describe("TutorView", () => {
       answers: { answer: "x^2 + 2*x + 4" },
       phraseHints: true,
       model: "qwen3.5:9b",
+      language: "en",
     });
     expect(screen.getByText("Ollama phrasing")).toBeInTheDocument();
     expect(screen.queryByText("Prepared offline hint")).toBeNull();
   });
 
-  it("renders the tutor surface in Vietnamese with phrasing default off", async () => {
-    mockCommands();
+  function localizedCatalog() {
+    return JSON.parse(
+      readFileSync(join(process.cwd(), "content", "tutor.json"), "utf8"),
+    ) as {
+      conceptNames: { vi: Record<string, string> };
+      items: Array<{
+        id: string;
+        conceptId: string;
+        title: string;
+        prompt: string;
+        hints: { guidingQuestion: string; ruleReminder: string };
+        vi: {
+          title: string;
+          prompt: string;
+          hints: { guidingQuestion: string; ruleReminder: string };
+          workedExample: {
+            title: string;
+            prompt: string;
+            steps: string[];
+            answer: string;
+          };
+        };
+      }>;
+    };
+  }
+
+  function localizedPresent(
+    catalog: ReturnType<typeof localizedCatalog>,
+    raw: ReturnType<typeof localizedCatalog>["items"][number],
+    withHint: boolean,
+  ): TutorSessionSnapshot {
+    return {
+      ...presentSnapshot,
+      item: {
+        id: raw.id,
+        conceptId: raw.conceptId,
+        conceptName: catalog.conceptNames.vi[raw.conceptId] ?? raw.conceptId,
+        title: raw.vi.title,
+        prompt: raw.vi.prompt,
+        answerFields: ["answer"],
+      },
+      hintLevel: withHint ? 1 : 0,
+      hint: withHint
+        ? {
+            level: 1,
+            kind: "guidingQuestion",
+            text: raw.vi.hints.guidingQuestion,
+            source: "prepared",
+          }
+        : null,
+    };
+  }
+
+  function LanguageSwitchHarness() {
+    const { setLanguage } = useI18n();
+    return (
+      <div>
+        <button type="button" onClick={() => setLanguage("vi")}>
+          Switch to VI
+        </button>
+        <TutorView />
+      </div>
+    );
+  }
+
+  it("renders localized Vietnamese tutor authored content and controls with phrasing default off", async () => {
+    const catalog = localizedCatalog();
+    const raw = catalog.items.find(
+      (item) => item.id === "algebra-expand-square",
+    );
+    if (raw === undefined) {
+      throw new Error("missing algebra-expand-square");
+    }
+    const startCalls: unknown[] = [];
+    mockCommands((command, args) => {
+      if (command === "start_or_resume_tutor") {
+        startCalls.push(args);
+        return Promise.resolve(localizedPresent(catalog, raw, true));
+      }
+      return undefined;
+    });
 
     render(
       <I18nProvider initialLanguage="vi">
@@ -1215,27 +1297,160 @@ describe("TutorView", () => {
     );
 
     expect(
-      await screen.findByRole("heading", { name: "Gia sư" }),
+      await screen.findByRole("heading", {
+        name: translate("vi", "tutorHeading"),
+      }),
     ).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: raw.vi.title }),
+    ).toBeInTheDocument();
+    expect(startCalls).toEqual([{ language: "vi" }]);
+    expect(
+      screen.getAllByText(
+        catalog.conceptNames.vi[raw.conceptId] ?? raw.conceptId,
+      ).length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getByText(translate("vi", "tutorFactSkill")),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(translate("vi", "tutorGuidedItem")),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("Expand a binomial square"),
+    ).toBeNull();
+    const exerciseText = document.querySelector(".tutor-exercise .lede")?.textContent ?? "";
+    expect(exerciseText).toContain(raw.vi.prompt.split(" ")[0]);
+    expect(document.querySelector(".tutor-exercise .katex")).not.toBeNull();
+    expect(document.querySelector(".tutor-exercise math")).not.toBeNull();
+    const hintText = document.querySelector(".tutor-hint")?.textContent ?? "";
+    expect(hintText).toContain(raw.vi.hints.guidingQuestion.split(" ")[0]);
+    expect(hintText).not.toContain(raw.vi.hints.ruleReminder);
+    expect(document.querySelector(".tutor-hint .katex")).not.toBeNull();
+    const phraseToggle = screen.getByRole("checkbox", {
+      name: translate("vi", "tutorPhrasingLabel"),
+    });
+    expect(phraseToggle).not.toBeChecked();
+    expect(
+      screen.getByText(
+        translate("vi", "tutorPhrasingHint", { model: "qwen3.5:9b" }),
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByLabelText(translate("vi", "tutorFieldAnswer")),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: translate("vi", "tutorPreview") }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: translate("vi", "tutorConfirm") }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: translate("vi", "tutorCheck") }),
+    ).toBeInTheDocument();
+  });
+
+  it("renders localized Vietnamese worked-example text with KaTeX and translated labels", async () => {
+    const catalog = localizedCatalog();
+    const raw = catalog.items.find(
+      (item) => item.id === "algebra-expand-square",
+    );
+    if (raw === undefined) {
+      throw new Error("missing algebra-expand-square");
+    }
+    const conceptName =
+      catalog.conceptNames.vi[raw.conceptId] ?? raw.conceptId;
+    const reteachSnapshot: TutorSessionSnapshot = {
+      ...presentSnapshot,
+      revision: 4,
+      phase: "reteach",
+      item: null,
+      reteach: {
+        conceptId: raw.conceptId,
+        conceptName,
+        uncertainty: "noHypotheses",
+        workedExample: raw.vi.workedExample,
+      },
+    };
+    mockCommands((command) => {
+      if (command === "start_or_resume_tutor") {
+        return Promise.resolve(reteachSnapshot);
+      }
+      return undefined;
+    });
+
+    render(
+      <I18nProvider initialLanguage="vi">
+        <TutorView />
+      </I18nProvider>,
+    );
+
+    expect(
+      await screen.findByRole("heading", {
+        name: translate("vi", "tutorReteachHeading", { concept: conceptName }),
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: raw.vi.workedExample.title }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(translate("vi", "tutorUncertaintyNoHypotheses")),
+    ).toBeInTheDocument();
+    expect(
+      document.querySelectorAll(".tutor-reteach__steps li"),
+    ).toHaveLength(raw.vi.workedExample.steps.length);
+    expect(document.querySelector(".tutor-reteach .katex")).not.toBeNull();
+    expect(document.querySelector(".tutor-reteach math")).not.toBeNull();
+    expect(
+      document.querySelector(".tutor-reteach__answer .katex"),
+    ).not.toBeNull();
+    expect(
+      screen.getByRole("button", { name: translate("vi", "tutorContinue") }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("Worked example: expand (x + 5)^2"),
+    ).toBeNull();
+  });
+
+  it("reloads localized authored content when the existing language state switches", async () => {
+    const user = userEvent.setup();
+    const catalog = localizedCatalog();
+    const raw = catalog.items.find(
+      (item) => item.id === "algebra-expand-square",
+    );
+    if (raw === undefined) {
+      throw new Error("missing algebra-expand-square");
+    }
+    const languageCalls: unknown[] = [];
+    mockCommands((command, args) => {
+      if (command === "start_or_resume_tutor") {
+        languageCalls.push(args);
+        const language = (args as { language?: string } | undefined)?.language;
+        return Promise.resolve(
+          language === "vi"
+            ? localizedPresent(catalog, raw, false)
+            : presentSnapshot,
+        );
+      }
+      return undefined;
+    });
+
+    render(
+      <I18nProvider initialLanguage="en">
+        <LanguageSwitchHarness />
+      </I18nProvider>,
+    );
+
     expect(
       await screen.findByRole("heading", { name: "Expand a binomial square" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Kỹ năng")).toBeInTheDocument();
-    expect(screen.getByText("Bài có hướng dẫn")).toBeInTheDocument();
-    const phraseToggle = screen.getByRole("checkbox", {
-      name: "Dùng Ollama cục bộ để diễn đạt gợi ý",
-    });
-    expect(phraseToggle).not.toBeChecked();
-    expect(screen.getByText(/Mặc định tắt/)).toBeInTheDocument();
-    expect(screen.getByLabelText("Đáp án")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Switch to VI" }));
     expect(
-      screen.getByRole("button", { name: "Xem trước" }),
+      await screen.findByRole("heading", { name: raw.vi.title }),
     ).toBeInTheDocument();
+    expect(languageCalls).toEqual([{ language: "en" }, { language: "vi" }]);
     expect(
-      screen.getByRole("button", { name: "Xác nhận công thức" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Kiểm tra đáp án" }),
-    ).toBeInTheDocument();
+      screen.queryByRole("heading", { name: "Expand a binomial square" }),
+    ).toBeNull();
   });
 });

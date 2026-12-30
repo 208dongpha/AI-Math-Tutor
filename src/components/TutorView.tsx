@@ -205,7 +205,7 @@ export function TutorView({
   useEffect(() => {
     let cancelled = false;
     setLoadState({ status: "loading" });
-    void startOrResumeTutor()
+    void startOrResumeTutor(language)
       .then((snapshot) => {
         if (cancelled) {
           return;
@@ -232,7 +232,7 @@ export function TutorView({
     return () => {
       cancelled = true;
     };
-  }, [loadNonce]);
+  }, [loadNonce, language]);
 
   useEffect(() => {
     if (feedback !== null) {
@@ -274,7 +274,7 @@ export function TutorView({
     setRestarting(true);
     setRestartError(null);
     try {
-      const next = await restartTutorSession();
+      const next = await restartTutorSession(language);
       previewRequestRef.current += 1;
       setAnswers({});
       setPreview(null);
@@ -381,7 +381,7 @@ export function TutorView({
         snapshot.sessionId,
         snapshot.revision,
         submittedAnswers,
-        { phraseHints, model: selectedModel },
+        { phraseHints, model: selectedModel, language },
       );
       const unchangedExercise =
         (submission.session.phase === "present" ||
@@ -454,6 +454,7 @@ export function TutorView({
       const next = await continueTutor(
         snapshot.sessionId,
         snapshot.revision,
+        language,
       );
       previewRequestRef.current += 1;
       setAnswers({});

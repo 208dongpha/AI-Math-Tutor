@@ -24,9 +24,42 @@ use crate::practice::{
 /// Built-in reviewed tutor content bundled into the core library.
 const BUILTIN_TUTOR_JSON: &str = include_str!("../../../content/tutor.json");
 /// Tutor catalog schema version understood by this build.
+///
+/// Localized copy is additive display metadata; it does not change grading,
+/// selection or session semantics, so existing content-version-1 sessions stay
+/// compatible without migration or forced restart.
 pub const SUPPORTED_TUTOR_CATALOG_VERSION: u32 = 1;
 /// Minimum distinct single-skill items required for every skill.
 pub const MIN_ITEMS_PER_SKILL: usize = 2;
+
+/// Learner-facing display language for localized tutor snapshots.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum TutorLanguage {
+    /// Reviewed English content (canonical/default).
+    #[default]
+    English,
+    /// Reviewed Vietnamese content stored as additive catalog metadata.
+    Vietnamese,
+}
+
+impl TutorLanguage {
+    /// Parses the stable two-letter UI language code.
+    pub fn from_code(code: &str) -> Option<Self> {
+        match code {
+            "en" => Some(Self::English),
+            "vi" => Some(Self::Vietnamese),
+            _ => None,
+        }
+    }
+
+    /// Stable two-letter code stored by the UI language preference.
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::English => "en",
+            Self::Vietnamese => "vi",
+        }
+    }
+}
 
 /// Two prepared hints shown in order when a learner answers incorrectly.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -50,6 +83,23 @@ pub struct WorkedExample {
     pub steps: Vec<String>,
     /// Final example answer.
     pub answer: String,
+}
+
+/// Localized learner-facing copy for one tutor item.
+///
+/// Presentation metadata only: item IDs, prompts kept out of public summaries,
+/// grading definitions and persisted attempt records keep their canonical
+/// English content.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TutorLocalizedContent {
+    /// Localized item title.
+    pub title: String,
+    /// Localized task prompt.
+    pub prompt: String,
+    /// Localized prepared hints.
+    pub hints: TutorHints,
+    /// Localized parallel worked example.
+    pub worked_example: WorkedExample,
 }
 
 /// Validated grading definition for one tutor item.
@@ -96,18 +146,22 @@ pub struct TutorItem {
     pub id: String,
     /// Single skill measured by this item.
     pub concept_id: String,
-    /// Resolved concept name.
+    /// Resolved canonical English concept name.
     pub concept_name: String,
-    /// Short item title.
+    /// Resolved reviewed Vietnamese concept name.
+    pub concept_name_vi: String,
+    /// Canonical English item title.
     pub title: String,
-    /// English task prompt.
+    /// Canonical English task prompt.
     pub prompt: String,
     /// Validated grading definition, never serialized in safe summaries.
     pub grading: TutorGrading,
-    /// Two prepared hints.
+    /// Canonical English prepared hints.
     pub hints: TutorHints,
-    /// Parallel worked example.
+    /// Canonical English parallel worked example.
     pub worked_example: WorkedExample,
+    /// Reviewed Vietnamese display metadata.
+    pub vi: TutorLocalizedContent,
 }
 
 impl TutorItem {
@@ -119,19 +173,52 @@ impl TutorItem {
         }
     }
 
-    /// Safe public summary without targets, grading data, hints or worked example.
+    /// Canonical English safe public summary (also persisted for attempts).
     pub fn summary(&self) -> TutorItemSummary {
+        self.summary_in(TutorLanguage::English)
+    }
+
+    /// Safe public summary in the selected display language.
+    pub fn summary_in(&self, language: TutorLanguage) -> TutorItemSummary {
+        let (concept_name, title, prompt) = match language {
+            TutorLanguage::English => (
+                self.concept_name.as_str(),
+                self.title.as_str(),
+                self.prompt.as_str(),
+            ),
+            TutorLanguage::Vietnamese => (
+                self.concept_name_vi.as_str(),
+                self.vi.title.as_str(),
+                self.vi.prompt.as_str(),
+            ),
+        };
         TutorItemSummary {
             id: self.id.clone(),
             concept_id: self.concept_id.clone(),
-            concept_name: self.concept_name.clone(),
-            title: self.title.clone(),
-            prompt: self.prompt.clone(),
+            concept_name: concept_name.to_string(),
+            title: title.to_string(),
+            prompt: prompt.to_string(),
             answer_fields: self
                 .answer_fields()
                 .iter()
                 .map(|field| (*field).to_string())
                 .collect(),
+        }
+    }
+
+    /// Prepared hints in the selected display language.
+    pub fn hints_in(&self, language: TutorLanguage) -> &TutorHints {
+        match language {
+            TutorLanguage::English => &self.hints,
+            TutorLanguage::Vietnamese => &self.vi.hints,
+        }
+    }
+
+    /// Parallel worked example in the selected display language.
+    pub fn worked_example_in(&self, language: TutorLanguage) -> &WorkedExample {
+        match language {
+            TutorLanguage::English => &self.worked_example,
+            TutorLanguage::Vietnamese => &self.vi.worked_example,
         }
     }
 }
@@ -146,9 +233,9 @@ pub struct TutorItemSummary {
     pub concept_id: String,
     /// Resolved concept name.
     pub concept_name: String,
-    /// Short item title.
+    /// Short item title in the requested display language.
     pub title: String,
-    /// English task prompt.
+    /// Task prompt in the requested display language.
     pub prompt: String,
     /// Named answer fields in display order.
     pub answer_fields: Vec<String>,
@@ -203,9 +290,26 @@ impl TutorCatalog {
             .filter(move |item| item.concept_id == concept_id)
     }
 
-    /// Safe public summary for one item.
+    /// Safe public summary for one item in canonical English.
     pub fn summary(&self, item_id: &str) -> Option<TutorItemSummary> {
         self.get(item_id).map(TutorItem::summary)
+    }
+
+    /// Safe public summary for one item in the selected display language.
+    pub fn summary_in(&self, item_id: &str, language: TutorLanguage) -> Option<TutorItemSummary> {
+        self.get(item_id).map(|item| item.summary_in(language))
+    }
+
+    /// Resolved concept name in the selected display language.
+    pub fn concept_name_in(&self, concept_id: &str, language: TutorLanguage) -> Option<&str> {
+        let item = self
+            .items
+            .iter()
+            .find(|item| item.concept_id == concept_id)?;
+        Some(match language {
+            TutorLanguage::English => item.concept_name.as_str(),
+            TutorLanguage::Vietnamese => item.concept_name_vi.as_str(),
+        })
     }
 }
 
@@ -265,6 +369,14 @@ pub enum TutorContentError {
         /// Clear reason for the failure.
         message: String,
     },
+    /// Invalid localized metadata.
+    #[error("tutor localization {target} is invalid: {message}")]
+    InvalidLocalization {
+        /// Concept/localization target.
+        target: String,
+        /// Clear reason for the failure.
+        message: String,
+    },
     /// Invalid grading declaration.
     #[error("tutor item {item_id} has invalid grading: {message}")]
     InvalidGrading {
@@ -302,7 +414,14 @@ impl TutorContentError {
 #[serde(rename_all = "camelCase")]
 struct RawTutorCatalog {
     version: u32,
+    concept_names: RawTutorConceptNames,
     items: Vec<RawTutorItem>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawTutorConceptNames {
+    vi: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -313,6 +432,16 @@ struct RawTutorItem {
     title: String,
     prompt: String,
     grading: RawTutorGrading,
+    hints: RawTutorHints,
+    worked_example: RawTutorWorkedExample,
+    vi: RawTutorLocalizedItem,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawTutorLocalizedItem {
+    title: String,
+    prompt: String,
     hints: RawTutorHints,
     worked_example: RawTutorWorkedExample,
 }
@@ -380,12 +509,42 @@ pub fn parse_tutor_catalog(
     if raw.items.is_empty() {
         return Err(TutorContentError::NoItems);
     }
+    let RawTutorCatalog {
+        version,
+        concept_names: raw_concept_names,
+        items: raw_items,
+    } = raw;
 
     let concept_names: BTreeMap<&str, &str> = concept_catalog
         .concepts()
         .iter()
         .map(|concept| (concept.id.as_str(), concept.name.as_str()))
         .collect();
+    let mut concept_names_vi: BTreeMap<&str, String> = BTreeMap::new();
+    for concept in concept_catalog.concepts() {
+        let Some(raw_name) = raw_concept_names.vi.get(&concept.id) else {
+            return Err(TutorContentError::InvalidLocalization {
+                target: concept.id.clone(),
+                message: "missing Vietnamese concept name".to_string(),
+            });
+        };
+        let name = raw_name.trim();
+        if name.is_empty() {
+            return Err(TutorContentError::InvalidLocalization {
+                target: concept.id.clone(),
+                message: "Vietnamese concept name is empty".to_string(),
+            });
+        }
+        concept_names_vi.insert(concept.id.as_str(), name.to_string());
+    }
+    for key in raw_concept_names.vi.keys() {
+        if !concept_names.contains_key(key.as_str()) {
+            return Err(TutorContentError::InvalidLocalization {
+                target: key.clone(),
+                message: "unknown Vietnamese concept name".to_string(),
+            });
+        }
+    }
     let mut counts: BTreeMap<&str, usize> = concept_catalog
         .concepts()
         .iter()
@@ -393,9 +552,10 @@ pub fn parse_tutor_catalog(
         .collect();
     let mut seen_ids = BTreeSet::new();
     let mut seen_prompts: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-    let mut items = Vec::with_capacity(raw.items.len());
+    let mut seen_vi_prompts: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut items = Vec::with_capacity(raw_items.len());
 
-    for raw_item in raw.items {
+    for raw_item in raw_items {
         if !is_valid_stable_id(&raw_item.id) {
             return Err(TutorContentError::InvalidId { id: raw_item.id });
         }
@@ -406,6 +566,12 @@ pub fn parse_tutor_catalog(
             return Err(TutorContentError::UnknownConcept {
                 item_id: raw_item.id,
                 concept_id: raw_item.concept_id,
+            });
+        };
+        let Some(concept_name_vi) = concept_names_vi.get(raw_item.concept_id.as_str()) else {
+            return Err(TutorContentError::InvalidLocalization {
+                target: raw_item.concept_id.clone(),
+                message: "missing Vietnamese concept name".to_string(),
             });
         };
         let title = raw_item.title.trim().to_string();
@@ -434,9 +600,36 @@ pub fn parse_tutor_catalog(
             });
         }
 
+        let vi_title = raw_item.vi.title.trim().to_string();
+        let vi_prompt = raw_item.vi.prompt.trim().to_string();
+        if vi_title.is_empty() {
+            return Err(TutorContentError::InvalidItem {
+                item_id: raw_item.id,
+                message: "Vietnamese title is empty".to_string(),
+            });
+        }
+        if vi_prompt.is_empty() {
+            return Err(TutorContentError::InvalidItem {
+                item_id: raw_item.id,
+                message: "Vietnamese prompt is empty".to_string(),
+            });
+        }
+        if !seen_vi_prompts
+            .entry(raw_item.concept_id.clone())
+            .or_default()
+            .insert(vi_prompt.to_lowercase())
+        {
+            return Err(TutorContentError::InvalidItem {
+                item_id: raw_item.id,
+                message: "duplicate Vietnamese prompt".to_string(),
+            });
+        }
+
         let grading = validate_grading(&raw_item.id, raw_item.grading)?;
         let hints = validate_hints(&raw_item.id, raw_item.hints)?;
         let worked_example = validate_worked_example(&raw_item.id, raw_item.worked_example)?;
+        let vi_hints = validate_hints(&raw_item.id, raw_item.vi.hints)?;
+        let vi_worked_example = validate_worked_example(&raw_item.id, raw_item.vi.worked_example)?;
         if let Some(count) = counts.get_mut(raw_item.concept_id.as_str()) {
             *count += 1;
         }
@@ -444,11 +637,18 @@ pub fn parse_tutor_catalog(
             id: raw_item.id,
             concept_id: raw_item.concept_id,
             concept_name: (*concept_name).to_string(),
+            concept_name_vi: concept_name_vi.clone(),
             title,
             prompt,
             grading,
             hints,
             worked_example,
+            vi: TutorLocalizedContent {
+                title: vi_title,
+                prompt: vi_prompt,
+                hints: vi_hints,
+                worked_example: vi_worked_example,
+            },
         });
     }
 
@@ -463,7 +663,7 @@ pub fn parse_tutor_catalog(
     }
 
     Ok(TutorCatalog {
-        version: raw.version,
+        version,
         concepts: concept_catalog.concepts().to_vec(),
         items,
     })

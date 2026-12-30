@@ -10,10 +10,11 @@ use tutor_core::mastery::{BktParameters, Observation, update_mastery};
 use tutor_core::practice::{built_in_catalog, submit_practice_answer};
 use tutor_core::session::{
     ActiveProbe, TutorPhase, TutorSessionError, TutorSessionSnapshot, TutorVerdict, continue_tutor,
-    restart_tutor_session, start_or_resume_tutor, submit_tutor_answer,
+    localize_tutor_snapshot, restart_tutor_session, start_or_resume_tutor, submit_tutor_answer,
 };
 use tutor_core::tutor::{
-    TutorAnswers, TutorCatalog, TutorGradingError, TutorItemSummary, built_in_tutor_catalog,
+    TutorAnswers, TutorCatalog, TutorGradingError, TutorItemSummary, TutorLanguage,
+    built_in_tutor_catalog,
 };
 
 fn temporary_database() -> (TempDir, PathBuf) {
@@ -269,6 +270,145 @@ fn event_rows(database: &Database) -> Vec<EventRow> {
             rows.collect()
         })
         .expect("event rows")
+}
+
+#[test]
+fn localized_projection_changes_only_visible_strings_and_keeps_canonical_attempts() {
+    let (_directory, path) = temporary_database();
+    let catalog = built_in_tutor_catalog().expect("built-in tutor catalog");
+    let item = catalog
+        .get("algebra-expand-square")
+        .expect("first algebra item");
+    let database = Database::open(&path).expect("open database");
+
+    let english_start = start_or_resume_tutor(&database, &catalog).expect("english start");
+    let vietnamese_start =
+        localize_tutor_snapshot(&catalog, &english_start, TutorLanguage::Vietnamese);
+    assert_eq!(english_start.content_version, 1);
+    assert_eq!(vietnamese_start.content_version, 1);
+    assert_eq!(vietnamese_start.session_id, english_start.session_id);
+    assert_eq!(vietnamese_start.revision, english_start.revision);
+    assert_eq!(vietnamese_start.phase, english_start.phase);
+    assert_eq!(
+        vietnamese_start.item.as_ref().map(|i| i.id.as_str()),
+        Some(item.id.as_str())
+    );
+    let english_summary = english_start.item.as_ref().expect("english summary");
+    let vietnamese_summary = vietnamese_start.item.as_ref().expect("vietnamese summary");
+    assert_eq!(english_summary.title, item.title);
+    assert_eq!(english_summary.prompt, item.prompt);
+    assert_eq!(vietnamese_summary.title, item.vi.title);
+    assert_eq!(vietnamese_summary.prompt, item.vi.prompt);
+    assert_eq!(vietnamese_summary.concept_name, item.concept_name_vi);
+    assert_eq!(english_summary.concept_name, item.concept_name);
+    assert_eq!(
+        english_summary.answer_fields,
+        vietnamese_summary.answer_fields
+    );
+    assert!(english_start.hint.is_none());
+    assert!(vietnamese_start.hint.is_none());
+    assert!(vietnamese_start.reteach.is_none());
+
+    let start_json = serde_json::to_string(&vietnamese_start).expect("vietnamese start json");
+    for hidden in [
+        "grading",
+        "target",
+        "hints",
+        "workedExample",
+        "ruleReminder",
+        "guidingQuestion",
+        item.vi.hints.guiding_question.as_str(),
+        item.vi.hints.rule_reminder.as_str(),
+        item.vi.worked_example.title.as_str(),
+        item.vi.worked_example.answer.as_str(),
+    ] {
+        assert!(
+            !start_json.contains(hidden),
+            "start snapshot leaked {hidden}"
+        );
+    }
+
+    let wrong = answer("x^2 + 2*x + 4");
+    let first_en = submit_tutor_answer(
+        &database,
+        &catalog,
+        english_start.session_id,
+        english_start.revision,
+        &wrong,
+    )
+    .expect("first wrong");
+    let first_vi = localize_tutor_snapshot(&catalog, &first_en.session, TutorLanguage::Vietnamese);
+    let first_hint = first_vi.hint.as_ref().expect("localized guiding hint");
+    assert_eq!(first_hint.source, tutor_core::TutorHintSource::Prepared);
+    assert_eq!(first_hint.text, item.vi.hints.guiding_question);
+    let first_json = serde_json::to_string(&first_vi).expect("vietnamese first json");
+    assert!(!first_json.contains(&item.vi.hints.rule_reminder));
+    assert!(!first_json.contains("workedExample"));
+    assert!(!first_json.contains(&item.vi.worked_example.answer));
+
+    let second_en = submit_tutor_answer(
+        &database,
+        &catalog,
+        english_start.session_id,
+        first_en.session.revision,
+        &wrong,
+    )
+    .expect("second wrong");
+    let second_vi =
+        localize_tutor_snapshot(&catalog, &second_en.session, TutorLanguage::Vietnamese);
+    assert_eq!(
+        second_vi.hint.as_ref().map(|hint| hint.text.as_str()),
+        Some(item.vi.hints.rule_reminder.as_str())
+    );
+
+    let third_en = submit_tutor_answer(
+        &database,
+        &catalog,
+        english_start.session_id,
+        second_en.session.revision,
+        &wrong,
+    )
+    .expect("third wrong");
+    assert_eq!(third_en.session.phase, TutorPhase::Reteach);
+    assert_eq!(
+        third_en
+            .session
+            .reteach
+            .as_ref()
+            .map(|reteach| &reteach.worked_example),
+        Some(&item.worked_example),
+        "canonical English snapshot and attempts remain English"
+    );
+    let third_vi = localize_tutor_snapshot(&catalog, &third_en.session, TutorLanguage::Vietnamese);
+    assert_eq!(third_vi.phase, TutorPhase::Reteach);
+    let reteach = third_vi.reteach.as_ref().expect("localized reteach");
+    assert_eq!(reteach.concept_id, "algebraic-manipulation");
+    assert_eq!(reteach.concept_name, item.concept_name_vi);
+    assert_eq!(reteach.worked_example, item.vi.worked_example);
+    assert_eq!(reteach.uncertainty, Some(InconclusiveReason::NoHypotheses));
+    let third_value = serde_json::to_value(&third_vi).expect("localized reteach json");
+    for key in [
+        "target",
+        "grading",
+        "hypotheses",
+        "probeRecords",
+        "reteachDecision",
+    ] {
+        assert!(
+            third_value.get(key).is_none(),
+            "reteach snapshot leaked {key}"
+        );
+    }
+
+    let canonical_exercise = serde_json::to_string(&item.summary()).expect("canonical summary");
+    let attempts = attempt_rows(&database);
+    assert_eq!(attempts.len(), 3);
+    for attempt in &attempts {
+        assert_eq!(attempt.exercise, canonical_exercise);
+        assert!(!attempt.exercise.contains(&item.vi.title));
+        assert!(!attempt.exercise.contains(&item.vi.prompt));
+    }
+    assert_eq!(row_count(&database, "mastery_events"), 3);
 }
 
 #[test]

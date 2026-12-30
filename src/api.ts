@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 
+import type { Language } from "./i18n";
 import type {
   ApiError,
   DatabaseHealth,
@@ -57,12 +58,16 @@ export function submitPracticeAnswer(
   });
 }
 
-export function startOrResumeTutor(): Promise<TutorSessionSnapshot> {
-  return invoke<TutorSessionSnapshot>("start_or_resume_tutor");
+export function startOrResumeTutor(
+  language: Language = "en",
+): Promise<TutorSessionSnapshot> {
+  return invoke<TutorSessionSnapshot>("start_or_resume_tutor", { language });
 }
 
-export function restartTutorSession(): Promise<TutorSessionSnapshot> {
-  return invoke<TutorSessionSnapshot>("restart_tutor_session");
+export function restartTutorSession(
+  language: Language = "en",
+): Promise<TutorSessionSnapshot> {
+  return invoke<TutorSessionSnapshot>("restart_tutor_session", { language });
 }
 
 export function previewTutorAnswer(
@@ -75,6 +80,7 @@ export function previewTutorAnswer(
 export type TutorHintRequestOptions = {
   phraseHints?: boolean;
   model?: string;
+  language?: Language;
 };
 
 export function submitTutorAnswer(
@@ -89,16 +95,19 @@ export function submitTutorAnswer(
     answers,
     phraseHints: options.phraseHints ?? false,
     model: options.model ?? DEFAULT_MODEL,
+    language: options.language ?? "en",
   });
 }
 
 export function continueTutor(
   sessionId: number,
   revision: number,
+  language: Language = "en",
 ): Promise<TutorSessionSnapshot> {
   return invoke<TutorSessionSnapshot>("continue_tutor", {
     sessionId,
     revision,
+    language,
   });
 }
 

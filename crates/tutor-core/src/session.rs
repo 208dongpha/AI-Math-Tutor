@@ -23,7 +23,7 @@ use crate::mastery::MasteryError;
 use crate::math::{DecompositionStage, NumericEvidence, UnverifiedReason};
 use crate::practice::{PracticeVerdict, built_in_catalog};
 use crate::tutor::{
-    TutorAnswers, TutorCatalog, TutorGradingError, TutorItemSummary, TutorSelection,
+    TutorAnswers, TutorCatalog, TutorGradingError, TutorItemSummary, TutorLanguage, TutorSelection,
     TutorSelectionError, WorkedExample, grade_tutor_answer, select_next_tutor_item,
 };
 
@@ -920,6 +920,63 @@ fn build_snapshot(
         hint,
         reteach,
     })
+}
+
+/// Projects only the currently visible learner-facing snapshot strings into
+/// the requested display language.
+///
+/// Item IDs, answer fields, session state, grading and persisted attempt JSON
+/// stay canonical. Only the active item summary, the currently revealed
+/// prepared hint, or an already-authorized Reteach payload are replaced;
+/// future hints and unauthorized worked examples are never added.
+pub fn localize_tutor_snapshot(
+    catalog: &TutorCatalog,
+    snapshot: &TutorSessionSnapshot,
+    language: TutorLanguage,
+) -> TutorSessionSnapshot {
+    if language == TutorLanguage::English {
+        return snapshot.clone();
+    }
+    let mut localized = snapshot.clone();
+    if let Some(item) = &snapshot.item
+        && let Some(summary) = catalog.summary_in(&item.id, language)
+    {
+        localized.item = Some(summary);
+    }
+    if let Some(hint) = &snapshot.hint
+        && hint.source == TutorHintSource::Prepared
+        && let Some(item) = snapshot
+            .item
+            .as_ref()
+            .and_then(|item| catalog.get(&item.id))
+    {
+        let hints = item.hints_in(language);
+        let text = match hint.kind {
+            TutorHintKind::GuidingQuestion => hints.guiding_question.clone(),
+            TutorHintKind::RuleReminder => hints.rule_reminder.clone(),
+        };
+        localized.hint = Some(TutorHint {
+            text,
+            ..hint.clone()
+        });
+    }
+    if let Some(reteach) = &snapshot.reteach {
+        let concept_name = catalog
+            .concept_name_in(&reteach.concept_id, language)
+            .map(str::to_owned);
+        let worked_example = catalog
+            .items_for_concept(&reteach.concept_id)
+            .next()
+            .map(|item| item.worked_example_in(language).clone());
+        if let (Some(concept_name), Some(worked_example)) = (concept_name, worked_example) {
+            localized.reteach = Some(TutorReteach {
+                concept_name,
+                worked_example,
+                ..reteach.clone()
+            });
+        }
+    }
+    localized
 }
 
 fn prepared_hint_for_session(

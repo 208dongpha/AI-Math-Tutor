@@ -1,5 +1,21 @@
 {
   "version": 1,
+  "conceptNames": {
+    "vi": {
+      "algebraic-manipulation": "Biến đổi đại số",
+      "limits-and-continuity": "Giới hạn và tính liên tục",
+      "function-composition": "Hàm hợp",
+      "derivative-definition": "Định nghĩa đạo hàm",
+      "power-rule": "Quy tắc lũy thừa",
+      "sum-and-constant-rules": "Quy tắc tổng và hằng số",
+      "trigonometric-derivatives": "Đạo hàm lượng giác",
+      "exponential-logarithmic-derivatives": "Đạo hàm hàm mũ và logarit",
+      "product-rule": "Quy tắc tích",
+      "quotient-rule": "Quy tắc thương",
+      "chain-rule": "Quy tắc chuỗi",
+      "implicit-differentiation": "Đạo hàm ẩn"
+    }
+  },
   "items": [
     {
       "id": "algebra-expand-square",
@@ -31,6 +47,24 @@
           "Combine like terms: x^2 + 10x + 25."
         ],
         "answer": "x^2 + 10*x + 25"
+      },
+      "vi": {
+        "title": "Khai triển bình phương của một tổng",
+        "prompt": "Rút gọn (x + 2)^2.",
+        "hints": {
+          "guidingQuestion": "Làm thế nào để khai triển (a + b)^2 mà không làm mất số hạng giữa?",
+          "ruleReminder": "Dùng (a + b)^2 = a^2 + 2ab + b^2, sau đó rút gọn các số hạng đồng dạng."
+        },
+        "workedExample": {
+          "title": "Ví dụ mẫu: khai triển (x + 5)^2",
+          "prompt": "Rút gọn (x + 5)^2.",
+          "steps": [
+            "Viết bình phương thành tích (x + 5)(x + 5).",
+            "Nhân ra: x^2 + 5x + 5x + 25.",
+            "Rút gọn các số hạng đồng dạng: x^2 + 10x + 25."
+          ],
+          "answer": "x^2 + 10*x + 25"
+        }
       }
     },
     {
@@ -63,6 +97,24 @@
           "Write the simplified expression x + 4."
         ],
         "answer": "x + 4"
+      },
+      "vi": {
+        "title": "Rút gọn thương của hiệu hai bình phương",
+        "prompt": "Rút gọn (x^2 - 9)/(x - 3) với x khác 3.",
+        "hints": {
+          "guidingQuestion": "Phân tích nào biến x^2 - 9 thành hiệu hai bình phương?",
+          "ruleReminder": "Dùng x^2 - a^2 = (x - a)(x + a), sau đó khử nhân tử chung x - 3 với x khác 3."
+        },
+        "workedExample": {
+          "title": "Ví dụ mẫu: rút gọn (x^2 - 16)/(x - 4)",
+          "prompt": "Rút gọn (x^2 - 16)/(x - 4) với x khác 4.",
+          "steps": [
+            "Phân tích x^2 - 16 thành (x - 4)(x + 4).",
+            "Khử nhân tử chung x - 4 với x khác 4.",
+            "Viết biểu thức rút gọn x + 4."
+          ],
+          "answer": "x + 4"
+        }
       }
     },
     {
@@ -95,6 +147,24 @@
           "Substitute x = 3 into x + 3 to get 6."
         ],
         "answer": "6"
+      },
+      "vi": {
+        "title": "Giới hạn tại điểm khuyết có thể khử",
+        "prompt": "Tính giới hạn khi x tiến tới 2 của (x^2 - 4)/(x - 2).",
+        "hints": {
+          "guidingQuestion": "Điều gì xảy ra sau khi phân tích x^2 - 4 và khử x - 2 với x khác 2?",
+          "ruleReminder": "Rút gọn biểu thức hữu tỉ bằng đại số trước, rồi thay giá trị giới hạn của x vào biểu thức đã rút gọn."
+        },
+        "workedExample": {
+          "title": "Ví dụ mẫu: giới hạn tại điểm khuyết có thể khử",
+          "prompt": "Tính giới hạn khi x tiến tới 3 của (x^2 - 9)/(x - 3).",
+          "steps": [
+            "Phân tích x^2 - 9 thành (x - 3)(x + 3).",
+            "Với x khác 3, khử x - 3 để được x + 3.",
+            "Thay x = 3 vào x + 3 để được 6."
+          ],
+          "answer": "6"
+        }
       }
     },
     {
@@ -127,6 +197,24 @@
           "The limit is 5/1 = 5."
         ],
         "answer": "5"
+      },
+      "vi": {
+        "title": "Giới hạn của biểu thức hữu tỉ tại vô cực",
+        "prompt": "Tính giới hạn khi x tiến tới vô cực của (3*x^2 + 2)/(x^2 - 1).",
+        "hints": {
+          "guidingQuestion": "So sánh lũy thừa cao nhất của x ở tử số và mẫu số.",
+          "ruleReminder": "Chia cả tử số và mẫu số cho lũy thừa cao nhất của x; các số hạng bậc thấp hơn tiến tới 0 khi x tiến tới vô cực."
+        },
+        "workedExample": {
+          "title": "Ví dụ mẫu: giới hạn hữu tỉ tại vô cực",
+          "prompt": "Tính giới hạn khi x tiến tới vô cực của (5*x^2 + 1)/(x^2 + 4).",
+          "steps": [
+            "Chia mọi số hạng cho x^2 để được (5 + 1/x^2)/(1 + 4/x^2).",
+            "Khi x tiến tới vô cực, 1/x^2 và 4/x^2 tiến tới 0.",
+            "Giới hạn là 5/1 = 5."
+          ],
+          "answer": "5"
+        }
       }
     },
     {
@@ -159,6 +247,24 @@
           "Simplify to 11."
         ],
         "answer": "11"
+      },
+      "vi": {
+        "title": "Tính giá trị của hàm hợp tại một điểm",
+        "prompt": "Cho f(x) = 2*x + 1 và g(x) = x^2, hãy tính f(g(3)).",
+        "hints": {
+          "guidingQuestion": "Hàm nào cần được tính trước bên trong f(g(3))?",
+          "ruleReminder": "Tính hàm trong g(3) trước, rồi thay kết quả đó vào hàm ngoài f."
+        },
+        "workedExample": {
+          "title": "Ví dụ mẫu: tính f(g(2))",
+          "prompt": "Cho f(x) = 3*x - 1 và g(x) = x^2, hãy tính f(g(2)).",
+          "steps": [
+            "Tính hàm trong: g(2) = 2^2 = 4.",
+            "Thay 4 vào f: f(4) = 3*4 - 1.",
+            "Rút gọn để được 11."
+          ],
+          "answer": "11"
+        }
       }
     },
     {
@@ -191,6 +297,24 @@
           "Simplify to 8*x + 5."
         ],
         "answer": "8*x + 5"
+      },
+      "vi": {
+        "title": "Xây dựng công thức hàm hợp",
+        "prompt": "Cho f(x) = x + 1 và g(x) = 3*x, hãy viết biểu thức cho f(g(x)).",
+        "hints": {
+          "guidingQuestion": "Biểu thức nào mà g(x) cung cấp làm đầu vào cho f?",
+          "ruleReminder": "Thay toàn bộ biểu thức g(x) vào vị trí mà hàm ngoài f dùng biến đầu vào."
+        },
+        "workedExample": {
+          "title": "Ví dụ mẫu: xây dựng f(g(x))",
+          "prompt": "Cho f(x) = 2*x + 5 và g(x) = 4*x, hãy viết biểu thức cho f(g(x)).",
+          "steps": [
+            "Viết f(g(x)) = 2*(g(x)) + 5.",
+            "Thay g(x) = 4*x để được 2*(4*x) + 5.",
+            "Rút gọn để được 8*x + 5."
+          ],
+          "answer": "8*x + 5"
+        }
       }
     },
     {
@@ -223,6 +347,24 @@
           "Divide by h for h not equal to 0 to get 5."
         ],
         "answer": "5"
+      },
+      "vi": {
+        "title": "Rút gọn thương sai phân của hàm tuyến tính",
+        "prompt": "Với f(x) = 3*x + 1, hãy rút gọn (f(2 + h) - f(2))/h với h khác 0.",
+        "hints": {
+          "guidingQuestion": "Thay 2 + h và 2 vào f, sau đó rút gọn tử số trước khi chia cho h.",
+          "ruleReminder": "Với hàm tuyến tính f(x) = m*x + b, thương sai phân rút gọn thành hệ số góc không đổi m với h khác 0."
+        },
+        "workedExample": {
+          "title": "Ví dụ mẫu: thương sai phân tuyến tính",
+          "prompt": "Với f(x) = 5*x - 2, hãy rút gọn (f(1 + h) - f(1))/h với h khác 0.",
+          "steps": [
+            "Tính f(1 + h) = 5*(1 + h) - 2 = 3 + 5*h.",
+            "Trừ f(1) = 3 để được 5*h.",
+            "Chia cho h với h khác 0 để được 5."
+          ],
+          "answer": "5"
+        }
       }
     },
     {
@@ -255,6 +397,24 @@
           "Divide by h to get 10 + h, then let h approach zero to obtain 10."
         ],
         "answer": "10"
+      },
+      "vi": {
+        "title": "Hệ số góc của tiếp tuyến từ định nghĩa đạo hàm",
+        "prompt": "Dùng định nghĩa đạo hàm để tìm hệ số góc của f(x) = x^2 tại x = 3.",
+        "hints": {
+          "guidingQuestion": "Viết thương sai phân ((3 + h)^2 - 3^2)/h và rút gọn trước khi cho h tiến tới 0.",
+          "ruleReminder": "Với f(x) = x^2, thương sai phân tại x = a rút gọn thành 2*a + h; giới hạn khi h tiến tới 0 là 2*a."
+        },
+        "workedExample": {
+          "title": "Ví dụ mẫu: hệ số góc tiếp tuyến từ định nghĩa",
+          "prompt": "Dùng định nghĩa đạo hàm để tìm hệ số góc của f(x) = x^2 tại x = 5.",
+          "steps": [
+            "Viết ((5 + h)^2 - 25)/h.",
+            "Khai triển tử số thành 10*h + h^2.",
+            "Chia cho h để được 10 + h, rồi cho h tiến tới 0 để được 10."
+          ],
+          "answer": "10"
+        }
       }
     },
     {
@@ -294,6 +454,24 @@
           "Simplify to 4*x^3."
         ],
         "answer": "4*x^3"
+      },
+      "vi": {
+        "title": "Đạo hàm của x bình phương",
+        "prompt": "Tìm đạo hàm của f(x) = x^2.",
+        "hints": {
+          "guidingQuestion": "Quy tắc lũy thừa nào áp dụng cho x^n khi n = 2?",
+          "ruleReminder": "Quy tắc lũy thừa: đạo hàm của x^n là n*x^(n-1) với n là hằng số."
+        },
+        "workedExample": {
+          "title": "Ví dụ mẫu: đạo hàm của x^4",
+          "prompt": "Tìm đạo hàm của f(x) = x^4.",
+          "steps": [
+            "Xác định n = 4 trong x^n.",
+            "Nhân với 4 và giảm số mũ đi một để được 4*x^(4-1).",
+            "Rút gọn để được 4*x^3."
+          ],
+          "answer": "4*x^3"
+        }
       }
     },
     {
@@ -333,6 +511,24 @@
           "Write the result 5*x^4."
         ],
         "answer": "5*x^4"
+      },
+      "vi": {
+        "title": "Đạo hàm của x lập phương",
+        "prompt": "Tìm đạo hàm của f(x) = x^3.",
+        "hints": {
+          "guidingQuestion": "Số mũ n trong x^3 là bao nhiêu, và quy tắc lũy thừa làm gì với nó?",
+          "ruleReminder": "Quy tắc lũy thừa: đạo hàm của x^n là n*x^(n-1)."
+        },
+        "workedExample": {
+          "title": "Ví dụ mẫu: đạo hàm của x^5",
+          "prompt": "Tìm đạo hàm của f(x) = x^5.",
+          "steps": [
+            "Xác định n = 5.",
+            "Đưa 5 ra trước và giảm số mũ đi một.",
+            "Viết kết quả 5*x^4."
+          ],
+          "answer": "5*x^4"
+        }
       }
     },
     {
@@ -372,6 +568,24 @@
           "The derivative of 7 is 0, so the result is 8*x - 3."
         ],
         "answer": "8*x - 3"
+      },
+      "vi": {
+        "title": "Đạo hàm của đa thức bậc hai có hằng số",
+        "prompt": "Tìm đạo hàm của f(x) = 3*x^2 + 2*x + 1.",
+        "hints": {
+          "guidingQuestion": "Quy tắc nào áp dụng riêng cho từng số hạng, và điều gì xảy ra với hằng số 1?",
+          "ruleReminder": "Đạo hàm từng số hạng; đạo hàm của hằng số là 0 và đạo hàm của c*x^n là c*n*x^(n-1)."
+        },
+        "workedExample": {
+          "title": "Ví dụ mẫu: đạo hàm của 4*x^2 - 3*x + 7",
+          "prompt": "Tìm đạo hàm của f(x) = 4*x^2 - 3*x + 7.",
+          "steps": [
+            "Đạo hàm của 4*x^2 là 8*x.",
+            "Đạo hàm của -3*x là -3.",
+            "Đạo hàm của 7 là 0, nên kết quả là 8*x - 3."
+          ],
+          "answer": "8*x - 3"
+        }
       }
     },
     {
@@ -411,6 +625,24 @@
           "The constant 9 differentiates to 0."
         ],
         "answer": "20*x^3"
+      },
+      "vi": {
+        "title": "Đạo hàm của hàm bậc ba có hằng số",
+        "prompt": "Tìm đạo hàm của f(x) = 2*x^3 - 5.",
+        "hints": {
+          "guidingQuestion": "Đạo hàm riêng 2*x^3 và hằng số -5.",
+          "ruleReminder": "Giữ hệ số 2 ở trước trong khi quy tắc lũy thừa giảm số mũ đi một; số hạng hằng số có đạo hàm bằng 0."
+        },
+        "workedExample": {
+          "title": "Ví dụ mẫu: đạo hàm của 5*x^4 + 9",
+          "prompt": "Tìm đạo hàm của f(x) = 5*x^4 + 9.",
+          "steps": [
+            "Giữ hệ số 5 và đạo hàm x^4 để được 4*x^3.",
+            "Nhân 5*4*x^3 để được 20*x^3.",
+            "Hằng số 9 có đạo hàm bằng 0."
+          ],
+          "answer": "20*x^3"
+        }
       }
     },
     {
@@ -446,6 +678,24 @@
           "Multiply to get 2*cos(x)."
         ],
         "answer": "2*cos(x)"
+      },
+      "vi": {
+        "title": "Đạo hàm của hàm sin",
+        "prompt": "Tìm đạo hàm của f(x) = sin(x).",
+        "hints": {
+          "guidingQuestion": "Quy tắc đạo hàm lượng giác cơ bản nào áp dụng cho sin, và dấu của nó có giữ nguyên dương không?",
+          "ruleReminder": "Dùng quy tắc dấu của đạo hàm lượng giác cơ bản; hàm sin giữ dấu dương."
+        },
+        "workedExample": {
+          "title": "Ví dụ mẫu: đạo hàm của 2*sin(x)",
+          "prompt": "Tìm đạo hàm của f(x) = 2*sin(x).",
+          "steps": [
+            "Đạo hàm của sin(x) là cos(x).",
+            "Giữ hệ số nhân 2.",
+            "Nhân để được 2*cos(x)."
+          ],
+          "answer": "2*cos(x)"
+        }
       }
     },
     {
@@ -481,6 +731,24 @@
           "Simplify to 2*sin(x)."
         ],
         "answer": "2*sin(x)"
+      },
+      "vi": {
+        "title": "Đạo hàm của hàm cos",
+        "prompt": "Tìm đạo hàm của f(x) = cos(x).",
+        "hints": {
+          "guidingQuestion": "Quy tắc đạo hàm lượng giác cơ bản nào áp dụng cho cos, và dấu có đổi khi lấy đạo hàm không?",
+          "ruleReminder": "Dùng quy tắc dấu của đạo hàm lượng giác cơ bản; hàm cos đổi dấu khi lấy đạo hàm."
+        },
+        "workedExample": {
+          "title": "Ví dụ mẫu: đạo hàm của -2*cos(x)",
+          "prompt": "Tìm đạo hàm của f(x) = -2*cos(x).",
+          "steps": [
+            "Đạo hàm của cos(x) là -sin(x).",
+            "Nhân với hằng số -2.",
+            "Rút gọn để được 2*sin(x)."
+          ],
+          "answer": "2*sin(x)"
+        }
       }
     },
     {
@@ -515,6 +783,24 @@
           "Simplify to 4*exp(x)."
         ],
         "answer": "4*exp(x)"
+      },
+      "vi": {
+        "title": "Đạo hàm của hàm mũ cơ số e",
+        "prompt": "Tìm đạo hàm của f(x) = exp(x).",
+        "hints": {
+          "guidingQuestion": "Quy tắc đạo hàm cơ bản nào áp dụng cho hàm mũ tự nhiên, và có xuất hiện thêm hệ số nào không?",
+          "ruleReminder": "Dùng quy tắc đạo hàm cơ bản của hàm mũ tự nhiên; kiểm tra xem có xuất hiện thêm hệ số nào khi lấy đạo hàm không."
+        },
+        "workedExample": {
+          "title": "Ví dụ mẫu: đạo hàm của 4*exp(x)",
+          "prompt": "Tìm đạo hàm của f(x) = 4*exp(x).",
+          "steps": [
+            "Đạo hàm của exp(x) là exp(x).",
+            "Giữ hệ số nhân 4.",
+            "Rút gọn để được 4*exp(x)."
+          ],
+          "answer": "4*exp(x)"
+        }
       }
     },
     {
@@ -549,6 +835,24 @@
           "Multiply to get 3/x."
         ],
         "answer": "3/x"
+      },
+      "vi": {
+        "title": "Đạo hàm của logarit tự nhiên",
+        "prompt": "Tìm đạo hàm của f(x) = ln(x) với x > 0.",
+        "hints": {
+          "guidingQuestion": "Quy tắc đạo hàm của hàm ngược liên hệ logarit tự nhiên với hàm mũ tự nhiên như thế nào?",
+          "ruleReminder": "Với đầu vào dương, áp dụng quy tắc đạo hàm của hàm ngược ghép logarit tự nhiên với hàm mũ tự nhiên."
+        },
+        "workedExample": {
+          "title": "Ví dụ mẫu: đạo hàm của 3*ln(x)",
+          "prompt": "Tìm đạo hàm của f(x) = 3*ln(x) với x > 0.",
+          "steps": [
+            "Đạo hàm của ln(x) là 1/x.",
+            "Giữ hệ số nhân 3.",
+            "Nhân để được 3/x."
+          ],
+          "answer": "3/x"
+        }
       }
     },
     {
@@ -584,6 +888,24 @@
           "Apply u'*v + u*v' to get cos(x) - x*sin(x)."
         ],
         "answer": "cos(x) - x*sin(x)"
+      },
+      "vi": {
+        "title": "Đạo hàm của x sin(x)",
+        "prompt": "Tìm đạo hàm của f(x) = x sin(x) bằng quy tắc tích.",
+        "hints": {
+          "guidingQuestion": "Viết quy tắc tích theo hai thừa số và đạo hàm của chúng trước khi thay vào.",
+          "ruleReminder": "Quy tắc tích: (u*v)' = u'*v + u*v'."
+        },
+        "workedExample": {
+          "title": "Ví dụ mẫu: đạo hàm của x*cos(x)",
+          "prompt": "Tìm đạo hàm của f(x) = x*cos(x).",
+          "steps": [
+            "Đặt u = x và v = cos(x).",
+            "Khi đó u' = 1 và v' = -sin(x).",
+            "Áp dụng u'*v + u*v' để được cos(x) - x*sin(x)."
+          ],
+          "answer": "cos(x) - x*sin(x)"
+        }
       }
     },
     {
@@ -618,6 +940,24 @@
           "Apply u'*v + u*v' to get 2*exp(x) + 2*x*exp(x)."
         ],
         "answer": "2*exp(x) + 2*x*exp(x)"
+      },
+      "vi": {
+        "title": "Đạo hàm của x nhân exp(x)",
+        "prompt": "Tìm đạo hàm của f(x) = x*exp(x).",
+        "hints": {
+          "guidingQuestion": "Áp dụng quy tắc tích với u = x và v = exp(x).",
+          "ruleReminder": "Quy tắc tích: (u*v)' = u'*v + u*v'; lấy đạo hàm từng thừa số bằng quy tắc lũy thừa và hàm mũ tự nhiên."
+        },
+        "workedExample": {
+          "title": "Ví dụ mẫu: đạo hàm của 2*x*exp(x)",
+          "prompt": "Tìm đạo hàm của f(x) = 2*x*exp(x).",
+          "steps": [
+            "Đặt u = 2*x và v = exp(x).",
+            "Khi đó u' = 2 và v' = exp(x).",
+            "Áp dụng u'*v + u*v' để được 2*exp(x) + 2*x*exp(x)."
+          ],
+          "answer": "2*exp(x) + 2*x*exp(x)"
+        }
       }
     },
     {
@@ -653,6 +993,24 @@
           "Apply (u'*v - u*v')/v^2 to get (-sin(x)*x - cos(x))/x^2."
         ],
         "answer": "(-sin(x)*x - cos(x))/x^2"
+      },
+      "vi": {
+        "title": "Đạo hàm của sin(x) / x",
+        "prompt": "Tìm đạo hàm của f(x) = sin(x) / x bằng quy tắc thương.",
+        "hints": {
+          "guidingQuestion": "Phát biểu quy tắc thương và xác định u, v trước khi lấy đạo hàm.",
+          "ruleReminder": "Quy tắc thương: (u/v)' = (u'*v - u*v')/v^2."
+        },
+        "workedExample": {
+          "title": "Ví dụ mẫu: đạo hàm của cos(x)/x",
+          "prompt": "Tìm đạo hàm của f(x) = cos(x)/x.",
+          "steps": [
+            "Đặt u = cos(x) và v = x.",
+            "Khi đó u' = -sin(x) và v' = 1.",
+            "Áp dụng (u'*v - u*v')/v^2 để được (-sin(x)*x - cos(x))/x^2."
+          ],
+          "answer": "(-sin(x)*x - cos(x))/x^2"
+        }
       }
     },
     {
@@ -687,6 +1045,24 @@
           "Cancel one exp(x) factor to obtain (1 - x)/exp(x)."
         ],
         "answer": "(1 - x)/exp(x)"
+      },
+      "vi": {
+        "title": "Đạo hàm của x bình phương trên exp(x)",
+        "prompt": "Tìm đạo hàm của f(x) = x^2/exp(x).",
+        "hints": {
+          "guidingQuestion": "Dùng quy tắc thương với u = x^2 và v = exp(x).",
+          "ruleReminder": "Quy tắc thương: (u/v)' = (u'*v - u*v')/v^2; lấy đạo hàm riêng tử số và mẫu số bằng quy tắc lũy thừa và hàm mũ tự nhiên."
+        },
+        "workedExample": {
+          "title": "Ví dụ mẫu: đạo hàm của x/exp(x)",
+          "prompt": "Tìm đạo hàm của f(x) = x/exp(x).",
+          "steps": [
+            "Đặt u = x và v = exp(x), nên u' = 1 và v' = exp(x).",
+            "Áp dụng (u'*v - u*v')/v^2 để được (exp(x) - x*exp(x))/exp(x)^2.",
+            "Khử một thừa số exp(x) để được (1 - x)/exp(x)."
+          ],
+          "answer": "(1 - x)/exp(x)"
+        }
       }
     },
     {
@@ -723,6 +1099,24 @@
           "Multiply h'(g(x))*g'(x) to get -sin(x^2)*2*x."
         ],
         "answer": "-sin(x^2)*2*x"
+      },
+      "vi": {
+        "title": "Đạo hàm của sin(x^2)",
+        "prompt": "Tìm đạo hàm của f(x) = sin(x^2) bằng quy tắc chuỗi.",
+        "hints": {
+          "guidingQuestion": "Hàm ngoài h(t) và hàm trong g(x) trong sin(x^2) là gì?",
+          "ruleReminder": "Quy tắc chuỗi: đạo hàm của h(g(x)) là h'(g(x))*g'(x)."
+        },
+        "workedExample": {
+          "title": "Ví dụ mẫu: đạo hàm của cos(x^2)",
+          "prompt": "Tìm đạo hàm của f(x) = cos(x^2).",
+          "steps": [
+            "Xác định hàm ngoài h(t) = cos(t) và hàm trong g(x) = x^2.",
+            "Đạo hàm ngoài: h'(t) = -sin(t); đạo hàm trong: g'(x) = 2*x.",
+            "Nhân h'(g(x))*g'(x) để được -sin(x^2)*2*x."
+          ],
+          "answer": "-sin(x^2)*2*x"
+        }
       }
     },
     {
@@ -757,6 +1151,24 @@
           "Multiply to get 3*exp(3*x)."
         ],
         "answer": "3*exp(3*x)"
+      },
+      "vi": {
+        "title": "Đạo hàm của exp(x bình phương)",
+        "prompt": "Tìm đạo hàm của f(x) = exp(x^2).",
+        "hints": {
+          "guidingQuestion": "Xác định hàm mũ ngoài và hàm trong x^2 trước khi áp dụng quy tắc chuỗi.",
+          "ruleReminder": "Quy tắc chuỗi: đạo hàm của exp(g(x)) là exp(g(x))*g'(x)."
+        },
+        "workedExample": {
+          "title": "Ví dụ mẫu: đạo hàm của exp(3*x)",
+          "prompt": "Tìm đạo hàm của f(x) = exp(3*x).",
+          "steps": [
+            "Xác định hàm ngoài exp(t) và hàm trong g(x) = 3*x.",
+            "Đạo hàm của hàm ngoài vẫn là exp(t); g'(x) = 3.",
+            "Nhân để được 3*exp(3*x)."
+          ],
+          "answer": "3*exp(3*x)"
+        }
       }
     },
     {
@@ -789,6 +1201,24 @@
           "Substitute x = 5 and y = 5 to get -1."
         ],
         "answer": "-1"
+      },
+      "vi": {
+        "title": "Hệ số góc ẩn trên đường tròn",
+        "prompt": "Cho x^2 + y^2 = 25, tìm dy/dx tại điểm (3, 4).",
+        "hints": {
+          "guidingQuestion": "Lấy đạo hàm hai vế theo x, nhớ rằng y là một hàm của x.",
+          "ruleReminder": "Với x^2 + y^2 = r^2, ta có 2*x + 2*y*(dy/dx) = 0, nên dy/dx = -x/y tại mỗi điểm."
+        },
+        "workedExample": {
+          "title": "Ví dụ mẫu: hệ số góc ẩn trên đường tròn",
+          "prompt": "Cho x^2 + y^2 = 50, tìm dy/dx tại điểm (5, 5).",
+          "steps": [
+            "Lấy đạo hàm x^2 + y^2 = 50 theo x để được 2*x + 2*y*(dy/dx) = 0.",
+            "Giải ra dy/dx = -x/y.",
+            "Thay x = 5 và y = 5 để được -1."
+          ],
+          "answer": "-1"
+        }
       }
     },
     {
@@ -821,6 +1251,24 @@
           "Substitute x = 3 and y = 4 to get -4/3."
         ],
         "answer": "-4/3"
+      },
+      "vi": {
+        "title": "Hệ số góc ẩn từ một tích",
+        "prompt": "Cho x*y = 6, tìm dy/dx tại điểm (2, 3).",
+        "hints": {
+          "guidingQuestion": "Lấy đạo hàm x*y bằng quy tắc tích, coi y là một hàm của x.",
+          "ruleReminder": "Với x*y = c, ta có y + x*(dy/dx) = 0, nên dy/dx = -y/x tại mỗi điểm."
+        },
+        "workedExample": {
+          "title": "Ví dụ mẫu: hệ số góc ẩn từ một tích",
+          "prompt": "Cho x*y = 12, tìm dy/dx tại điểm (3, 4).",
+          "steps": [
+            "Lấy đạo hàm x*y = 12 theo x bằng quy tắc tích để được y + x*(dy/dx) = 0.",
+            "Giải ra dy/dx = -y/x.",
+            "Thay x = 3 và y = 4 để được -4/3."
+          ],
+          "answer": "-4/3"
+        }
       }
     }
   ]

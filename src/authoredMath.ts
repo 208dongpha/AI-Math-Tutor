@@ -46,6 +46,10 @@ function isLower(value: string | undefined): boolean {
   return value !== undefined && value >= "a" && value <= "z";
 }
 
+function isUnicodeWordCharacter(value: string | undefined): boolean {
+  return value !== undefined && /[\p{L}\p{M}]/u.test(value);
+}
+
 function lexMath(source: string, start: number): {
   tokens: MathToken[];
   end: number;
@@ -443,10 +447,14 @@ function canStartMath(text: string, index: number): boolean {
   }
   const previous = index > 0 ? text[index - 1] : undefined;
   if (isLower(character)) {
-    return !isLower(previous) && previous !== "'";
+    return !isLower(previous) && !isUnicodeWordCharacter(previous) && previous !== "'";
   }
   if (isDigit(character)) {
-    return !isLower(previous) && previous !== "'";
+    return (
+      !isLower(previous) &&
+      !isUnicodeWordCharacter(previous) &&
+      previous !== "'"
+    );
   }
   return character === "(" || character === "-";
 }
@@ -463,7 +471,9 @@ function formatAuthoredText(text: string): string {
       const lexed = lexMath(text, index);
       if (lexed !== null && lexed.hasStrong) {
         const parsed = new MathParser(lexed.tokens).parse();
-        if (parsed !== null) {
+        // Do not cut a math token out of a non-ASCII word such as "hàm" or
+        // "và" where an ASCII letter is followed by a Vietnamese diacritic.
+        if (parsed !== null && !isUnicodeWordCharacter(text[lexed.end])) {
           output += `\\(${renderMathNode(parsed)}\\)`;
           index = lexed.end;
           continue;

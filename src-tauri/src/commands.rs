@@ -14,9 +14,10 @@ use tutor_core::{
     CatalogError, ConfigError, DEFAULT_MODEL, Database, DatabaseHealth, DbError, GenerationResult,
     HintDeliveryOptions, LlmClient, LlmError, OllamaClient, OllamaStatus, PracticeAnswers,
     PracticeError, PracticeExercise, PracticePreview, PracticeSubmission, TutorAnswers,
-    TutorCatalog, TutorContentError, TutorPreview, TutorPreviewError, TutorSessionError,
-    TutorSessionSnapshot, TutorSubmission, built_in_catalog, built_in_tutor_catalog,
-    continue_tutor as continue_tutor_core, is_supported_model, ollama_status,
+    TutorCatalog, TutorContentError, TutorLanguage, TutorPreview, TutorPreviewError,
+    TutorSessionError, TutorSessionSnapshot, TutorSubmission, built_in_catalog,
+    built_in_tutor_catalog, continue_tutor as continue_tutor_core, is_supported_model,
+    localize_tutor_snapshot, ollama_status,
     preview_practice_answer as preview_practice_answer_core,
     preview_tutor_answer as preview_tutor_answer_core, resolve_database_path_from_env,
     restart_tutor_session as restart_tutor_session_core, run_diagnostic,
@@ -168,27 +169,35 @@ pub fn preview_tutor_answer(
 /// Starts or resumes the single local tutor session.
 #[tauri::command]
 pub async fn start_or_resume_tutor(
+    language: Option<String>,
     state: State<'_, AppState>,
 ) -> Result<TutorSessionSnapshot, ApiError> {
+    let language = tutor_language(language)?;
     let path = Arc::clone(&state.db_path);
     let slot = Arc::clone(&state.database);
 
-    tauri::async_runtime::spawn_blocking(move || start_or_resume_tutor_task(&path, &slot))
-        .await
-        .map_err(|_| ApiError::new("DB_OPEN_FAILED", "the tutor session task did not complete"))?
+    tauri::async_runtime::spawn_blocking(move || {
+        start_or_resume_tutor_task_in(&path, &slot, language)
+    })
+    .await
+    .map_err(|_| ApiError::new("DB_OPEN_FAILED", "the tutor session task did not complete"))?
 }
 
 /// Explicitly restarts the tutor session while preserving prior history.
 #[tauri::command]
 pub async fn restart_tutor_session(
+    language: Option<String>,
     state: State<'_, AppState>,
 ) -> Result<TutorSessionSnapshot, ApiError> {
+    let language = tutor_language(language)?;
     let path = Arc::clone(&state.db_path);
     let slot = Arc::clone(&state.database);
 
-    tauri::async_runtime::spawn_blocking(move || restart_tutor_session_task(&path, &slot))
-        .await
-        .map_err(|_| ApiError::new("DB_OPEN_FAILED", "the tutor restart task did not complete"))?
+    tauri::async_runtime::spawn_blocking(move || {
+        restart_tutor_session_task_in(&path, &slot, language)
+    })
+    .await
+    .map_err(|_| ApiError::new("DB_OPEN_FAILED", "the tutor restart task did not complete"))?
 }
 
 /// Grades and commits one tutor answer draft.
@@ -203,15 +212,17 @@ pub async fn submit_tutor_answer(
     answers: TutorAnswers,
     phrase_hints: Option<bool>,
     model: Option<String>,
+    language: Option<String>,
     state: State<'_, AppState>,
 ) -> Result<TutorSubmission, ApiError> {
+    let language = tutor_language(language)?;
     let options = hint_delivery_options(phrase_hints, model)?;
     if !options.enabled {
         let path = Arc::clone(&state.db_path);
         let slot = Arc::clone(&state.database);
 
         return tauri::async_runtime::spawn_blocking(move || {
-            submit_tutor_answer_task(&path, &slot, session_id, revision, &answers)
+            submit_tutor_answer_task_in(&path, &slot, session_id, revision, &answers, language)
         })
         .await
         .map_err(|_| {
@@ -235,16 +246,18 @@ pub async fn submit_tutor_answer(
         .as_ref()
         .as_ref()
         .map_err(|error| map_llm(error.clone()))?;
-    submit_tutor_answer_with_phrasing(
+    let client = Some(client);
+    let submission = submit_tutor_answer_with_phrasing(
         database.as_ref(),
         &catalog,
         session_id,
         revision,
         &answers,
         &options,
-        Some(client),
+        client,
     )
-    .await
+    .await?;
+    Ok(localize_submission(&catalog, submission, language))
 }
 
 /// Continues from Reteach into normal selection using the current revision.
@@ -252,16 +265,26 @@ pub async fn submit_tutor_answer(
 pub async fn continue_tutor(
     session_id: i64,
     revision: u64,
+    language: Option<String>,
     state: State<'_, AppState>,
 ) -> Result<TutorSessionSnapshot, ApiError> {
+    let language = tutor_language(language)?;
     let path = Arc::clone(&state.db_path);
     let slot = Arc::clone(&state.database);
 
     tauri::async_runtime::spawn_blocking(move || {
-        continue_tutor_task(&path, &slot, session_id, revision)
+        continue_tutor_task_in(&path, &slot, session_id, revision, language)
     })
     .await
     .map_err(|_| ApiError::new("DB_OPEN_FAILED", "the tutor continue task did not complete"))?
+}
+
+fn tutor_language(language: Option<String>) -> Result<TutorLanguage, ApiError> {
+    match language {
+        None => Ok(TutorLanguage::English),
+        Some(code) => TutorLanguage::from_code(&code)
+            .ok_or_else(|| ApiError::new("INVALID_INPUT", "unsupported tutor display language")),
+    }
 }
 
 fn hint_delivery_options(
@@ -300,6 +323,15 @@ async fn submit_tutor_answer_with_phrasing<C: LlmClient + ?Sized>(
     .map_err(map_tutor_session)
 }
 
+fn localize_submission(
+    catalog: &TutorCatalog,
+    mut submission: TutorSubmission,
+    language: TutorLanguage,
+) -> TutorSubmission {
+    submission.session = localize_tutor_snapshot(catalog, &submission.session, language);
+    submission
+}
+
 fn database_handle(
     path: &Result<PathBuf, ConfigError>,
     slot: &Mutex<Option<Arc<Database>>>,
@@ -326,26 +358,47 @@ fn with_database<T>(
     action(database.as_ref())
 }
 
+#[cfg(test)]
 fn start_or_resume_tutor_task(
     path: &Result<PathBuf, ConfigError>,
     slot: &Mutex<Option<Arc<Database>>>,
 ) -> Result<TutorSessionSnapshot, ApiError> {
-    let catalog = built_in_tutor_catalog().map_err(map_tutor_content)?;
-    with_database(path, slot, |database| {
-        start_or_resume_tutor_core(database, &catalog).map_err(map_tutor_session)
-    })
+    start_or_resume_tutor_task_in(path, slot, TutorLanguage::English)
 }
 
+fn start_or_resume_tutor_task_in(
+    path: &Result<PathBuf, ConfigError>,
+    slot: &Mutex<Option<Arc<Database>>>,
+    language: TutorLanguage,
+) -> Result<TutorSessionSnapshot, ApiError> {
+    let catalog = built_in_tutor_catalog().map_err(map_tutor_content)?;
+    let snapshot = with_database(path, slot, |database| {
+        start_or_resume_tutor_core(database, &catalog).map_err(map_tutor_session)
+    })?;
+    Ok(localize_tutor_snapshot(&catalog, &snapshot, language))
+}
+
+#[cfg(test)]
 fn restart_tutor_session_task(
     path: &Result<PathBuf, ConfigError>,
     slot: &Mutex<Option<Arc<Database>>>,
 ) -> Result<TutorSessionSnapshot, ApiError> {
-    let catalog = built_in_tutor_catalog().map_err(map_tutor_content)?;
-    with_database(path, slot, |database| {
-        restart_tutor_session_core(database, &catalog).map_err(map_tutor_session)
-    })
+    restart_tutor_session_task_in(path, slot, TutorLanguage::English)
 }
 
+fn restart_tutor_session_task_in(
+    path: &Result<PathBuf, ConfigError>,
+    slot: &Mutex<Option<Arc<Database>>>,
+    language: TutorLanguage,
+) -> Result<TutorSessionSnapshot, ApiError> {
+    let catalog = built_in_tutor_catalog().map_err(map_tutor_content)?;
+    let snapshot = with_database(path, slot, |database| {
+        restart_tutor_session_core(database, &catalog).map_err(map_tutor_session)
+    })?;
+    Ok(localize_tutor_snapshot(&catalog, &snapshot, language))
+}
+
+#[cfg(test)]
 fn submit_tutor_answer_task(
     path: &Result<PathBuf, ConfigError>,
     slot: &Mutex<Option<Arc<Database>>>,
@@ -353,23 +406,54 @@ fn submit_tutor_answer_task(
     revision: u64,
     answers: &TutorAnswers,
 ) -> Result<TutorSubmission, ApiError> {
-    let catalog = built_in_tutor_catalog().map_err(map_tutor_content)?;
-    with_database(path, slot, |database| {
-        submit_tutor_answer_core(database, &catalog, session_id, revision, answers)
-            .map_err(map_tutor_session)
-    })
+    submit_tutor_answer_task_in(
+        path,
+        slot,
+        session_id,
+        revision,
+        answers,
+        TutorLanguage::English,
+    )
 }
 
+fn submit_tutor_answer_task_in(
+    path: &Result<PathBuf, ConfigError>,
+    slot: &Mutex<Option<Arc<Database>>>,
+    session_id: i64,
+    revision: u64,
+    answers: &TutorAnswers,
+    language: TutorLanguage,
+) -> Result<TutorSubmission, ApiError> {
+    let catalog = built_in_tutor_catalog().map_err(map_tutor_content)?;
+    let submission = with_database(path, slot, |database| {
+        submit_tutor_answer_core(database, &catalog, session_id, revision, answers)
+            .map_err(map_tutor_session)
+    })?;
+    Ok(localize_submission(&catalog, submission, language))
+}
+
+#[cfg(test)]
 fn continue_tutor_task(
     path: &Result<PathBuf, ConfigError>,
     slot: &Mutex<Option<Arc<Database>>>,
     session_id: i64,
     revision: u64,
 ) -> Result<TutorSessionSnapshot, ApiError> {
+    continue_tutor_task_in(path, slot, session_id, revision, TutorLanguage::English)
+}
+
+fn continue_tutor_task_in(
+    path: &Result<PathBuf, ConfigError>,
+    slot: &Mutex<Option<Arc<Database>>>,
+    session_id: i64,
+    revision: u64,
+    language: TutorLanguage,
+) -> Result<TutorSessionSnapshot, ApiError> {
     let catalog = built_in_tutor_catalog().map_err(map_tutor_content)?;
-    with_database(path, slot, |database| {
+    let snapshot = with_database(path, slot, |database| {
         continue_tutor_core(database, &catalog, session_id, revision).map_err(map_tutor_session)
-    })
+    })?;
+    Ok(localize_tutor_snapshot(&catalog, &snapshot, language))
 }
 
 fn map_tutor_content(error: TutorContentError) -> ApiError {
@@ -1419,5 +1503,125 @@ mod tests {
         assert_eq!(stale.code, "TUTOR_STALE_REVISION");
         assert_eq!(stale_fake.calls(), 0);
         assert_eq!(attempt_count(&stale_db), 0);
+    }
+
+    #[test]
+    fn tutor_commands_localize_visible_strings_and_keep_english_attempt_records() {
+        assert_eq!(
+            tutor_language(None).expect("default language"),
+            TutorLanguage::English
+        );
+        assert_eq!(
+            tutor_language(Some("vi".to_string())).expect("vietnamese"),
+            TutorLanguage::Vietnamese
+        );
+        let invalid = tutor_language(Some("fr".to_string())).expect_err("unsupported language");
+        assert_eq!(invalid.code, "INVALID_INPUT");
+
+        let (_directory, path) = temporary_database_path();
+        let path_slot = Ok(path);
+        let database_slot = Mutex::new(None);
+        let catalog = built_in_tutor_catalog().expect("tutor catalog");
+        let item = catalog.get("algebra-expand-square").expect("algebra item");
+
+        let start =
+            start_or_resume_tutor_task_in(&path_slot, &database_slot, TutorLanguage::Vietnamese)
+                .expect("vietnamese start");
+        assert_eq!(start.content_version, 1);
+        let summary = start.item.as_ref().expect("vietnamese summary");
+        assert_eq!(summary.title, item.vi.title);
+        assert_eq!(summary.prompt, item.vi.prompt);
+        assert_eq!(summary.concept_name, item.concept_name_vi);
+        assert_eq!(summary.id, item.id);
+        let start_value = serde_json::to_value(&start).expect("start json");
+        assert_no_hidden_tutor_keys(&start_value, "localized start");
+        let start_text = serde_json::to_string(&start).expect("start text");
+        assert!(!start_text.contains(&item.vi.hints.guiding_question));
+        assert!(!start_text.contains(&item.vi.hints.rule_reminder));
+        assert!(!start_text.contains(&item.vi.worked_example.answer));
+
+        let wrong = tutor_answer("x^2 + 2*x + 4");
+        let first = submit_tutor_answer_task_in(
+            &path_slot,
+            &database_slot,
+            start.session_id,
+            start.revision,
+            &wrong,
+            TutorLanguage::Vietnamese,
+        )
+        .expect("vietnamese first wrong");
+        assert_eq!(first.attempt_id, 1);
+        assert_eq!(first.session.hint_level, 1);
+        let hint = first
+            .session
+            .hint
+            .as_ref()
+            .expect("vietnamese guiding hint");
+        assert_eq!(hint.text, item.vi.hints.guiding_question);
+        assert_eq!(
+            serde_json::to_value(hint).expect("hint json")["source"],
+            "prepared"
+        );
+        let first_value = serde_json::to_value(&first).expect("first json");
+        assert_no_hidden_tutor_keys(&first_value, "localized first submission");
+        let first_text = serde_json::to_string(&first).expect("first text");
+        assert!(!first_text.contains(&item.vi.hints.rule_reminder));
+        assert!(!first_text.contains("workedExample"));
+        assert!(!first_text.contains(&item.vi.worked_example.answer));
+
+        let second = submit_tutor_answer_task_in(
+            &path_slot,
+            &database_slot,
+            start.session_id,
+            first.session.revision,
+            &wrong,
+            TutorLanguage::Vietnamese,
+        )
+        .expect("vietnamese second wrong");
+        assert_eq!(
+            second.session.hint.as_ref().map(|hint| hint.text.as_str()),
+            Some(item.vi.hints.rule_reminder.as_str())
+        );
+        let third = submit_tutor_answer_task_in(
+            &path_slot,
+            &database_slot,
+            start.session_id,
+            second.session.revision,
+            &wrong,
+            TutorLanguage::Vietnamese,
+        )
+        .expect("vietnamese third wrong");
+        let reteach = third.session.reteach.as_ref().expect("vietnamese reteach");
+        assert_eq!(reteach.concept_name, item.concept_name_vi);
+        assert_eq!(reteach.worked_example, item.vi.worked_example);
+        let third_value = serde_json::to_value(&third).expect("third json");
+        assert_no_secret_tutor_keys(&third_value, "localized reteach");
+
+        // Canonical English snapshot remains available from the default helper.
+        let english_snapshot =
+            start_or_resume_tutor_task(&path_slot, &database_slot).expect("english resume");
+        let english_reteach = english_snapshot.reteach.as_ref().expect("english reteach");
+        assert_eq!(english_reteach.concept_name, item.concept_name);
+        assert_eq!(english_reteach.worked_example, item.worked_example);
+
+        // Persisted attempts keep the canonical English exercise summary shape.
+        let canonical_exercise = serde_json::to_string(&item.summary()).expect("canonical summary");
+        let persisted_exercises = database_slot
+            .lock()
+            .expect("database lock")
+            .as_ref()
+            .expect("opened database")
+            .with_connection(|connection| {
+                let mut statement =
+                    connection.prepare("SELECT exercise FROM attempts ORDER BY id")?;
+                let rows = statement.query_map([], |row| row.get::<_, String>(0))?;
+                rows.collect::<Result<Vec<_>, _>>()
+            })
+            .expect("attempt exercises");
+        assert_eq!(persisted_exercises, vec![canonical_exercise; 3]);
+        for exercise in persisted_exercises {
+            assert!(!exercise.contains(&item.vi.title));
+            assert!(!exercise.contains(&item.vi.prompt));
+        }
     }
 }
