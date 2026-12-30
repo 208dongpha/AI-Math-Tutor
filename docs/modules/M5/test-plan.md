@@ -3,16 +3,18 @@
 Status: active spec- and design-derived QA plan; execution evidence belongs in
 `test-report.md` and per-task handoffs.
 Author: QA, DeepSeek V4.1 Flash 1214 (OpenCode), Developer and QA.
-Branch: `feat/m5-tutor`.
+Branch: `main` (main-only workflow; T6 delivered on main).
 Sources: [AI Tutor specification](../../spec/AI_TUTOR_SPEC.md) sections 4-7, 11 and 13;
-[AGENTS.md](../../../AGENTS.md); approved [design](design.md) at `844b088`;
-[design approval](design-approval.md); M1-M4 merged evidence.
+[AGENTS.md](../../../AGENTS.md); approved [design](design.md) at `844b088` and Owner
+addenda; [design approval](design-approval.md); M1-M4 merged evidence.
 
 This plan is written from the specification and approved design, not from the
 implementation. M5 delivers the deterministic tutoring loop and prepared content on top
 of M4. The complete module must work with Ollama disabled; optional LLM phrasing must
-never control correctness, mastery, diagnosis or progression. T1-T5 are delivered;
-T6 remains the pending task until its native walkthrough and QA handoff are delivered.
+never control correctness, mastery, diagnosis or progression. T1-T6 are delivered on
+main; execution evidence is in [test-report.md](test-report.md), [t6-handoff.md](t6-handoff.md)
+and [walkthrough.md](walkthrough.md). Independent Codex review and Owner/Tech Lead
+sign-off remain pending.
 
 ## 1. Test classification and commands
 
@@ -21,7 +23,7 @@ T6 remains the pending task until its native walkthrough and QA handoff are deli
 | Deterministic `tutor-core` unit/integration tests | T1 tutor content validation, coverage, targets/domains, hints/worked examples, deterministic selection, M2/M4 grading; later T2-T4 session/hints/diagnosis | None; temporary databases/fake LLM only | Mandatory |
 | Tauri boundary tests | T5 commands, snapshot payload boundaries, no hidden targets/templates/future hints, Practice command regression | Temporary local SQLite file | Mandatory from T5 |
 | Frontend Vitest tests | T5 Tutor UI, KaTeX preview/confirmation, field errors, keyboard/focus, responsive Riptide UI, chat-first bilingual shell and collapse, preserved Practice UI | jsdom/mocked invoke | Mandatory from T5 |
-| Workspace quality gates | Rust fmt/clippy/tests, frontend lint/typecheck/build/tests | No live model | Mandatory before every push |
+| Workspace quality gates | Rust fmt/clippy/tests, frontend lint/typecheck/build/tests | No live model | Mandatory before every push to `main` |
 | Native Windows walkthrough | T6 complete session with Ollama stopped, restart, both hints, diagnosis, reteaching and next item, DB evidence | Windows 11 + WebView2; temporary QA DB; Ollama stopped | Mandatory for T6 |
 | Static boundary review | Business logic in `tutor-core`; no Tauri/UI business rules; no runtime `unwrap()`/`expect()`; hidden content not in serialized snapshots | None | Mandatory each task |
 | Documentation review | Task handoffs, test report PASS/FAIL/NOT RUN, seven-section English walkthrough, README/STATUS accuracy | None | Mandatory for T6 |
@@ -46,7 +48,7 @@ each shell. Focused commands do not replace the full gates.
 ### M5-AC1 (T1) — reviewed content and deterministic selection/grading
 
 - **Type:** Deterministic Rust catalog/validation/selection/grading tests.
-- **Planned checks:**
+- **Checks:**
   1. `content/tutor.json` (or equivalent validated tutor content) covers all **12**
      skills from the validated derivative concept graph with at least **two distinct**
      single-skill items per skill (at least 24 items); item IDs are stable, unique, and
@@ -97,10 +99,10 @@ each shell. Focused commands do not replace the full gates.
       accepted, and formula items declare the variable used in their prompt (for example
       `h` for the difference-quotient simplification).
 
-### M5-AC2 (T2, planned) — session and persistence
+### M5-AC2 (T2, delivered) — session and persistence
 
 - **Type:** Table-driven core tests with temporary SQLite databases.
-- **Planned checks:**
+- **Checks:**
   1. Additive versioned migration adds session state (current item, phase, hint level,
      item rotation, hypotheses, ordered probe records, active probe, revision, content
      version) while preserving M3/M4 tables/data and existing attempts/mastery.
@@ -117,10 +119,10 @@ each shell. Focused commands do not replace the full gates.
      attempts keep full evidence and Practice behavior is unchanged. Unverified keeps
      field-specific actionable feedback; scalar limit/slope examples cover both.
 
-### M5-AC3 (T3, planned) — diagnosis and reteaching integration
+### M5-AC3 (T3, delivered) — diagnosis and reteaching integration
 
 - **Type:** Deterministic session/core tests.
-- **Planned checks:**
+- **Checks:**
   1. Third Incorrect starts M4 diagnosis from empty probe history with the answer's
      hypotheses; original attempt is outside the six-probe budget; no nested diagnosis.
   2. `NextProbe` presents one item for that skill with repeat rotation; each completed
@@ -134,10 +136,10 @@ each shell. Focused commands do not replace the full gates.
      updates, roll back the decision on failed save, preserve v1/v2 history through the
      additive v3 migration, and use current mastery only for subsequent continue selection.
 
-### M5-AC4 (T4, planned) — prepared and optional LLM hint delivery
+### M5-AC4 (T4, delivered) — prepared and optional LLM hint delivery
 
 - **Type:** Deterministic tests with fake `LlmClient`; no live Ollama.
-- **Planned checks:**
+- **Checks:**
   1. Ollama disabled/stopped performs zero LLM calls and shows prepared guiding question
      then rule reminder from content.
   2. Optional phrasing uses existing timeout and at most one retry; malformed/oversized
@@ -145,11 +147,11 @@ each shell. Focused commands do not replace the full gates.
      fall back to prepared content; formulas/steps stay authored.
   3. No network wait occurs inside a DB transaction; hint level and phase persist.
 
-### M5-AC5 (T5, planned) — Tauri boundary and Tutor UI
+### M5-AC5 (T5, delivered) — Tauri boundary and Tutor UI
 
 - **Type:** Tauri command tests, React Testing Library/Vitest tests and native window
   checks.
-- **Planned checks:**
+- **Checks:**
   1. Thin commands `start_or_resume_tutor`, `preview_tutor_answer`,
      `submit_tutor_answer`, `continue_tutor` return safe snapshots/field-aware errors;
      Rust resolves item/phase/hint level; snapshots never include server targets,
@@ -162,10 +164,10 @@ each shell. Focused commands do not replace the full gates.
      drawer, with local-only composer behavior and reduced-motion support.
   3. Practice remains fully functional with its existing payload/UI behavior and tests.
 
-### M5-AC6 (T6, planned) — native walkthrough, QA and English walkthrough
+### M5-AC6 (T6, delivered) — native walkthrough, QA and English walkthrough
 
 - **Type:** Native Windows WebView2 run with Ollama stopped plus final workspace gates.
-- **Planned checks:**
+- **Checks:**
   1. Complete native session: start/resume, preview/confirm, Unverified rewrite, wrong
      answers with both prepared hints, third-incorrect diagnosis, probes, Gap and
      Inconclusive/reteach paths, next item, app restart mid-session.
@@ -187,10 +189,10 @@ each shell. Focused commands do not replace the full gates.
 | M5-FP-06 | Selection tie/fresh/all-mastered/missing | Empty mastery; equal mastery eligible concepts; all >=0.95; selected skill no items | Fresh selects algebraic-manipulation; tie by concept ID; Complete when all mastered; missing-content result/validation error as applicable |
 | M5-FP-07 | Rotation repeats immediate item | Select same skill with last item ID | Next distinct item in content order, never same back-to-back |
 | M5-FP-08 | Hidden target/hint/template leak | Any serialization/Tauri payload for Tutor/Practice | Hidden targets, grading internals, hints and worked examples absent; Practice payload unchanged |
-| M5-FP-09 | Session transition/revision error (T2 planned) | Unverified/correct/hint/wrong/diagnosis/reteach, stale/duplicate submit, rollback, restart, content mismatch | Deterministic transition, one atomic transaction, no partial rows, explicit restart only |
-| M5-FP-10 | Diagnosis/reteach error (T3 planned) | No hypotheses, budget exhausted, sixth-probe Gap, Unverified probes, nested diagnosis | Correct Gap/Inconclusive/reteach behavior; one event per eligible submission |
-| M5-FP-11 | Hint/LLM failure (T4 planned) | Disabled/timeout/malformed/answer-revealing/stale reply | Zero calls when disabled; safe fallback to authored hints; bounded retry |
-| M5-FP-12 | Tauri/UI accessibility or Practice regression (T5 planned) | Hidden payload, stale confirmation, field errors, keyboard/narrow, Ollama stopped | Safe payload, accessible deterministic UI, Practice tests unchanged |
+| M5-FP-09 | Session transition/revision error (T2 delivered) | Unverified/correct/hint/wrong/diagnosis/reteach, stale/duplicate submit, rollback, restart, content mismatch | Deterministic transition, one atomic transaction, no partial rows, explicit restart only |
+| M5-FP-10 | Diagnosis/reteach error (T3 delivered) | No hypotheses, budget exhausted, sixth-probe Gap, Unverified probes, nested diagnosis | Correct Gap/Inconclusive/reteach behavior; one event per eligible submission |
+| M5-FP-11 | Hint/LLM failure (T4 delivered) | Disabled/timeout/malformed/answer-revealing/stale reply | Zero calls when disabled; safe fallback to authored hints; bounded retry |
+| M5-FP-12 | Tauri/UI accessibility or Practice regression (T5 delivered) | Hidden payload, stale confirmation, field errors, keyboard/narrow, Ollama stopped | Safe payload, accessible deterministic UI, Practice tests unchanged |
 
 ## 4. Evidence required in `docs/modules/M5/test-report.md`
 
@@ -214,7 +216,7 @@ each shell. Focused commands do not replace the full gates.
 
 - All M5 acceptance criteria and failure paths are `PASS` with actual evidence, or any
   `FAIL` is reported with `ID, severity, steps, expected, actual, commit`.
-- All required workspace gates pass on the pushed branch.
+- All required workspace gates pass on the pushed `main` tree.
 - `test-plan.md`, `test-report.md`, seven-section English `walkthrough.md`, task
   handoffs, README and STATUS are accurate.
 - Independent Codex review and Owner/Tech Lead sign-off remain required; QA does not

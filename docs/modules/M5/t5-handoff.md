@@ -11,7 +11,7 @@ Brand icon commit: `3c097dce5f92982da16e7d5b71c2d62407e86fb4`.
 Optional phrasing backend commit: `1fe46d4563db836358e57da97e5dda35747c174a`.
 R01-R03 frontend commit: `d589e29df54765ce37d0d4f9974ff57c45676180`.
 Bilingual Riptide chat shell / collapse commit: `611912418000beac0f2aeafcea72e9f86a433497`.
-Status: T5 baseline and R01-R03 fixes passed Codex review. The Owner icon request and chat-first bilingual shell / persistent sidebar collapse / Riptide replacement are integrated on `main` at `91ac25a` (2026-12-27). T6 native walkthrough/QA is not started; M5 remains `BUILD`, not `DONE`. Final sign-off remains with the Owner/Tech Lead.
+Status: T5 baseline and R01-R03 fixes passed Codex review. The Owner icon request and chat-first bilingual shell / persistent sidebar collapse / Riptide replacement are integrated on `main` at `91ac25a` (2026-12-27). T6 native walkthrough/QA was subsequently completed and is recorded in [t6-handoff.md](t6-handoff.md), [test-report.md](test-report.md) and [walkthrough.md](walkthrough.md); M5 remains under independent review and is not `DONE`. Final sign-off remains with the Owner/Tech Lead.
 
 ## Scope completed
 
@@ -89,11 +89,11 @@ Static boundary: business rules stay in `tutor-core`; Tauri commands are thin; n
 
 ## Limitations and next action
 
-- T6 native Windows/WebView2 walkthrough and native screenshots are `NOT RUN`; existing M1/M3 screenshots were not regenerated. Latest UI was verified by Vitest/jsdom CSS/DOM assertions and Vite build, not by a fresh native visual screenshot.
+- At the T5 checkpoint the T6 native Windows/WebView2 walkthrough and native screenshots were `NOT RUN`; T6 subsequently completed them (see [t6-handoff.md](t6-handoff.md), [test-report.md](test-report.md) and `docs/modules/M5/evidence/`). Existing M1/M3 historical screenshots were not modified.
 - Riptide implementation follows the Owner's written palette/gradient direction and the token table above; pixel-level matching to a separate reference image file is not claimed.
-- Authored catalog content (concept names, titles, prompts, hints, worked examples) remains English content data; only UI chrome/error guidance and layout are bilingual in this checkpoint.
+- Authored catalog content (concept names, titles, prompts, hints, worked examples) remained English content data at the T5 checkpoint; this was superseded during T6 by the Owner's requirement to localize Tutor learner-facing authored content through core catalog display metadata. See [t6-handoff.md](t6-handoff.md) and the T6 addendum in [design.md](design.md).
 - Chat/conversation is local-only shell behavior; document ingestion, retrieval, grounding and citations remain M6 work. Chat messages reset on view unmount.
-- Optional Ollama phrasing is implemented and tested with deterministic clients/default-off offline path; live native Ollama phrasing validation remains T6 work, and T4 live acceptance rates remain unmeasured.
+- Optional Ollama phrasing was implemented and tested at T5 with deterministic clients/default-off offline path; T6 live local Ollama validation exercised the enabled safe-fallback path, while accepted live phrasing remains unobserved and T4 live acceptance rates remain unmeasured.
 - Legacy migration/restart preservation and numerical/BKT limitations from the baseline T5 handoff remain unchanged; numerical verdicts are seeded-sample evidence, not symbolic proofs, and mastery estimates make no learner-improvement claim.
 - Untracked Owner files `1.ipynb` and `run.md` remain untouched. The Owner's main-only policy is recorded in [AGENTS.md](../../../AGENTS.md); the feature branch has been deleted after integration.
 - Independent review belongs to Codex; final sign-off belongs to the Owner/Tech Lead. T5 review is clear. Next action: T6 native Windows/WebView2 walkthrough, screenshots and live optional-Ollama validation on `main`. Developer pauses before T6.

@@ -1,0 +1,176 @@
+{
+  "initial_lang": "vi",
+  "vi_item": {
+    "title": "Khai triển bình phương của một tổng",
+    "prompt_text": "Rút gọn (x+2)2(x + 2)^{2}(x+2)2.",
+    "concept": "Biến đổi đại số",
+    "lang": "vi"
+  },
+  "vi_hint1": {
+    "prefix": "Làm thế nào để khai triển",
+    "text": "Gợi ý 1 / 2Câu hỏi gợi mởLàm thế nào để khai triển (a+ba + ba+b)^2 mà không làm mất số hạng giữa?Gợi ý chuẩn bị ngoại tuyến",
+    "hint": "GỢI Ý 1 / 2\n\nCâu hỏi gợi mở\nLàm thế nào để khai triển (\n𝑎\n+\n𝑏\na+b)^2 mà không làm mất số hạng giữa?\nGỢI Ý CHUẨN BỊ NGOẠI TUYẾN"
+  },
+  "vi_hint2": {
+    "prefix": "Dùng",
+    "text": "Gợi ý 2 / 2Nhắc lại quy tắcDùng (a+b)2=a2+2ab+b2(a + b)^{2} = a^{2} + 2ab + b^{2}(a+b)2=a2+2ab+b2, sau đó rút gọn các số hạng đồng dạng.Gợi ý chuẩn bị ngoại tuyến"
+  },
+  "vi_reteach": {
+    "heading": "Ôn lại: Biến đổi đại số",
+    "worked_title": "Ví dụ mẫu: khai triển (x + 5)^2",
+    "steps": [
+      "Viết bình phương thành tích (x+5)(x+5)(x + 5)(x + 5)(x+5)(x+5).",
+      "Nhân ra: x2+5x+5x+25x^{2} + 5x + 5x + 25x2+5x+5x+25.",
+      "Rút gọn các số hạng đồng dạng: x2+10x+25x^{2} + 10x + 25x2+10x+25."
+    ],
+    "text": "VÍ DỤ SONG SONG\n\nÔn lại: Biến đổi đại số\n\nKhông xác định được mẫu lỗi cụ thể, nên phần ôn lại quay về kỹ năng ban đầu và chỉ mang tính tạm thời.\n\nVí dụ mẫu: khai triển (x + 5)^2\nRút gọn \n(\n𝑥\n+\n5\n)\n2\n(x+5)\n2\n.\nViết bình phương thành tích \n(\n𝑥\n+\n5\n)\n(\n𝑥\n+\n5\n)\n(x+5)(x+5).\nNhân ra: \n𝑥\n2\n+\n5\n𝑥\n+\n5\n𝑥\n+\n25\nx\n2\n+5x+5x+25.\nRút gọn các số hạng đồng dạng: \n𝑥\n2\n+\n10\n𝑥\n+\n25\nx\n2\n+10x+25.\nĐáp án ví dụ: \n𝑥\n2\n+\n10\n⋅\n𝑥\n+\n25\nx\n2\n+10⋅x+25\nTiếp tục"
+  },
+  "db_after_vi_attempts": {
+    "session": {
+      "id": 1,
+      "state": "reteach",
+      "concept_id": "algebraic-manipulation",
+      "wrong_count": 0,
+      "probe_count": 0,
+      "updated_at": "2026-12-30T13:17:56.659Z",
+      "item_id": null,
+      "hint_level": 0,
+      "item_rotation": "algebra-expand-square",
+      "hypotheses": "[]",
+      "probe_records": "[]",
+      "active_probe": null,
+      "revision": 4,
+      "content_version": 1,
+      "reteach_decision": "{\"conceptId\":\"algebraic-manipulation\",\"uncertainty\":\"noHypotheses\"}"
+    },
+    "attempts": [
+      {
+        "id": 1,
+        "exercise": "{\"id\":\"algebra-expand-square\",\"conceptId\":\"algebraic-manipulation\",\"conceptName\":\"Algebraic manipulation\",\"title\":\"Expand a binomial square\",\"prompt\":\"Simplify (x + 2)^2.\",\"answerFields\":[\"answer\"]}",
+        "answer": "{\"answer\":\"x^2 + 2*x + 4\"}",
+        "verdict": "Incorrect",
+        "hint_level": 0,
+        "error_ids": null
+      },
+      {
+        "id": 2,
+        "exercise": "{\"id\":\"algebra-expand-square\",\"conceptId\":\"algebraic-manipulation\",\"conceptName\":\"Algebraic manipulation\",\"title\":\"Expand a binomial square\",\"prompt\":\"Simplify (x + 2)^2.\",\"answerFields\":[\"answer\"]}",
+        "answer": "{\"answer\":\"x^2 + 2*x + 4\"}",
+        "verdict": "Incorrect",
+        "hint_level": 1,
+        "error_ids": null
+      },
+      {
+        "id": 3,
+        "exercise": "{\"id\":\"algebra-expand-square\",\"conceptId\":\"algebraic-manipulation\",\"conceptName\":\"Algebraic manipulation\",\"title\":\"Expand a binomial square\",\"prompt\":\"Simplify (x + 2)^2.\",\"answerFields\":[\"answer\"]}",
+        "answer": "{\"answer\":\"x^2 + 4*x + 3\"}",
+        "verdict": "Incorrect",
+        "hint_level": 2,
+        "error_ids": null
+      }
+    ],
+    "counts": {
+      "attempts": 3,
+      "mastery": 1,
+      "mastery_events": 3,
+      "sessions": 1
+    }
+  },
+  "english_reteach": {
+    "heading": "Reteach: Algebraic manipulation",
+    "worked_title": "Worked example: expand (x + 5)^2",
+    "text": "PARALLEL WORKED EXAMPLE\n\nReteach: Algebraic manipulation\n\nNo specific error pattern was identified, so this review revisits the original skill and is provisional.\n\nWorked example: expand (x + 5)^2\nSimplify \n(\n𝑥\n+\n5\n)\n2\n(x+5)\n2\n.\nWrite the square as \n(\n𝑥\n+\n5\n)\n(\n𝑥\n+\n5\n)\n(x+5)(x+5).\nMultiply: \n𝑥\n2\n+\n5\n𝑥\n+\n5\n𝑥\n+\n25\nx\n2\n+5x+5x+25.\nCombine like terms: \n𝑥\n2\n+\n10\n𝑥\n+\n25\nx\n2\n+10x+25.\nExample answer: \n𝑥\n2\n+\n10\n⋅\n𝑥\n+\n25\nx\n2\n+10⋅x+25\nContinue"
+  },
+  "english_next_item": {
+    "title": "Simplify a difference of squares quotient",
+    "prompt_text": "Simplify x2−9x−3\\frac{x^{2} - 9}{x - 3}x−3x2−9​ for xxx not equal to 333.",
+    "concept": "Algebraic manipulation"
+  },
+  "vietnamese_next_item": {
+    "title": "Rút gọn thương của hiệu hai bình phương",
+    "prompt_text": "Rút gọn (x2−9x^{2} - 9x2−9)/(x−3x - 3x−3) với xxx khác 333.",
+    "concept": "Biến đổi đại số"
+  },
+  "vi_payload_audit": {
+    "keys": [
+      "sessionId",
+      "revision",
+      "contentVersion",
+      "phase",
+      "conceptId",
+      "item",
+      "hintLevel",
+      "wrongCount",
+      "probeCount",
+      "activeProbe",
+      "hint",
+      "reteach"
+    ],
+    "itemKeys": [
+      "id",
+      "conceptId",
+      "conceptName",
+      "title",
+      "prompt",
+      "answerFields"
+    ],
+    "phase": "present",
+    "hint": null,
+    "reteach": null,
+    "title": "Rút gọn thương của hiệu hai bình phương",
+    "prompt": "Rút gọn (x^2 - 9)/(x - 3) với x khác 3.",
+    "forbidden": [],
+    "text": "{\"sessionId\":1,\"revision\":5,\"contentVersion\":1,\"phase\":\"present\",\"conceptId\":\"algebraic-manipulation\",\"item\":{\"id\":\"algebra-factor-difference\",\"conceptId\":\"algebraic-manipulation\",\"conceptName\":\"Biến đổi đại số\",\"title\":\"Rút gọn thương của hiệu hai bình phương\",\"prompt\":\"Rút gọn (x^2 - 9)/(x - 3) với x khác 3.\",\"answerFields\":[\"answer\"]},\"hintLevel\":0,\"wrongCount\":0,\"probeCount\":0,\"activeProbe\":null,\"hint\":null,\"reteach\":null}"
+  },
+  "db_final": {
+    "session": {
+      "id": 1,
+      "state": "present",
+      "concept_id": "algebraic-manipulation",
+      "wrong_count": 0,
+      "probe_count": 0,
+      "updated_at": "2026-12-30T13:18:00.319Z",
+      "item_id": "algebra-factor-difference",
+      "hint_level": 0,
+      "item_rotation": "algebra-factor-difference",
+      "hypotheses": "[]",
+      "probe_records": "[]",
+      "active_probe": null,
+      "revision": 5,
+      "content_version": 1,
+      "reteach_decision": null
+    },
+    "attempts": [
+      {
+        "id": 1,
+        "exercise": "{\"id\":\"algebra-expand-square\",\"conceptId\":\"algebraic-manipulation\",\"conceptName\":\"Algebraic manipulation\",\"title\":\"Expand a binomial square\",\"prompt\":\"Simplify (x + 2)^2.\",\"answerFields\":[\"answer\"]}",
+        "answer": "{\"answer\":\"x^2 + 2*x + 4\"}",
+        "verdict": "Incorrect",
+        "hint_level": 0,
+        "error_ids": null
+      },
+      {
+        "id": 2,
+        "exercise": "{\"id\":\"algebra-expand-square\",\"conceptId\":\"algebraic-manipulation\",\"conceptName\":\"Algebraic manipulation\",\"title\":\"Expand a binomial square\",\"prompt\":\"Simplify (x + 2)^2.\",\"answerFields\":[\"answer\"]}",
+        "answer": "{\"answer\":\"x^2 + 2*x + 4\"}",
+        "verdict": "Incorrect",
+        "hint_level": 1,
+        "error_ids": null
+      },
+      {
+        "id": 3,
+        "exercise": "{\"id\":\"algebra-expand-square\",\"conceptId\":\"algebraic-manipulation\",\"conceptName\":\"Algebraic manipulation\",\"title\":\"Expand a binomial square\",\"prompt\":\"Simplify (x + 2)^2.\",\"answerFields\":[\"answer\"]}",
+        "answer": "{\"answer\":\"x^2 + 4*x + 3\"}",
+        "verdict": "Incorrect",
+        "hint_level": 2,
+        "error_ids": null
+      }
+    ],
+    "counts": {
+      "attempts": 3,
+      "mastery": 1,
+      "mastery_events": 3,
+      "sessions": 1
+    }
+  }
+}

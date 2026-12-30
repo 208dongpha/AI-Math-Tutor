@@ -1,0 +1,58 @@
+{
+  "enabled": true,
+  "hint_source_label": "PREPARED OFFLINE HINT",
+  "hint_text": "Use \n(\n𝑎\n+\n𝑏\n)\n2\n=\n𝑎\n2\n+\n2\n𝑎\n𝑏\n+\n𝑏\n2\n(a+b)\n2\n=a\n2\n+2ab+b\n2\n, then combine like terms.",
+  "feedback": "SAVED ATTEMPT #2\n\nIncorrect\n\nThe submitted answer is incorrect. Use the feedback and try again.",
+  "state": {
+    "lang": "en",
+    "checked": true,
+    "input": "x^2 + 2*x + 4",
+    "feedback": "SAVED ATTEMPT #2\n\nIncorrect\n\nThe submitted answer is incorrect. Use the feedback and try again.",
+    "hint_source": "PREPARED OFFLINE HINT",
+    "hint_text": "Use \n(\n𝑎\n+\n𝑏\n)\n2\n=\n𝑎\n2\n+\n2\n𝑎\n𝑏\n+\n𝑏\n2\n(a+b)\n2\n=a\n2\n+2ab+b\n2\n, then combine like terms.",
+    "facts": [
+      "SKILL=Algebraic manipulation",
+      "STEP=Guided item",
+      "HINTS SHOWN=2 of 2",
+      "INCORRECT ATTEMPTS=2"
+    ]
+  },
+  "session": {
+    "id": 1,
+    "state": "present",
+    "concept_id": "algebraic-manipulation",
+    "wrong_count": 2,
+    "probe_count": 0,
+    "updated_at": "2026-12-30T13:26:26.609Z",
+    "item_id": "algebra-expand-square",
+    "hint_level": 2,
+    "item_rotation": "algebra-expand-square",
+    "hypotheses": "[]",
+    "probe_records": "[]",
+    "active_probe": null,
+    "revision": 3,
+    "content_version": 1,
+    "reteach_decision": null
+  },
+  "attempts": [
+    {
+      "id": 1,
+      "exercise": "{\"id\":\"algebra-expand-square\",\"conceptId\":\"algebraic-manipulation\",\"conceptName\":\"Algebraic manipulation\",\"title\":\"Expand a binomial square\",\"prompt\":\"Simplify (x + 2)^2.\",\"answerFields\":[\"answer\"]}",
+      "answer": "{\"answer\":\"x^2 + 2*x + 4\"}",
+      "verdict": "Incorrect",
+      "hint_level": 0,
+      "error_ids": null
+    },
+    {
+      "id": 2,
+      "exercise": "{\"id\":\"algebra-expand-square\",\"conceptId\":\"algebraic-manipulation\",\"conceptName\":\"Algebraic manipulation\",\"title\":\"Expand a binomial square\",\"prompt\":\"Simplify (x + 2)^2.\",\"answerFields\":[\"answer\"]}",
+      "answer": "{\"answer\":\"x^2 + 2*x + 4\"}",
+      "verdict": "Incorrect",
+      "hint_level": 1,
+      "error_ids": null
+    }
+  ],
+  "accepted_ollama_phrasing": false,
+  "prepared_fallback": false,
+  "note": "Live local Ollama qwen3.5:4b request returned HTTP 200; prepared fallback was displayed after strict validation."
+}

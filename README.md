@@ -2,14 +2,13 @@
 
 A local-first adaptive math tutor with verified grading. When a student gets stuck, it looks for the **missing prerequisite** and reteaches it using the student's own study material.
 
-> **Status:** M1 foundation is complete and signed off (tag `m1`); M2 deterministic math
-> checker is merged (tag `m2`); M3 Practice is merged (tag `m3`). M4 adds the learner
-> model and bounded diagnosis on `feat/m4-learner-model` and is in `REVIEW` awaiting
-> independent sign-off: validated 12-concept prerequisite graph, deterministic BKT
-> mastery with atomic attempt/event persistence, E1-E4 error-hypothesis classification,
-> pure stepwise prerequisite diagnosis and a 20-scenario comparison against a
-> prerequisite-only baseline. M5 tutoring/hints, M6 retrieval, M7 image reading and M8
-> MCP remain later modules. See the
+> **Status:** M1 foundation, M2 deterministic math checker, M3 Practice and M4 learner
+> model are complete; M5 Tutor implementation and final T6 QA are on `main` and await
+> independent Codex review and Owner/Tech Lead sign-off (M5 is not `DONE`). M5 adds a
+> deterministic offline tutoring loop with prepared hints, rotating diagnosis probes,
+> worked-example reteaching, optional default-off local Ollama hint phrasing, Vietnamese
+> default / English UI (including localized Tutor authored content), and the chat-first
+> Riptide shell. M6 retrieval, M7 image reading and M8 MCP remain later modules. See the
 > [M1 walkthrough](docs/modules/M1/walkthrough.md),
 > [performance record](docs/modules/M1/performance.md),
 > [M1 test report](docs/modules/M1/test-report.md),
@@ -19,8 +18,12 @@ A local-first adaptive math tutor with verified grading. When a student gets stu
 > [M3 test report](docs/modules/M3/test-report.md),
 > [M4 design](docs/modules/M4/design.md),
 > [M4 walkthrough](docs/modules/M4/walkthrough.md),
-> [M4 test report](docs/modules/M4/test-report.md) and
-> [M4 evaluation evidence](eval/m4/evidence.md).
+> [M4 test report](docs/modules/M4/test-report.md),
+> [M4 evaluation evidence](eval/m4/evidence.md),
+> [M5 design](docs/modules/M5/design.md),
+> [M5 walkthrough](docs/modules/M5/walkthrough.md),
+> [M5 test report](docs/modules/M5/test-report.md) and
+> [M5 T6 handoff](docs/modules/M5/t6-handoff.md).
 
 ## Overview
 
@@ -67,8 +70,17 @@ Environment and local services:
 - Practice (M3): open **Practice** from the sidebar, enter an answer or guided
   decomposition fields, use **Preview**, **Confirm formulas**, **Check answer** and
   **Next exercise**. Practice works with Ollama stopped; attempts are saved to the local
-  SQLite file. Dark mode uses the Dusk palette and Light mode keeps a readable
-  purple-accented theme; see [M3 walkthrough](docs/modules/M3/walkthrough.md).
+  SQLite file. Dark mode uses the Riptide palette and Light mode keeps an accessible
+  sea-mist Riptide variant; see [M3 walkthrough](docs/modules/M3/walkthrough.md).
+- Tutor (M5): open **Tutor** from the sidebar; preview and confirm formulas, check
+  answers, use both prepared hints, work through diagnosis/Inconclusive/Gap Reteach and
+  continue to the next item. The whole loop works with Ollama stopped. The optional
+  "Use local Ollama to phrase hints" checkbox is off by default and uses the selected
+  installed model only when enabled, with bounded timeout/retry, validation and prepared
+  fallback. Vietnamese is the default UI language and English is switchable; Tutor
+  exercise title/prompt, prepared hints and Reteach worked-example copy are localized
+  from the core catalog. See [M5 walkthrough](docs/modules/M5/walkthrough.md) and
+  [T6 QA report](docs/modules/M5/test-report.md).
 - M4 evaluation (offline, no Ollama): run
   `cargo run --locked -p tutor-core --example m4_eval` to regenerate
   `eval/m4/evidence.{json,md}`, or add `-- --check` to verify committed evidence. See
@@ -80,19 +92,26 @@ Stable error codes returned at the Tauri boundary include `INVALID_CONFIG`, `INV
 `DB_OPEN_FAILED`, `DB_CORRUPT`, `DB_BUSY`, `DB_SCHEMA_UNSUPPORTED`, `OLLAMA_UNAVAILABLE`,
 `MODEL_MISSING`, `LLM_TIMEOUT`, `LLM_PROTOCOL_ERROR`, `LLM_REQUEST_FAILED`,
 `EXERCISE_NOT_FOUND`, `INVALID_PRACTICE_REQUEST`, `INVALID_PRACTICE_EXPRESSION` (with an
-optional offending `field`) and `CONTENT_CATALOG_INVALID`. The interface maps them to
-English guidance; raw upstream bodies and stack traces are never displayed.
+optional offending `field`), `CONTENT_CATALOG_INVALID`, `INVALID_TUTOR_REQUEST`,
+`TUTOR_ITEM_NOT_FOUND`, `INVALID_TUTOR_EXPRESSION` (with optional `field`),
+`TUTOR_CONTENT_INVALID`, `TUTOR_CONTENT_MISSING`, `TUTOR_MASTERY_INVALID`,
+`TUTOR_NO_ELIGIBLE_CONCEPT`, `TUTOR_SESSION_NOT_FOUND`, `TUTOR_SESSION_INACTIVE`,
+`TUTOR_CONTENT_VERSION_MISMATCH`, `TUTOR_STALE_REVISION`, `TUTOR_INVALID_PHASE`,
+`TUTOR_SESSION_CORRUPT`, `TUTOR_SESSION_SERIALIZATION_FAILED` and
+`MASTERY_UPDATE_FAILED`. The interface maps them to safe guidance in the selected UI
+language; raw upstream bodies and stack traces are never displayed.
 
 ## Target design (later modules)
 
 M3 implements verified grading and guided practice; M4 implements the concept graph,
-BKT mastery, E1-E4 classification and bounded diagnosis. Remaining planned capabilities:
+BKT mastery, E1-E4 classification and bounded diagnosis; M5 implements the Tutor state
+machine, prepared hints, diagnosis/reteaching, optional bounded local phrasing and the
+chat-first bilingual Riptide shell. Remaining planned capabilities:
 
-- **Tutoring and hints:** state machine, probes, hints and reteaching (M5)
 - **Study material search:** hybrid RAG with citations to the source (M6)
 - **Photo input:** reads printed expressions, confirmed by the student before grading (M7)
 - **MCP server:** exposes tutor tools to MCP clients (M8)
-- **Local models:** inference runs through Ollama on your machine
+- **Local models:** inference runs through Ollama on your machine (M5 optional phrasing is local-only and default off)
 
 ## Tech stack
 

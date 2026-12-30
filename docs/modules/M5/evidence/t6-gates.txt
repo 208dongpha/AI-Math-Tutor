@@ -1,0 +1,23 @@
+M5 T6 final QA gates (product commit 988f4f0 on main)
+Date: 2026-12-30 (UTC+07:00)
+Environment: Windows 11 Pro 22631; WebView2 159.0.4402.78; rustc 1.100.1; cargo 1.100.1; Node 24.16.0; npm 11.15.0
+
+Commands and actual results:
+cargo fmt --all -- --check                                        exit 0
+cargo clippy --locked --workspace --all-targets -- -D warnings     exit 0
+cargo test --locked --workspace                                   exit 0; 206 passed, 0 failed
+npm run lint                                                      exit 0
+npm run typecheck                                                 exit 0
+npm test -- --run                                                 exit 0; 108 passed in 10 files
+npm run build                                                     exit 0; existing Vite chunk-size advisory only
+
+Logs:
+D:\DevTools\Logs\M5-t6-localization-frontend-gates.txt (product commit 988f4f0)
+D:\DevTools\Logs\M5-t6-localization-rust-gates.txt (product commit 988f4f0)
+D:\DevTools\Logs\M5-t6-final-frontend-gates.txt (final tree before docs push)
+D:\DevTools\Logs\M5-t6-final-rust-gates.txt (final tree before docs push)
+
+Rust breakdown (206 total): desktop 17; tutor-core unit 39; diagnosis 8; error_classification 8;
+llm_mock 21; m4_evaluation 5; math_checker 7; math_decomposition 9; math_normalization 8;
+math_review_regressions 2; practice_catalog 9; practice_core 5; practice_mastery 6;
+tutor_content 15; tutor_hints 20; tutor_preview 3; tutor_selection 5; tutor_session 19.

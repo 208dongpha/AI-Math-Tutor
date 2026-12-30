@@ -1,0 +1,70 @@
+M5 T6 offline native QA database evidence
+QA database path (not committed): D:\DevTools\Temp\M5-t6-qa\tutor.sqlite3
+SQLite integrity_check: ok
+PRAGMA user_version: 3
+PRAGMA journal_mode: wal
+attempts count: 23
+mastery count: 6
+mastery_events count: 22
+sessions count: 1
+attempt verdict counts: [('Incorrect', 8), ('Unverified', 1), ('Verified', 14)]
+
+sessions:
+  {"id": 1, "state": "present", "concept_id": "trigonometric-derivatives", "item_id": "trig-sine-derivative", "item_rotation": "trig-sine-derivative", "wrong_count": 0, "hint_level": 0, "probe_count": 0, "revision": 26, "content_version": 1, "hypotheses": "[]", "probe_records": "[]", "active_probe": null, "reteach_decision": null}
+
+mastery:
+  {"concept_id": "algebraic-manipulation", "probability": 0.973588}
+  {"concept_id": "derivative-definition", "probability": 0.985846}
+  {"concept_id": "exponential-logarithmic-derivatives", "probability": 0.709756}
+  {"concept_id": "function-composition", "probability": 0.985846}
+  {"concept_id": "limits-and-continuity", "probability": 0.985846}
+  {"concept_id": "power-rule", "probability": 0.559837}
+
+attempts:
+  {"id": 1, "verdict": "Incorrect", "hint_level": 0, "error_ids": null, "item_id": "algebra-expand-square", "answer": "1/(x-x)"}
+  {"id": 2, "verdict": "Incorrect", "hint_level": 1, "error_ids": null, "item_id": "algebra-expand-square", "answer": "x^2 + 2*x + 4"}
+  {"id": 3, "verdict": "Incorrect", "hint_level": 2, "error_ids": null, "item_id": "algebra-expand-square", "answer": "x^2 + 4*x + 3"}
+  {"id": 4, "verdict": "Verified", "hint_level": 0, "error_ids": null, "item_id": "algebra-factor-difference", "answer": "x + 3"}
+  {"id": 5, "verdict": "Verified", "hint_level": 0, "error_ids": null, "item_id": "algebra-expand-square", "answer": "x^2 + 4*x + 4"}
+  {"id": 6, "verdict": "Verified", "hint_level": 0, "error_ids": null, "item_id": "algebra-factor-difference", "answer": "x + 3"}
+  {"id": 7, "verdict": "Unverified", "hint_level": 0, "error_ids": null, "item_id": "composition-evaluate-at-point", "answer": "x"}
+  {"id": 8, "verdict": "Verified", "hint_level": 0, "error_ids": null, "item_id": "composition-evaluate-at-point", "answer": "19"}
+  {"id": 9, "verdict": "Verified", "hint_level": 0, "error_ids": null, "item_id": "limit-removable-hole", "answer": "4"}
+  {"id": 10, "verdict": "Verified", "hint_level": 0, "error_ids": null, "item_id": "composition-evaluate-at-point", "answer": "19"}
+  {"id": 11, "verdict": "Verified", "hint_level": 0, "error_ids": null, "item_id": "limit-removable-hole", "answer": "4"}
+  {"id": 12, "verdict": "Verified", "hint_level": 0, "error_ids": null, "item_id": "composition-evaluate-at-point", "answer": "19"}
+  {"id": 13, "verdict": "Verified", "hint_level": 0, "error_ids": null, "item_id": "limit-removable-hole", "answer": "4"}
+  {"id": 14, "verdict": "Verified", "hint_level": 0, "error_ids": null, "item_id": "derivative-definition-linear-quotient", "answer": "3"}
+  {"id": 15, "verdict": "Verified", "hint_level": 0, "error_ids": null, "item_id": "derivative-definition-tangent-slope", "answer": "6"}
+  {"id": 16, "verdict": "Verified", "hint_level": 0, "error_ids": null, "item_id": "derivative-definition-linear-quotient", "answer": "3"}
+  {"id": 17, "verdict": "Verified", "hint_level": 0, "error_ids": null, "item_id": "exp-natural-derivative", "answer": "exp(x)"}
+  {"id": 18, "verdict": "Incorrect", "hint_level": 0, "error_ids": "[\"E4\"]", "item_id": "direct-square", "answer": "x"}
+  {"id": 19, "verdict": "Incorrect", "hint_level": 1, "error_ids": "[\"E4\"]", "item_id": "direct-square", "answer": "x"}
+  {"id": 20, "verdict": "Incorrect", "hint_level": 2, "error_ids": "[\"E4\"]", "item_id": "direct-square", "answer": "x"}
+  {"id": 21, "verdict": "Incorrect", "hint_level": 0, "error_ids": null, "item_id": "power-cube", "answer": "x"}
+  {"id": 22, "verdict": "Incorrect", "hint_level": 0, "error_ids": "[\"E4\"]", "item_id": "direct-square", "answer": "x"}
+  {"id": 23, "verdict": "Verified", "hint_level": 0, "error_ids": null, "item_id": "power-cube", "answer": "3*x^2"}
+
+mastery_events:
+  {"id": 1, "attempt_id": 1, "concept_id": "algebraic-manipulation", "prior": 0.3, "posterior": 0.19322, "param_version": "bkt-v1"}
+  {"id": 2, "attempt_id": 2, "concept_id": "algebraic-manipulation", "prior": 0.19322, "posterior": 0.174707, "param_version": "bkt-v1"}
+  {"id": 3, "attempt_id": 3, "concept_id": "algebraic-manipulation", "prior": 0.174707, "posterior": 0.171912, "param_version": "bkt-v1"}
+  {"id": 4, "attempt_id": 4, "concept_id": "algebraic-manipulation", "prior": 0.171912, "posterior": 0.560543, "param_version": "bkt-v1"}
+  {"id": 5, "attempt_id": 5, "concept_id": "algebraic-manipulation", "prior": 0.560543, "posterior": 0.873886, "param_version": "bkt-v1"}
+  {"id": 6, "attempt_id": 6, "concept_id": "algebraic-manipulation", "prior": 0.873886, "posterior": 0.973588, "param_version": "bkt-v1"}
+  {"id": 7, "attempt_id": 8, "concept_id": "function-composition", "prior": 0.3, "posterior": 0.709756, "param_version": "bkt-v1"}
+  {"id": 8, "attempt_id": 9, "concept_id": "limits-and-continuity", "prior": 0.3, "posterior": 0.709756, "param_version": "bkt-v1"}
+  {"id": 9, "attempt_id": 10, "concept_id": "function-composition", "prior": 0.709756, "posterior": 0.929191, "param_version": "bkt-v1"}
+  {"id": 10, "attempt_id": 11, "concept_id": "limits-and-continuity", "prior": 0.709756, "posterior": 0.929191, "param_version": "bkt-v1"}
+  {"id": 11, "attempt_id": 12, "concept_id": "function-composition", "prior": 0.929191, "posterior": 0.985846, "param_version": "bkt-v1"}
+  {"id": 12, "attempt_id": 13, "concept_id": "limits-and-continuity", "prior": 0.929191, "posterior": 0.985846, "param_version": "bkt-v1"}
+  {"id": 13, "attempt_id": 14, "concept_id": "derivative-definition", "prior": 0.3, "posterior": 0.709756, "param_version": "bkt-v1"}
+  {"id": 14, "attempt_id": 15, "concept_id": "derivative-definition", "prior": 0.709756, "posterior": 0.929191, "param_version": "bkt-v1"}
+  {"id": 15, "attempt_id": 16, "concept_id": "derivative-definition", "prior": 0.929191, "posterior": 0.985846, "param_version": "bkt-v1"}
+  {"id": 16, "attempt_id": 17, "concept_id": "exponential-logarithmic-derivatives", "prior": 0.3, "posterior": 0.709756, "param_version": "bkt-v1"}
+  {"id": 17, "attempt_id": 18, "concept_id": "power-rule", "prior": 0.3, "posterior": 0.19322, "param_version": "bkt-v1"}
+  {"id": 18, "attempt_id": 19, "concept_id": "power-rule", "prior": 0.19322, "posterior": 0.174707, "param_version": "bkt-v1"}
+  {"id": 19, "attempt_id": 20, "concept_id": "power-rule", "prior": 0.174707, "posterior": 0.171912, "param_version": "bkt-v1"}
+  {"id": 20, "attempt_id": 21, "concept_id": "power-rule", "prior": 0.171912, "posterior": 0.1715, "param_version": "bkt-v1"}
+  {"id": 21, "attempt_id": 22, "concept_id": "power-rule", "prior": 0.1715, "posterior": 0.171439, "param_version": "bkt-v1"}
+  {"id": 22, "attempt_id": 23, "concept_id": "power-rule", "prior": 0.171439, "posterior": 0.559837, "param_version": "bkt-v1"}
