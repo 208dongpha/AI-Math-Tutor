@@ -53,7 +53,7 @@ This addendum records Owner/Tech Lead decisions made after the initial M5 design
 ### Vietnamese default and English switch
 
 - UI chrome defaults to Vietnamese (`vi`) with no stored preference and switches to English (`en`) through accessible controls in the sidebar and Settings. The choice persists locally at `ai-math-tutor.language`; `document.documentElement.lang` is set before first paint and updated on switch.
-- Shell navigation, statuses, diagnostics, Settings, Practice, Tutor and stable error guidance translate between Vietnamese and English. The earlier T5 limitation that authored catalog strings remain English was superseded by the Owner's T6 requirement: Tutor learner-facing authored content (item/concept title, prompt, prepared hints and Reteach worked-example text) is localized through core catalog display metadata; see the T6 localization addendum below. Practice authored catalog copy remains English.
+- Shell navigation, statuses, diagnostics, Settings, Practice, Tutor and stable error guidance translate between Vietnamese and English. The earlier T5 limitation that authored catalog strings remain English was superseded by the Owner's T6 requirement: Tutor learner-facing authored content (item/concept title, prompt, prepared hints and Reteach worked-example text) is localized through core catalog display metadata; see the T6 localization addendum below. The remaining Practice authored-copy limitation was superseded by Codex review finding M5-T6-R01: Practice concept/title/prompt display copy is localized through `content/derivatives.json` `vi` metadata; see the T6 review-fix addendum below.
 - All existing English UI behavior and tests remain covered by explicitly selecting stored English; new tests cover the Vietnamese default and switching.
 
 ### Persistent desktop sidebar collapse
@@ -120,3 +120,19 @@ This addendum records the Owner's direct T6 requirement and the completed QA sco
 - Optional local Ollama phrasing live run (`phrasing.sqlite3`): default-off confirmed; enabled local `qwen3.5:4b` call returned HTTP 200 but strict validation safely fell back to prepared text; accepted live phrasing not observed.
 - Final gates on `988f4f0`: `cargo fmt --all -- --check`, `cargo clippy --locked --workspace --all-targets -- -D warnings`, `cargo test --locked --workspace` (206 passed, 0 failed), `npm run lint`, `npm run typecheck`, `npm test -- --run` (108 passed in 10 files), `npm run build` all exit 0 (existing Vite chunk-size advisory only).
 - T6 remains Developer/QA execution evidence, not independent approval. Codex review and Owner/Tech Lead sign-off remain required; M5 is not `DONE`.
+
+## T6 review-fix addendum (2027-01-01)
+
+This addendum records resolution of Codex findings M5-T6-R01 and M5-T6-R02 in [review-t6.md](review-t6.md). It does not mark M5 `DONE` and does not replace independent review.
+
+### Practice display localization (R01)
+
+- `content/derivatives.json` version **3** carries required reviewed Vietnamese display metadata: `vi.name` for all 12 concepts and `vi.title` / `vi.prompt` for all 4 exercises. `SUPPORTED_CATALOG_VERSION` is 3; version-2 catalogs are rejected by validation. English concept/title/prompt, exercise IDs, functions, intervals, seeds, allowed functions and grading definitions are unchanged.
+- Core `PracticeExercise` retains canonical English fields for grading and persisted `attempts.exercise` snapshots. A separate safe `PracticeExerciseView` projection serves localized concept/title/prompt through `list_practice_exercises(language)` (optional `"en"` default, `"vi"` supported, other values `INVALID_INPUT`). Internal `vi` metadata and `errorTemplates` never serialize to the UI.
+- `PracticeView` requests the active UI language, keeps the selected exercise, draft, preview and confirmation when the language changes, and renders authored title/prompt math through `formatAuthoredMath` + KaTeX/MathML.
+- Practice grading and stored attempt snapshots remain canonical English. No SQLite migration or persisted-attempt shape change was needed.
+
+### Tutor draft retention across language switch (R02)
+
+- `TutorView` still reloads its localized snapshot when the language changes, but preserves the draft, preview and confirmation when the returned snapshot is the same session, revision, phase and item. It clears draft state and restores step focus only when that position changes (new item, phase or revision), or on restart/continue/submit paths as before.
+- Regression tests cover English -> Vietnamese -> English with draft, preview and confirmation retained, and a Vietnamese reload that returns a new item where the previous draft is cleared and not inherited.

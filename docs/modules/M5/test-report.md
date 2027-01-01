@@ -1,15 +1,17 @@
 # M5: Tutor test report (T6 final QA)
 
-Date: 2026-12-30 (local time UTC+07:00).
+Date: 2026-12-30; T6 review-fix follow-up 2027-01-01 (local time UTC+07:00).
 QA executor: DeepSeek V4.1 Flash 1214 (OpenCode), Developer and QA.
 Branch: `main` (main-only workflow).
-Tested product code SHA: `988f4f0` (`feat(tutor): localize Vietnamese authored tutor content`).
+Tested product code SHAs: `988f4f0` (initial T6 localization), `3bbf28e` (T6 review-fix R01 Practice display localization), `746b504` (T6 review-fix R02 Tutor draft retention).
 Base before the T6 localization fix: `9ad7e03` (`docs(repo): adopt main-only workflow and update status`).
 Preceding M5 integration/base commits: `91ac25a` (Riptide Tutor integration) and earlier T1-T5 history recorded in the task handoffs.
 
 This report is Developer/QA execution evidence, not independent approval. Codex independent review and Owner/Tech Lead sign-off remain required; M5 is not `DONE`.
 
-Environment: Windows 11 Pro 22631, Windows WebView2 159.0.4402.78, Rust/Cargo 1.100.1, Node 24.16.0, npm 11.15.0. Real Tauri/WebView2 desktop runs used `npm run tauri -- dev`, a WebView2 DevTools port for native DOM observation/actions, and fresh QA SQLite files under `D:\DevTools\Temp\M5-t6-qa`. No Owner database or model file was modified; untracked `1.ipynb` and `run.md` were left untouched.
+Environment (T6 native run): Windows 11 Pro 22631, Windows WebView2 159.0.4402.78, Rust/Cargo 1.100.1, Node 24.16.0, npm 11.15.0. Real Tauri/WebView2 desktop runs used `npm run tauri -- dev`, a WebView2 DevTools port for native DOM observation/actions, and fresh QA SQLite files under `D:\DevTools\Temp\M5-t6-qa`. No Owner database or model file was modified; untracked `1.ipynb` and `run.md` were left untouched.
+
+Environment (T6 review-fix gates, 2027-01-01): Linux Ubuntu 26.04 with isolated user-space/temporary toolchains — rustc/cargo 1.101.0, Node 24.24.0, npm 11.21.3, Clang 21 resource files and extracted GTK/WebKitGTK dev packages. The review-fix workspace gates in section 8 were executed on the exact review-fix product tree `746b504`; section 6 retains the historical `988f4f0` gate record. Native Windows/WebView2 recheck of the two screens was **NOT RUN** in this Linux environment; see section 8.
 
 Evidence roots:
 
@@ -25,8 +27,9 @@ Evidence roots:
 | M5-AC2 (T2) | PASS | Prior T2 evidence in [t2-handoff.md](t2-handoff.md); current `cargo test --locked --workspace` plus native restart/resume | 19 `tutor_session` tests pass, covering atomic attempt/mastery/event/session writes, Unverified no-mastery, hints, BKT, stale/duplicate submissions, content-version mismatch/restart, persisted phases and rollback. Native closed-window restart resumed committed Reteach snapshots twice (`tutor.sqlite3`: Inconclusive phase revision 4 and Gap phase revision 24). |
 | M5-AC3 (T3) | PASS | Prior T3 evidence in [t3-handoff.md](t3-handoff.md); determinism tests plus native Gap/Inconclusive run | Deterministic tests cover Gap, NoHypotheses, BudgetExhausted, sixth-probe Gap, Unverified probes, rotation and one event per eligible submission. Native offline run produced both Inconclusive `NoHypotheses` Reteach for algebraic manipulation (attempts #1-#3) and Gap Reteach for power-rule after E4 hypotheses and two incorrect probes (#20-#22), including probe rotation `power-cube` -> `direct-square`. |
 | M5-AC4 (T4) | PASS | Prior T4 evidence in [t4-handoff.md](t4-handoff.md); `cargo test --locked -p tutor-core --test tutor_hints`; native default-off and enabled local Ollama run | 20 hint tests pass on `988f4f0` (disabled zero-call, timeout/retry bounds, malformed/unsafe fallback, stale response, answer-disclosure rejection, localized prepared fallback). Native default-off walkthrough used prepared hints with Ollama stopped. Native enabled run with local `qwen3.5:4b` made a loopback `/api/chat` request (HTTP 200, ~13 s) and displayed the prepared authored fallback; accepted live phrasing was not observed. No cloud call was made. |
-| M5-AC5 (T5) | PASS | Prior T5 fixes and review in [t5-handoff.md](t5-handoff.md), [review-t5.md](review-t5.md); current `npm test -- --run`, `npm run build`, native localization run | 108 frontend tests pass in 10 files, including R01-R03 scope/math/phrasing regressions, bilingual shell/error guidance, Riptide palette/gradient tests, sidebar collapse/mobile CSS, and new Vietnamese/English authored-content, Reteach and language-switch tests. Tauri boundary tests pass (17 desktop tests including localized projection and canonical English `attempts.exercise` assertion). |
-| M5-AC6 (T6) | PASS | Native offline walkthrough at `9ad7e03`; final-tree native vi/en localization verification at `988f4f0`; full gates below; this report, [t6-handoff.md](t6-handoff.md) and [walkthrough.md](walkthrough.md) | Real Tauri/WebView2 native app ran with Ollama stopped at `9ad7e03` against fresh `tutor.sqlite3` and covered start/resume, preview/confirm, real scalar Unverified + rewrite, both prepared hints, third-incorrect diagnosis, Inconclusive Reteach, Gap Reteach, probe rotation, next items and two mid-session restarts. Final tree `988f4f0` was verified natively in Vietnamese and English for authored item title/prompt/concept, prepared hints and Reteach worked example, with canonical attempt JSON preserved. Full workspace gates pass. |
+| M5-AC5 (T5) | PASS | Prior T5 fixes and review in [t5-handoff.md](t5-handoff.md), [review-t5.md](review-t5.md); current `npm test`, `npm run build`, native localization run | 112 frontend tests pass in 10 files, including R01-R03 scope/math/phrasing regressions, bilingual shell/error guidance, Riptide palette/gradient tests, sidebar collapse/mobile CSS, Vietnamese/English authored-content, Reteach and language-switch tests, and T6 review-fix Practice localization and Tutor draft-retention regressions. Tauri boundary tests pass (18 desktop tests including localized projection, localized Practice catalog/canonical attempt assertion and preserved legacy behavior). |
+| M5-AC6 (T6) | PASS | Native offline walkthrough at `9ad7e03`; final-tree native vi/en localization verification at `988f4f0`; full gates below; this report, [t6-handoff.md](t6-handoff.md) and [walkthrough.md](walkthrough.md) | Real Tauri/WebView2 native app ran with Ollama stopped at `9ad7e03` against fresh `tutor.sqlite3` and covered start/resume, preview/confirm, real scalar Unverified + rewrite, both prepared hints, third-incorrect diagnosis, Inconclusive Reteach, Gap Reteach, probe rotation, next items and two mid-session restarts. Final tree `988f4f0` was verified natively in Vietnamese and English for authored item title/prompt/concept, prepared hints and Reteach worked example, with canonical attempt JSON preserved. Full workspace gates pass. Historical native evidence predates the R01/R02 fixes; native recheck is tracked under M5-AC7. |
+| M5-AC7 (T6 review fixes R01/R02) | PASS for regression tests and gates; native Windows recheck `NOT RUN` | [review-t6.md](review-t6.md); `cargo test --locked --workspace`, `npm test`, all workspace gates on `746b504`; section 8 below | R01: all 4 Practice exercises return localized Vietnamese/English concept/title/prompt; title/prompt render KaTeX/MathML; switching language preserves exercise/draft/preview/confirmation; grading and stored `attempts.exercise` remain canonical English; invalid language returns `INVALID_INPUT`. R02: Tutor draft, preview and confirmation survive English -> Vietnamese -> English on the same session/revision/item; a reload returning a new item does not inherit old answers. Full gates exit 0 with 210 Rust and 112 frontend tests. Native Windows/WebView2 recheck of both screens remains required before sign-off. |
 
 ## 2. T6 native offline walkthrough (commit `9ad7e03`)
 
@@ -73,11 +76,11 @@ After the offline run, local Ollama was restarted (`D:\DevTools\Logs\M5-t6-ollam
 | M5-FP-05 | PASS | `limit-*` scalar target grading tests use authored constants on declared safe domains; no singularity sampling. |
 | M5-FP-06 | PASS | `tutor_selection` fresh/tie/all-mastered/missing/rotation tests. |
 | M5-FP-07 | PASS | `tutor_selection` rotation tests plus native alternating items and probe rotation (`power-cube` -> `direct-square`). |
-| M5-FP-08 | PASS | Tauri boundary/unit tests, native payload audit and localized projection tests confirm hidden targets/grading/future hints/worked examples are absent; Practice payload unchanged. |
+| M5-FP-08 | PASS | Tauri boundary/unit tests, native payload audit and localized projection tests confirm hidden targets/grading/future hints/worked examples are absent; Practice UI payload exposes only safe localized display fields and omits `vi` metadata and `errorTemplates` (R01 test). |
 | M5-FP-09 | PASS | `tutor_session` 19 tests cover transitions, revisions, stale/duplicate rejection, rollback, restart and content mismatch; native restarts resumed Inconclusive and Gap Reteach snapshots. |
 | M5-FP-10 | PASS | `tutor_session` Gap/NoHypotheses/BudgetExhausted/sixth-probe/Unverified-probe/one-event tests; native Inconclusive and Gap flows, probe rotation and event counts. |
 | M5-FP-11 | PASS | `tutor_hints` 20 tests cover disabled zero calls, timeout/malformed/unsafe/stale fallback, retry ceiling and localized fallback; live local Ollama fallback recorded. |
-| M5-FP-12 | PASS | Tauri 17 tests; frontend 108 tests cover field errors, focus, keyboard, narrow CSS, stale confirmation and preserved Practice; native vi/en Tutor verification completed. |
+| M5-FP-12 | PASS | Tauri/desktop 18 tests; frontend 112 tests cover field errors, focus, keyboard, narrow CSS, stale confirmation, preserved Practice, Practice localization with drafts and Tutor draft retention across language switches; native vi/en Tutor verification completed (historical pre-R01/R02, native recheck of both screens `NOT RUN` on the Linux gate host). |
 
 ## 6. Workspace quality gates (commit `988f4f0`)
 
@@ -104,6 +107,37 @@ Rust test breakdown: 17 desktop unit/boundary tests (including new localization/
 - Native verification was performed on Windows 11/WebView2 only; other platforms are `NOT RUN`.
 - Optional local Ollama phrasing was live-tested for safe fallback only; accepted live phrasing (`source=ollama`) was **not observed**. Deterministic fake-client tests cover accepted-bounded phrasing, retry ceiling and fallback; T4 live acceptance rates remain unmeasured.
 - Vietnamese optional phrasing with the existing ASCII-only T4 validator is covered by a deterministic fallback test; live accepted Vietnamese phrasing was not tested.
+- Vietnamese localization covers Tutor learner-facing authored item/concept/hint/Reteach copy and Practice concept/title/prompt copy (R01).
+- Native Windows/WebView2 recheck of the R01 Practice screen and R02 Tutor language switching after the regression tests and gates is **NOT RUN** in the 2027-01-01 Linux gate session; it remains required before Owner/Tech Lead sign-off.
 - BKT parameters and mastery thresholds remain uncalibrated; numerical `Verified` means seeded-sample agreement, not a symbolic proof; no learner-improvement claim is made.
 - Riptide palette/gradients follow the Owner's written direction/token addendum; pixel-level matching to a separate reference image is not claimed. Chat/conversation and M6 document RAG remain out of M5 scope.
 - This QA report is not independent approval. Codex independent review and Owner/Tech Lead sign-off remain required; M5 remains under review and is not marked `DONE`.
+
+## 8. T6 review-fix verification (R01/R02, 2027-01-01)
+
+Reviewed findings: [review-t6.md](review-t6.md). Fixes committed on `main`: `3bbf28e` (`feat(ui): localize practice exercises and render authored math`) and `746b504` (`fix(ui): preserve tutor drafts across language changes`).
+
+| Finding | Status | Commands / steps | Actual result |
+| --- | --- | --- | --- |
+| M5-T6-R01 | PASS (regression tests/gates); native Windows recheck `NOT RUN` | `cargo test --locked --workspace`; `cargo test --locked -p tutor-core --test practice_catalog`; `cargo test --locked -p ai-math-tutor-desktop`; `npm test`; gate log [evidence/t6-r01-r02-gates.txt](evidence/t6-r01-r02-gates.txt) | Rust: `practice_catalog` 12 passed (all 12 concepts and 4 exercises have non-empty `vi` metadata; malformed/missing/empty localization rejected; version-2 catalog rejected; localized projection separate from canonical English serialization). Desktop/Tauri: 18 passed, including `practice_catalog_localizes_all_exercises_and_persists_canonical_attempts` — `None`/`"en"` and `"vi"` return 4 exercises; ids/concepts/functions/intervals/seeds/allowed functions preserved; localized concept/title/prompt match reviewed metadata; UI payload omits `errorTemplates` and `vi`; `"fr"` returns `INVALID_INPUT`; submitted `direct-square` answer `2x` is Verified and stored `attempts.exercise` equals canonical English catalog JSON with no Vietnamese metadata. Frontend `PracticeView.test.tsx`: all 4 exercises verified in Vietnamese and English with KaTeX and MathML in localized prompts and localized concept/title checks; language switch with draft `2x`, preview and confirmation preserves selected exercise, draft, preview and confirmation in both directions. |
+| M5-T6-R02 | PASS (regression tests/gates); native Windows recheck `NOT RUN` | `npm test`; gate log [evidence/t6-r01-r02-gates.txt](evidence/t6-r01-r02-gates.txt) | `TutorView.test.tsx` regression `preserves the Tutor draft, preview and confirmation across language switches in both directions` passes: English draft `x^2 + 4*x + 4` + preview + confirm survives EN -> VI -> EN with same snapshot/revision/item and `start_or_resume_tutor` called with `{language:"en"}`, `{language:"vi"}`, `{language:"en"}`. Regression `does not carry a Tutor draft onto a new item returned after a language switch` passes: VI reload returning revision 2 item `algebra-factor-difference` renders an empty Answer field, so the old draft is cleared. Full frontend suite: 112 passed in 10 files. |
+
+Review-fix files: `content/derivatives.json` (version 3 + required `vi` metadata), `crates/tutor-core/src/language.rs` (shared `DisplayLanguage`, re-exported as `TutorLanguage`), `crates/tutor-core/src/{lib,practice,tutor}.rs`, `crates/tutor-core/tests/practice_catalog.rs`, `src-tauri/src/commands.rs`, `src/api.ts`, `src/components/{PracticeView,TutorView}.tsx`, `src/components/{PracticeView,TutorView}.test.tsx`, `src/App.test.tsx`.
+
+Catalog-version decision for Practice: `content/derivatives.json` and `SUPPORTED_CATALOG_VERSION` moved from **2 to 3** because every concept and exercise now requires validated Vietnamese display metadata; a version-2 catalog is rejected as `UnsupportedVersion(2)`. English fields, IDs, functions, intervals, seeds, allowed functions and grading definitions are byte-equivalent to the previous catalog. Stored Practice attempts persist their canonical exercise snapshot and do not depend on the catalog version, so no SQLite migration or attempt rewrite was required. The Tutor catalog version remains **1** as recorded in section 3.
+
+Workspace quality gates on the exact review-fix tree `746b504` (all exit 0; recorded in [evidence/t6-r01-r02-gates.txt](evidence/t6-r01-r02-gates.txt)):
+
+```text
+cargo fmt --all -- --check                                        exit 0
+cargo clippy --locked --workspace --all-targets -- -D warnings     exit 0
+cargo test --locked --workspace                                   exit 0, 210 Rust tests passed, 0 failed
+npm run lint                                                      exit 0
+npm run typecheck                                                 exit 0
+npm test                                                          exit 0, 112 frontend tests passed in 10 files
+npm run build                                                     exit 0 (existing Vite chunk-size advisory only)
+```
+
+Rust test breakdown (210): 18 desktop, 39 tutor-core unit, diagnosis 8, error classification 8, LLM mock 21, M4 evaluation 5, math checker 7, math decomposition 9, math normalization 8, math review regressions 2, practice catalog 12, practice core 5, practice mastery 6, tutor content 15, tutor hints 20, tutor preview 3, tutor selection 5, tutor session 19.
+
+Native recheck scope: `review-t6.md` asked to recheck both screens natively after regression tests and gates. The gate host for this follow-up was Linux Ubuntu 26.04 without the Windows/WebView2 desktop host, so that native recheck is explicitly `NOT RUN`; regression tests and all workspace gates above are the executed evidence. Owner/Codex must perform the native Windows/WebView2 recheck before M5 sign-off.

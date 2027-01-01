@@ -221,3 +221,21 @@ each shell. Focused commands do not replace the full gates.
   handoffs, README and STATUS are accurate.
 - Independent Codex review and Owner/Tech Lead sign-off remain required; QA does not
   approve its own implementation, merge, or mark M5 `DONE`.
+
+## 6. T6 review-fix acceptance checks (R01/R02, added 2027-01-01)
+
+These checks are derived from [review-t6.md](review-t6.md) and the spec, not from the implementation.
+
+### M5-AC7 (T6 review fixes R01/R02) — Practice localization and Tutor draft retention
+
+- **Type:** Rust catalog/Tauri command tests, React Testing Library/Vitest tests and workspace gates; native Windows/WebView2 recheck required before sign-off.
+- **R01 checks:**
+  1. `list_practice_exercises` with `"en"` and `"vi"` returns all 4 exercises (not a subset) with localized concept, title and prompt when Vietnamese is selected; unsupported language returns `INVALID_INPUT`.
+  2. Practice title and prompt render authored math as KaTeX/MathML in both languages; Vietnamese concept/title/prompt contain no leftover English authored copy.
+  3. Switching language with an entered draft preserves the selected exercise, draft value, preview and confirmation; switching back restores localized copy with the draft intact.
+  4. Preview/submit grading stays canonical English and persisted `attempts.exercise` JSON remains the canonical English exercise snapshot with no `vi` metadata or hidden templates.
+- **R02 checks:**
+  1. Typing a Tutor draft, previewing and confirming it, then switching English -> Vietnamese -> English keeps the same draft on the same session, revision and item.
+  2. When a language reload returns a different item/revision/phase, the new item must not inherit the old draft; restart/continue still clear drafts as before.
+  3. Tutor snapshot privacy, canonical persisted English attempts and existing duplicate/stale/Unverified behavior remain unchanged.
+- **Evidence required:** per-check PASS/FAIL/NOT RUN with exact commands and actual output in `test-report.md`; full workspace gates on the final tree; native Windows/WebView2 recheck of Practice and Tutor language switching recorded or marked `NOT RUN` with reason.

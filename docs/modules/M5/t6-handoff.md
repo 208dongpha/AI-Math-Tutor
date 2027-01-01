@@ -8,6 +8,8 @@ Base before the T6 localization fix: `9ad7e03` (`docs(repo): adopt main-only wor
 Preceding M5 integration/base commits: `91ac25a` and the T1-T5 history recorded in prior handoffs.
 Status: T6 native walkthrough, final QA evidence, reports and walkthrough are delivered for Codex independent review and Owner/Tech Lead sign-off. M5 remains **not DONE** and was not approved by QA.
 
+Review follow-up (2027-01-01): Codex review findings `M5-T6-R01` and `M5-T6-R02` are resolved in product commits `3bbf28e` and `746b504`; see [t6-review-fixes-handoff.md](t6-review-fixes-handoff.md). The native evidence below remains historical at `988f4f0`; native Windows/WebView2 recheck of the two fixed screens is still required.
+
 ## Scope completed
 
 ### T6 native Windows/WebView2 offline walkthrough

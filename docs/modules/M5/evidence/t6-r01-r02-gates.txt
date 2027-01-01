@@ -1,0 +1,34 @@
+M5 T6 review-fix gates (R01/R02) on main at product tree 746b504
+Date: 2027-01-01 (UTC+07:00)
+Product commits: 3bbf28e (R01 Practice localization), 746b504 (R02 Tutor draft retention)
+Environment: Linux Ubuntu 26.04 (isolated user-space/temporary toolchains); rustc 1.101.0;
+cargo 1.101.0; Node 24.24.0; npm 11.21.3; Clang 21 resource files with extracted
+GTK/WebKitGTK dev packages. No native Windows/WebView2 host was available.
+
+Commands and actual results:
+cargo fmt --all -- --check                                        exit 0
+cargo clippy --locked --workspace --all-targets -- -D warnings     exit 0
+cargo test --locked --workspace                                   exit 0; 210 passed, 0 failed
+npm run lint                                                      exit 0
+npm run typecheck                                                 exit 0
+npm test                                                          exit 0; 112 passed in 10 files
+npm run build                                                     exit 0; existing Vite chunk-size advisory only
+
+Rust breakdown (210 total): desktop 18; tutor-core unit 39; diagnosis 8;
+error_classification 8; llm_mock 21; m4_evaluation 5; math_checker 7;
+math_decomposition 9; math_normalization 8; math_review_regressions 2;
+practice_catalog 12; practice_core 5; practice_mastery 6; tutor_content 15;
+tutor_hints 20; tutor_preview 3; tutor_selection 5; tutor_session 19.
+
+New/updated regression suites:
+- practice_catalog 12 passed (Vietnamese metadata for all 12 concepts / 4 exercises,
+  missing/empty/invalid localization and version-2 rejection, canonical English
+  serialization separate from localized views)
+- desktop 18 passed (localized Practice catalog in en/vi, INVALID_INPUT for unsupported
+  language, safe payload without errorTemplates/vi, canonical stored attempts.exercise)
+- frontend 112 passed in 10 files (Practice all 4 exercises in vi/en with KaTeX/MathML,
+  language switch with draft/preview/confirmation; Tutor draft/preview/confirmation
+  retained EN -> VI -> EN; new item does not inherit old draft)
+
+Native Windows/WebView2 recheck of the two screens: NOT RUN (Linux gate host).
+Owner/Codex native recheck remains required before M5 sign-off.

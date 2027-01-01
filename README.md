@@ -7,8 +7,9 @@ A local-first adaptive math tutor with verified grading. When a student gets stu
 > independent Codex review and Owner/Tech Lead sign-off (M5 is not `DONE`). M5 adds a
 > deterministic offline tutoring loop with prepared hints, rotating diagnosis probes,
 > worked-example reteaching, optional default-off local Ollama hint phrasing, Vietnamese
-> default / English UI (including localized Tutor authored content), and the chat-first
-> Riptide shell. M6 retrieval, M7 image reading and M8 MCP remain later modules. See the
+> default / English UI (including localized Tutor authored content and localized Practice
+> exercises), and the chat-first Riptide shell. M6 retrieval, M7 image reading and M8 MCP
+> remain later modules. See the
 > [M1 walkthrough](docs/modules/M1/walkthrough.md),
 > [performance record](docs/modules/M1/performance.md),
 > [M1 test report](docs/modules/M1/test-report.md),
@@ -22,8 +23,9 @@ A local-first adaptive math tutor with verified grading. When a student gets stu
 > [M4 evaluation evidence](eval/m4/evidence.md),
 > [M5 design](docs/modules/M5/design.md),
 > [M5 walkthrough](docs/modules/M5/walkthrough.md),
-> [M5 test report](docs/modules/M5/test-report.md) and
-> [M5 T6 handoff](docs/modules/M5/t6-handoff.md).
+> [M5 test report](docs/modules/M5/test-report.md),
+> [M5 T6 handoff](docs/modules/M5/t6-handoff.md) and
+> [M5 T6 review-fix handoff](docs/modules/M5/t6-review-fixes-handoff.md).
 
 ## Overview
 
@@ -70,8 +72,11 @@ Environment and local services:
 - Practice (M3): open **Practice** from the sidebar, enter an answer or guided
   decomposition fields, use **Preview**, **Confirm formulas**, **Check answer** and
   **Next exercise**. Practice works with Ollama stopped; attempts are saved to the local
-  SQLite file. Dark mode uses the Riptide palette and Light mode keeps an accessible
-  sea-mist Riptide variant; see [M3 walkthrough](docs/modules/M3/walkthrough.md).
+  SQLite file. Vietnamese is the default UI language: Practice concept, title and prompt
+  are localized and math renders through KaTeX/MathML, while grading and saved attempts
+  stay canonical English; switching language keeps the current exercise and draft.
+  Dark mode uses the Riptide palette and Light mode keeps an accessible sea-mist Riptide
+  variant; see [M3 walkthrough](docs/modules/M3/walkthrough.md).
 - Tutor (M5): open **Tutor** from the sidebar; preview and confirm formulas, check
   answers, use both prepared hints, work through diagnosis/Inconclusive/Gap Reteach and
   continue to the next item. The whole loop works with Ollama stopped. The optional
@@ -79,8 +84,10 @@ Environment and local services:
   installed model only when enabled, with bounded timeout/retry, validation and prepared
   fallback. Vietnamese is the default UI language and English is switchable; Tutor
   exercise title/prompt, prepared hints and Reteach worked-example copy are localized
-  from the core catalog. See [M5 walkthrough](docs/modules/M5/walkthrough.md) and
-  [T6 QA report](docs/modules/M5/test-report.md).
+  from the core catalog, and a draft stays on the same session/item across language
+  switches (a new item starts empty). See [M5 walkthrough](docs/modules/M5/walkthrough.md),
+  [T6 QA report](docs/modules/M5/test-report.md) and
+  [T6 review-fix handoff](docs/modules/M5/t6-review-fixes-handoff.md).
 - M4 evaluation (offline, no Ollama): run
   `cargo run --locked -p tutor-core --example m4_eval` to regenerate
   `eval/m4/evidence.{json,md}`, or add `-- --check` to verify committed evidence. See
