@@ -115,6 +115,16 @@ function mockCommands(
   });
 }
 
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise;
+    reject = rejectPromise;
+  });
+  return { promise, resolve, reject };
+}
+
 function PhrasingHarness({
   model,
   initialPhrase = false,
@@ -1273,7 +1283,9 @@ describe("TutorView", () => {
     );
   }
 
-  function BilingualLanguageHarness() {
+  function BilingualLanguageHarness({
+    phraseHints = false,
+  }: { phraseHints?: boolean } = {}) {
     const { setLanguage } = useI18n();
     return (
       <div>
@@ -1283,9 +1295,37 @@ describe("TutorView", () => {
         <button type="button" onClick={() => setLanguage("vi")}>
           Switch to VI
         </button>
-        <TutorView />
+        <TutorView phraseHints={phraseHints} />
       </div>
     );
+  }
+
+  function localizedWrongSnapshot(
+    catalog: ReturnType<typeof localizedCatalog>,
+    raw: ReturnType<typeof localizedCatalog>["items"][number],
+    language: "en" | "vi",
+  ): TutorSessionSnapshot {
+    if (language === "vi") {
+      return {
+        ...localizedPresent(catalog, raw, true),
+        revision: 2,
+        hintLevel: 1,
+        wrongCount: 1,
+        hint: {
+          level: 1,
+          kind: "guidingQuestion",
+          text: raw.vi.hints.guidingQuestion,
+          source: "prepared",
+        },
+      };
+    }
+    return {
+      ...presentSnapshot,
+      revision: 2,
+      hintLevel: 1,
+      wrongCount: 1,
+      hint: guidingHint,
+    };
   }
 
   it("renders localized Vietnamese tutor authored content and controls with phrasing default off", async () => {
@@ -1593,6 +1633,451 @@ describe("TutorView", () => {
         nextRaw.vi.title,
       );
     });
+    expect(
+      screen.getByLabelText(translate("vi", "tutorFieldAnswer")),
+    ).toHaveValue("");
+  });
+
+  it("keeps the latest language, draft and feedback when a pending submit resolves after the language refresh", async () => {
+    const user = userEvent.setup();
+    const catalog = localizedCatalog();
+    const raw = catalog.items.find(
+      (item) => item.id === "algebra-expand-square",
+    );
+    if (raw === undefined) {
+      throw new Error("missing algebra-expand-square");
+    }
+    const languageRefresh = deferred<TutorSessionSnapshot>();
+    const pendingSubmit = deferred<TutorSubmission>();
+    const submitCalls: unknown[] = [];
+    mockCommands((command, args) => {
+      if (command === "start_or_resume_tutor") {
+        const language = (args as { language?: string } | undefined)?.language;
+        return language === "vi"
+          ? languageRefresh.promise
+          : Promise.resolve(presentSnapshot);
+      }
+      if (command === "preview_tutor_answer") {
+        return Promise.resolve(algebraPreview);
+      }
+      if (command === "submit_tutor_answer") {
+        submitCalls.push(args);
+        return pendingSubmit.promise;
+      }
+      return undefined;
+    });
+
+    render(
+      <I18nProvider initialLanguage="en">
+        <BilingualLanguageHarness phraseHints />
+      </I18nProvider>,
+    );
+    await screen.findByRole("heading", { name: "Expand a binomial square" });
+    await user.type(screen.getByLabelText("Answer"), "x^2 + 2*x + 4");
+    await user.click(screen.getByRole("button", { name: "Preview" }));
+    await screen.findByText("Interpreted formulas");
+    await user.click(screen.getByRole("button", { name: "Confirm formulas" }));
+    await user.click(screen.getByRole("button", { name: "Check answer" }));
+    await waitFor(() => {
+      expect(submitCalls).toHaveLength(1);
+    });
+    expect(submitCalls[0]).toEqual({
+      sessionId: 1,
+      revision: 1,
+      answers: { answer: "x^2 + 2*x + 4" },
+      phraseHints: true,
+      model: "qwen3.5:4b",
+      language: "en",
+    });
+
+    await user.click(screen.getByRole("button", { name: "Switch to VI" }));
+    await act(async () => {
+      languageRefresh.resolve(
+        localizedWrongSnapshot(catalog, raw, "vi"),
+      );
+    });
+    await waitFor(() => {
+      expect(document.querySelector("#tutor-item-title")?.textContent).toBe(
+        raw.vi.title,
+      );
+    });
+
+    await act(async () => {
+      pendingSubmit.resolve({
+        attemptId: 1,
+        verdict: { status: "incorrect", stage: null },
+        session: localizedWrongSnapshot(catalog, raw, "en"),
+      });
+    });
+
+    await waitFor(() => {
+      expect(document.querySelector("#tutor-item-title")?.textContent).toBe(
+        raw.vi.title,
+      );
+    });
+    const viInput = screen.getByLabelText(
+      translate("vi", "tutorFieldAnswer"),
+    );
+    expect(viInput).toHaveValue("x^2 + 2*x + 4");
+    expect(viInput).toBeEnabled();
+    expect(
+      screen.getByText(translate("vi", "practiceSavedAttempt", { id: 1 })),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", {
+        name: translate("vi", "practiceIncorrect"),
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(translate("vi", "tutorConfirmed")),
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: translate("vi", "tutorCheck") }),
+    ).toBeDisabled();
+    const hintText = document.querySelector(".tutor-hint")?.textContent ?? "";
+    expect(hintText).toContain(raw.vi.hints.guidingQuestion.split(" ")[0]);
+    expect(
+      screen.queryByRole("heading", { name: raw.title }),
+    ).toBeNull();
+  });
+
+  it("keeps the latest language, draft and feedback when a pending submit resolves before the language refresh", async () => {
+    const user = userEvent.setup();
+    const catalog = localizedCatalog();
+    const raw = catalog.items.find(
+      (item) => item.id === "algebra-expand-square",
+    );
+    if (raw === undefined) {
+      throw new Error("missing algebra-expand-square");
+    }
+    const languageRefresh = deferred<TutorSessionSnapshot>();
+    const pendingSubmit = deferred<TutorSubmission>();
+    mockCommands((command, args) => {
+      if (command === "start_or_resume_tutor") {
+        const language = (args as { language?: string } | undefined)?.language;
+        return language === "vi"
+          ? languageRefresh.promise
+          : Promise.resolve(presentSnapshot);
+      }
+      if (command === "preview_tutor_answer") {
+        return Promise.resolve(algebraPreview);
+      }
+      if (command === "submit_tutor_answer") {
+        return pendingSubmit.promise;
+      }
+      return undefined;
+    });
+
+    render(
+      <I18nProvider initialLanguage="en">
+        <BilingualLanguageHarness phraseHints />
+      </I18nProvider>,
+    );
+    await screen.findByRole("heading", { name: "Expand a binomial square" });
+    await user.type(screen.getByLabelText("Answer"), "x^2 + 2*x + 4");
+    await user.click(screen.getByRole("button", { name: "Preview" }));
+    await screen.findByText("Interpreted formulas");
+    await user.click(screen.getByRole("button", { name: "Confirm formulas" }));
+    await user.click(screen.getByRole("button", { name: "Check answer" }));
+    await user.click(screen.getByRole("button", { name: "Switch to VI" }));
+
+    await act(async () => {
+      pendingSubmit.resolve({
+        attemptId: 1,
+        verdict: { status: "incorrect", stage: null },
+        session: localizedWrongSnapshot(catalog, raw, "en"),
+      });
+    });
+    await act(async () => {
+      languageRefresh.resolve(
+        localizedWrongSnapshot(catalog, raw, "vi"),
+      );
+    });
+
+    await waitFor(() => {
+      expect(document.querySelector("#tutor-item-title")?.textContent).toBe(
+        raw.vi.title,
+      );
+    });
+    const viInput = screen.getByLabelText(
+      translate("vi", "tutorFieldAnswer"),
+    );
+    expect(viInput).toHaveValue("x^2 + 2*x + 4");
+    expect(viInput).toBeEnabled();
+    expect(
+      screen.getByText(translate("vi", "practiceSavedAttempt", { id: 1 })),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", {
+        name: translate("vi", "practiceIncorrect"),
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(translate("vi", "tutorConfirmed")),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("heading", { name: raw.title }),
+    ).toBeNull();
+  });
+
+  it("ignores an older language refresh that resolves after a newer committed submission", async () => {
+    const user = userEvent.setup();
+    const catalog = localizedCatalog();
+    const raw = catalog.items.find(
+      (item) => item.id === "algebra-expand-square",
+    );
+    if (raw === undefined) {
+      throw new Error("missing algebra-expand-square");
+    }
+    const staleRefresh = deferred<TutorSessionSnapshot>();
+    const pendingSubmit = deferred<TutorSubmission>();
+    let viRefreshCalls = 0;
+    mockCommands((command, args) => {
+      if (command === "start_or_resume_tutor") {
+        const language = (args as { language?: string } | undefined)?.language;
+        if (language === "vi") {
+          viRefreshCalls += 1;
+          return viRefreshCalls === 1
+            ? staleRefresh.promise
+            : Promise.resolve(
+                localizedWrongSnapshot(catalog, raw, "vi"),
+              );
+        }
+        return Promise.resolve(presentSnapshot);
+      }
+      if (command === "preview_tutor_answer") {
+        return Promise.resolve(algebraPreview);
+      }
+      if (command === "submit_tutor_answer") {
+        return pendingSubmit.promise;
+      }
+      return undefined;
+    });
+
+    render(
+      <I18nProvider initialLanguage="en">
+        <BilingualLanguageHarness phraseHints />
+      </I18nProvider>,
+    );
+    await screen.findByRole("heading", { name: "Expand a binomial square" });
+    await user.type(screen.getByLabelText("Answer"), "x^2 + 2*x + 4");
+    await user.click(screen.getByRole("button", { name: "Preview" }));
+    await screen.findByText("Interpreted formulas");
+    await user.click(screen.getByRole("button", { name: "Confirm formulas" }));
+    await user.click(screen.getByRole("button", { name: "Check answer" }));
+    await user.click(screen.getByRole("button", { name: "Switch to VI" }));
+
+    await act(async () => {
+      pendingSubmit.resolve({
+        attemptId: 1,
+        verdict: { status: "incorrect", stage: null },
+        session: localizedWrongSnapshot(catalog, raw, "en"),
+      });
+    });
+    await act(async () => {
+      staleRefresh.resolve(localizedPresent(catalog, raw, false));
+    });
+
+    await waitFor(() => {
+      expect(viRefreshCalls).toBe(2);
+      expect(document.querySelector("#tutor-item-title")?.textContent).toBe(
+        raw.vi.title,
+      );
+    });
+    const viInput = screen.getByLabelText(
+      translate("vi", "tutorFieldAnswer"),
+    );
+    expect(viInput).toHaveValue("x^2 + 2*x + 4");
+    expect(
+      screen.getByText(translate("vi", "practiceSavedAttempt", { id: 1 })),
+    ).toBeInTheDocument();
+    expect(document.querySelector(".tutor-hint")).not.toBeNull();
+    expect(
+      screen.queryByText(translate("vi", "tutorConfirmed")),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("heading", { name: raw.title }),
+    ).toBeNull();
+  });
+
+  it("keeps the latest language when a stale restart response resolves after the language refresh", async () => {
+    const user = userEvent.setup();
+    const catalog = localizedCatalog();
+    const raw = catalog.items.find(
+      (item) => item.id === "algebra-expand-square",
+    );
+    if (raw === undefined) {
+      throw new Error("missing algebra-expand-square");
+    }
+    const restartedVi: TutorSessionSnapshot = {
+      ...localizedPresent(catalog, raw, false),
+      sessionId: 2,
+    };
+    const restartedEn: TutorSessionSnapshot = {
+      ...presentSnapshot,
+      sessionId: 2,
+    };
+    const pendingRestart = deferred<TutorSessionSnapshot>();
+    let restartedCommitted = false;
+    mockCommands((command, args) => {
+      if (command === "start_or_resume_tutor") {
+        const language = (args as { language?: string } | undefined)?.language;
+        if (language === "vi" && restartedCommitted) {
+          return Promise.resolve(restartedVi);
+        }
+        return Promise.reject({
+          code: "TUTOR_SESSION_CORRUPT",
+          message: "corrupt legacy session",
+        });
+      }
+      if (command === "restart_tutor_session") {
+        expect(args).toEqual({ language: "en" });
+        restartedCommitted = true;
+        return pendingRestart.promise;
+      }
+      return undefined;
+    });
+
+    render(
+      <I18nProvider initialLanguage="en">
+        <BilingualLanguageHarness />
+      </I18nProvider>,
+    );
+    expect(await screen.findByText("Could not load Tutor")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Restart session" }));
+    await user.click(screen.getByRole("button", { name: "Switch to VI" }));
+    await waitFor(() => {
+      expect(document.querySelector("#tutor-item-title")?.textContent).toBe(
+        raw.vi.title,
+      );
+    });
+
+    await act(async () => {
+      pendingRestart.resolve(restartedEn);
+    });
+
+    await waitFor(() => {
+      expect(document.querySelector("#tutor-item-title")?.textContent).toBe(
+        raw.vi.title,
+      );
+    });
+    expect(
+      screen.queryByRole("heading", { name: raw.title }),
+    ).toBeNull();
+    expect(
+      screen.getByLabelText(translate("vi", "tutorFieldAnswer")),
+    ).toHaveValue("");
+  });
+
+  it("keeps the latest language when a stale continue response resolves after the language refresh", async () => {
+    const user = userEvent.setup();
+    const catalog = localizedCatalog();
+    const raw = catalog.items.find(
+      (item) => item.id === "algebra-expand-square",
+    );
+    const nextRaw = catalog.items.find(
+      (item) => item.id === "algebra-factor-difference",
+    );
+    if (raw === undefined || nextRaw === undefined) {
+      throw new Error("missing algebra items");
+    }
+    const reteachSnapshot: TutorSessionSnapshot = {
+      ...presentSnapshot,
+      revision: 5,
+      phase: "reteach",
+      item: null,
+      reteach: {
+        conceptId: raw.conceptId,
+        conceptName: "Algebraic manipulation",
+        uncertainty: null,
+        workedExample: {
+          title: "Worked example: expand (x + 5)^2",
+          prompt: "Simplify (x + 5)^2.",
+          steps: [
+            "Write (x + 5)(x + 5).",
+            "Combine terms to x^2 + 10x + 25.",
+          ],
+          answer: "x^2 + 10*x + 25",
+        },
+      },
+    };
+    const nextItemVi: TutorItemSummary = {
+      id: nextRaw.id,
+      conceptId: nextRaw.conceptId,
+      conceptName:
+        catalog.conceptNames.vi[nextRaw.conceptId] ?? nextRaw.conceptId,
+      title: nextRaw.vi.title,
+      prompt: nextRaw.vi.prompt,
+      answerFields: ["answer"],
+    };
+    const nextItemEn: TutorItemSummary = {
+      id: nextRaw.id,
+      conceptId: nextRaw.conceptId,
+      conceptName: "Algebraic manipulation",
+      title: nextRaw.title,
+      prompt: nextRaw.prompt,
+      answerFields: ["answer"],
+    };
+    const continuedVi: TutorSessionSnapshot = {
+      ...presentSnapshot,
+      revision: 6,
+      conceptId: nextRaw.conceptId,
+      item: nextItemVi,
+    };
+    const continuedEn: TutorSessionSnapshot = {
+      ...presentSnapshot,
+      revision: 6,
+      conceptId: nextRaw.conceptId,
+      item: nextItemEn,
+    };
+    const pendingContinue = deferred<TutorSessionSnapshot>();
+    let continuedCommitted = false;
+    mockCommands((command, args) => {
+      if (command === "start_or_resume_tutor") {
+        const language = (args as { language?: string } | undefined)?.language;
+        if (language === "vi" && continuedCommitted) {
+          return Promise.resolve(continuedVi);
+        }
+        return Promise.resolve(reteachSnapshot);
+      }
+      if (command === "continue_tutor") {
+        expect(args).toEqual({ sessionId: 1, revision: 5, language: "en" });
+        continuedCommitted = true;
+        return pendingContinue.promise;
+      }
+      return undefined;
+    });
+
+    render(
+      <I18nProvider initialLanguage="en">
+        <BilingualLanguageHarness />
+      </I18nProvider>,
+    );
+    expect(
+      await screen.findByRole("heading", {
+        name: "Reteach: Algebraic manipulation",
+      }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await user.click(screen.getByRole("button", { name: "Switch to VI" }));
+    await waitFor(() => {
+      expect(document.querySelector("#tutor-item-title")?.textContent).toBe(
+        nextRaw.vi.title,
+      );
+    });
+
+    await act(async () => {
+      pendingContinue.resolve(continuedEn);
+    });
+
+    await waitFor(() => {
+      expect(document.querySelector("#tutor-item-title")?.textContent).toBe(
+        nextRaw.vi.title,
+      );
+    });
+    expect(
+      screen.queryByRole("heading", { name: nextRaw.title }),
+    ).toBeNull();
     expect(
       screen.getByLabelText(translate("vi", "tutorFieldAnswer")),
     ).toHaveValue("");

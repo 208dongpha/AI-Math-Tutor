@@ -1440,6 +1440,61 @@ mod tests {
         }
     }
 
+    struct GateHintClient {
+        started: Arc<AtomicBool>,
+        release: Arc<AtomicBool>,
+        response: String,
+        calls: AtomicUsize,
+    }
+
+    impl GateHintClient {
+        fn new(response: &str) -> Self {
+            Self {
+                started: Arc::new(AtomicBool::new(false)),
+                release: Arc::new(AtomicBool::new(false)),
+                response: response.to_string(),
+                calls: AtomicUsize::new(0),
+            }
+        }
+
+        fn calls(&self) -> usize {
+            self.calls.load(Ordering::SeqCst)
+        }
+    }
+
+    impl LlmClient for GateHintClient {
+        async fn available_models(&self) -> Result<Vec<tutor_core::ModelInfo>, LlmError> {
+            Ok(Vec::new())
+        }
+
+        fn generate(
+            &self,
+            _request: tutor_core::GenerationRequest,
+        ) -> impl std::future::Future<Output = Result<GenerationResult, LlmError>> + Send {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            let started = Arc::clone(&self.started);
+            let release = Arc::clone(&self.release);
+            let response = self.response.clone();
+            async move {
+                started.store(true, Ordering::SeqCst);
+                while !release.load(Ordering::SeqCst) {
+                    std::thread::sleep(std::time::Duration::from_millis(1));
+                }
+                Ok(GenerationResult {
+                    text: response,
+                    metrics: tutor_core::GenerationMetrics {
+                        output_tokens: Some(10),
+                        generation_duration_ns: Some(1_000_000_000),
+                        tokens_per_second: Some(10.0),
+                        first_text_ms: 1,
+                        total_ms: 10,
+                        attempts: 1,
+                    },
+                })
+            }
+        }
+    }
+
     fn attempt_count(database: &Database) -> i64 {
         database
             .with_connection(|connection| {
@@ -1590,6 +1645,100 @@ mod tests {
         assert_eq!(stale.code, "TUTOR_STALE_REVISION");
         assert_eq!(stale_fake.calls(), 0);
         assert_eq!(attempt_count(&stale_db), 0);
+    }
+
+    #[test]
+    fn tutor_phrasing_commits_before_awaiting_model_and_language_refresh_sees_committed_revision() {
+        let catalog = built_in_tutor_catalog().expect("tutor catalog");
+        let item = catalog.get("algebra-expand-square").expect("algebra item");
+        let wrong = tutor_answer("x^2 + 2*x + 4");
+        let valid_response = serde_json::json!({
+            "text": "How do you expand (a + b)^2 without omitting the middle term?"
+        })
+        .to_string();
+        let (_directory, path) = temporary_database_path();
+        let database = Arc::new(Database::open(&path).expect("database"));
+        let start = tutor_core::start_or_resume_tutor(database.as_ref(), &catalog).expect("start");
+        assert_eq!(start.revision, 1);
+        let options =
+            hint_delivery_options(Some(true), Some("qwen3.5:4b".to_string())).expect("options");
+        let fake = GateHintClient::new(&valid_response);
+
+        let (submission, refreshed_vi) = std::thread::scope(|scope| {
+            let database_ref = Arc::clone(&database);
+            let started = Arc::clone(&fake.started);
+            let release = Arc::clone(&fake.release);
+            let catalog_ref = &catalog;
+            let helper = scope.spawn(move || {
+                while !started.load(Ordering::SeqCst) {
+                    std::thread::sleep(std::time::Duration::from_millis(1));
+                }
+                let committed =
+                    tutor_core::start_or_resume_tutor(database_ref.as_ref(), catalog_ref)
+                        .expect("committed snapshot while phrasing is pending");
+                assert_eq!(committed.revision, 2);
+                assert_eq!(committed.wrong_count, 1);
+                assert_eq!(committed.hint_level, 1);
+                assert_eq!(
+                    committed
+                        .hint
+                        .as_ref()
+                        .expect("prepared committed hint")
+                        .text,
+                    item.hints.guiding_question
+                );
+                let localized =
+                    localize_tutor_snapshot(catalog_ref, &committed, DisplayLanguage::Vietnamese);
+                assert_eq!(
+                    localized.item.as_ref().expect("localized item").title,
+                    item.vi.title
+                );
+                assert_eq!(
+                    localized
+                        .hint
+                        .as_ref()
+                        .expect("localized committed hint")
+                        .text,
+                    item.vi.hints.guiding_question
+                );
+                release.store(true, Ordering::SeqCst);
+                localized
+            });
+            let submission = tauri::async_runtime::block_on(submit_tutor_answer_with_phrasing(
+                database.as_ref(),
+                &catalog,
+                start.session_id,
+                start.revision,
+                &wrong,
+                &options,
+                Some(&fake),
+            ))
+            .expect("submission after phrasing");
+            let refreshed_vi = helper.join().expect("helper thread");
+            (submission, refreshed_vi)
+        });
+
+        assert_eq!(fake.calls(), 1);
+        assert_eq!(attempt_count(database.as_ref()), 1);
+        assert_eq!(submission.session.revision, refreshed_vi.revision);
+        let localized_en = localize_submission(&catalog, submission, DisplayLanguage::English);
+        assert_eq!(
+            localized_en
+                .session
+                .item
+                .as_ref()
+                .expect("english localized item")
+                .title,
+            item.title
+        );
+        assert_eq!(
+            refreshed_vi
+                .item
+                .as_ref()
+                .expect("vietnamese localized item")
+                .title,
+            item.vi.title
+        );
     }
 
     #[test]

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   DEFAULT_MODEL,
@@ -10,7 +10,7 @@ import {
   toApiError,
 } from "../api";
 import { formatAuthoredMath } from "../authoredMath";
-import { useI18n, type TranslationKey } from "../i18n";
+import { useI18n, type Language, type TranslationKey } from "../i18n";
 import { describeError } from "../messages";
 import type {
   ApiError,
@@ -132,6 +132,19 @@ function sameTutorPosition(
   );
 }
 
+function isOlderTutorSnapshot(
+  current: TutorSessionSnapshot,
+  incoming: TutorSessionSnapshot,
+): boolean {
+  if (incoming.sessionId < current.sessionId) {
+    return true;
+  }
+  return (
+    incoming.sessionId === current.sessionId &&
+    incoming.revision < current.revision
+  );
+}
+
 function uncertaintyMessage(
   uncertainty: "noHypotheses" | "budgetExhausted",
   t: Translator,
@@ -214,44 +227,141 @@ export function TutorView({
   const fieldRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const focusStepRef = useRef(false);
   const snapshotRef = useRef<TutorSessionSnapshot | null>(null);
+  const snapshotLanguageRef = useRef<Language>(language);
+  const languageRef = useRef<Language>(language);
+  const loadSequenceRef = useRef(0);
+  const pendingLoadRef = useRef<{
+    id: number;
+    language: Language;
+  } | null>(null);
+  languageRef.current = language;
+
+  const applyLoadedSnapshot = useCallback(
+    (snapshot: TutorSessionSnapshot, loadedLanguage: Language) => {
+      const preserveDraft =
+        snapshotRef.current !== null &&
+        sameTutorPosition(snapshotRef.current, snapshot);
+      previewRequestRef.current += 1;
+      setPreviewing(false);
+      if (!preserveDraft) {
+        setAnswers({});
+        setPreview(null);
+        setConfirmed(false);
+        setFieldErrors({});
+        setPreviewError(null);
+        setSubmitError(null);
+        setRestartError(null);
+        setFeedback(null);
+        focusStepRef.current = true;
+      }
+      snapshotRef.current = snapshot;
+      snapshotLanguageRef.current = loadedLanguage;
+      setLoadState({ status: "ready", snapshot });
+    },
+    [],
+  );
+
+  const ensureCurrentLanguageSnapshot = useCallback(
+    (
+      targetLanguage: Language,
+      semanticSnapshot: TutorSessionSnapshot,
+      semanticLanguage: Language,
+    ) => {
+      const existing = snapshotRef.current;
+      if (
+        existing !== null &&
+        snapshotLanguageRef.current === targetLanguage &&
+        (sameTutorPosition(existing, semanticSnapshot) ||
+          isOlderTutorSnapshot(existing, semanticSnapshot))
+      ) {
+        return;
+      }
+      // Remember the newer semantic position even while its display copy is
+      // localized in the previous language; the refresh below replaces display
+      // copy and preserves the retry draft when the position is unchanged.
+      snapshotRef.current = semanticSnapshot;
+      snapshotLanguageRef.current = semanticLanguage;
+      const pending = pendingLoadRef.current;
+      if (
+        pending !== null &&
+        pending.language === targetLanguage &&
+        pending.id === loadSequenceRef.current
+      ) {
+        return;
+      }
+      setLoadState({ status: "loading" });
+      const requestId = ++loadSequenceRef.current;
+      const promise = startOrResumeTutor(targetLanguage);
+      pendingLoadRef.current = {
+        id: requestId,
+        language: targetLanguage,
+      };
+      void promise
+        .then((snapshot) => {
+          if (requestId !== loadSequenceRef.current) {
+            return;
+          }
+          if (pendingLoadRef.current?.id === requestId) {
+            pendingLoadRef.current = null;
+          }
+          if (
+            snapshotRef.current !== null &&
+            isOlderTutorSnapshot(snapshotRef.current, snapshot)
+          ) {
+            setLoadNonce((nonce) => nonce + 1);
+            return;
+          }
+          applyLoadedSnapshot(snapshot, targetLanguage);
+        })
+        .catch((error: unknown) => {
+          if (requestId !== loadSequenceRef.current) {
+            return;
+          }
+          if (pendingLoadRef.current?.id === requestId) {
+            pendingLoadRef.current = null;
+          }
+          setLoadState({ status: "error", error: toApiError(error) });
+        });
+    },
+    [applyLoadedSnapshot],
+  );
 
   useEffect(() => {
     let cancelled = false;
     setLoadState({ status: "loading" });
-    void startOrResumeTutor(language)
+    const requestId = ++loadSequenceRef.current;
+    const promise = startOrResumeTutor(language);
+    pendingLoadRef.current = { id: requestId, language };
+    void promise
       .then((snapshot) => {
-        if (cancelled) {
+        if (cancelled || requestId !== loadSequenceRef.current) {
           return;
         }
-        const preserveDraft =
-          snapshotRef.current !== null &&
-          sameTutorPosition(snapshotRef.current, snapshot);
-        previewRequestRef.current += 1;
-        setPreviewing(false);
-        if (!preserveDraft) {
-          setAnswers({});
-          setPreview(null);
-          setConfirmed(false);
-          setFieldErrors({});
-          setPreviewError(null);
-          setSubmitError(null);
-          setRestartError(null);
-          setFeedback(null);
+        if (pendingLoadRef.current?.id === requestId) {
+          pendingLoadRef.current = null;
         }
-        snapshotRef.current = snapshot;
-        focusStepRef.current = !preserveDraft;
-        setLoadState({ status: "ready", snapshot });
+        if (
+          snapshotRef.current !== null &&
+          isOlderTutorSnapshot(snapshotRef.current, snapshot)
+        ) {
+          setLoadNonce((nonce) => nonce + 1);
+          return;
+        }
+        applyLoadedSnapshot(snapshot, language);
       })
       .catch((error: unknown) => {
-        if (cancelled) {
+        if (cancelled || requestId !== loadSequenceRef.current) {
           return;
+        }
+        if (pendingLoadRef.current?.id === requestId) {
+          pendingLoadRef.current = null;
         }
         setLoadState({ status: "error", error: toApiError(error) });
       });
     return () => {
       cancelled = true;
     };
-  }, [loadNonce, language]);
+  }, [loadNonce, language, applyLoadedSnapshot]);
 
   useEffect(() => {
     if (feedback !== null) {
@@ -289,11 +399,13 @@ export function TutorView({
     if (restartingRef.current) {
       return;
     }
+    const requestLanguage = language;
     restartingRef.current = true;
     setRestarting(true);
     setRestartError(null);
     try {
-      const next = await restartTutorSession(language);
+      const next = await restartTutorSession(requestLanguage);
+      const currentLanguage = languageRef.current;
       previewRequestRef.current += 1;
       setAnswers({});
       setPreview(null);
@@ -303,9 +415,20 @@ export function TutorView({
       setPreviewError(null);
       setSubmitError(null);
       setFeedback(null);
-      snapshotRef.current = next;
       focusStepRef.current = true;
-      setLoadState({ status: "ready", snapshot: next });
+      if (currentLanguage === requestLanguage) {
+        loadSequenceRef.current += 1;
+        pendingLoadRef.current = null;
+        snapshotRef.current = next;
+        snapshotLanguageRef.current = currentLanguage;
+        setLoadState({ status: "ready", snapshot: next });
+      } else {
+        ensureCurrentLanguageSnapshot(
+          currentLanguage,
+          next,
+          requestLanguage,
+        );
+      }
     } catch (error: unknown) {
       setRestartError(toApiError(error));
     } finally {
@@ -390,6 +513,7 @@ export function TutorView({
     }
     const previousItemId = item.id;
     const previousPhase = snapshot.phase;
+    const requestLanguage = language;
     const submittedFields = fields;
     const submittedAnswers = completeAnswers(submittedFields, answers);
     submittingRef.current = true;
@@ -401,8 +525,9 @@ export function TutorView({
         snapshot.sessionId,
         snapshot.revision,
         submittedAnswers,
-        { phraseHints, model: selectedModel, language },
+        { phraseHints, model: selectedModel, language: requestLanguage },
       );
+      const currentLanguage = languageRef.current;
       const unchangedExercise =
         (submission.session.phase === "present" ||
           submission.session.phase === "diagnosis") &&
@@ -410,9 +535,7 @@ export function TutorView({
         submission.session.item?.id === previousItemId;
       const keepDraft =
         submission.verdict.status !== "verified" && unchangedExercise;
-      if (!keepDraft) {
-        setAnswers({});
-      }
+      setAnswers(keepDraft ? submittedAnswers : {});
       previewRequestRef.current += 1;
       setPreview(null);
       setConfirmed(false);
@@ -445,8 +568,19 @@ export function TutorView({
         previousPhase,
         targetField,
       });
-      snapshotRef.current = submission.session;
-      setLoadState({ status: "ready", snapshot: submission.session });
+      if (currentLanguage === requestLanguage) {
+        loadSequenceRef.current += 1;
+        pendingLoadRef.current = null;
+        snapshotRef.current = submission.session;
+        snapshotLanguageRef.current = currentLanguage;
+        setLoadState({ status: "ready", snapshot: submission.session });
+      } else {
+        ensureCurrentLanguageSnapshot(
+          currentLanguage,
+          submission.session,
+          requestLanguage,
+        );
+      }
     } catch (error: unknown) {
       const apiError = toApiError(error);
       if (
@@ -454,7 +588,7 @@ export function TutorView({
         submittedFields.includes(apiError.field)
       ) {
         setFieldErrors({
-          [apiError.field]: describeError(apiError, language),
+          [apiError.field]: describeError(apiError, languageRef.current),
         });
       }
       setSubmitError(apiError);
@@ -468,6 +602,7 @@ export function TutorView({
     if (snapshot === null || continuingRef.current || busy) {
       return;
     }
+    const requestLanguage = language;
     continuingRef.current = true;
     setContinuing(true);
     setSubmitError(null);
@@ -475,8 +610,9 @@ export function TutorView({
       const next = await continueTutor(
         snapshot.sessionId,
         snapshot.revision,
-        language,
+        requestLanguage,
       );
+      const currentLanguage = languageRef.current;
       previewRequestRef.current += 1;
       setAnswers({});
       setPreview(null);
@@ -485,9 +621,20 @@ export function TutorView({
       setPreviewError(null);
       setSubmitError(null);
       setFeedback(null);
-      snapshotRef.current = next;
       focusStepRef.current = true;
-      setLoadState({ status: "ready", snapshot: next });
+      if (currentLanguage === requestLanguage) {
+        loadSequenceRef.current += 1;
+        pendingLoadRef.current = null;
+        snapshotRef.current = next;
+        snapshotLanguageRef.current = currentLanguage;
+        setLoadState({ status: "ready", snapshot: next });
+      } else {
+        ensureCurrentLanguageSnapshot(
+          currentLanguage,
+          next,
+          requestLanguage,
+        );
+      }
     } catch (error: unknown) {
       setSubmitError(toApiError(error));
     } finally {
