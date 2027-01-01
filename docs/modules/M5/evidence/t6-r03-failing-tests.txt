@@ -1,0 +1,14 @@
+M5-T6-R03 failing-test reproduction before product fix (tree 746b504 + new R03 tests)
+Date: 2027-01-01 (UTC+07:00)
+Command: npm test -- src/components/TutorView.test.tsx
+
+Failed (3):
+- TutorView > keeps the latest language, draft and feedback when a pending submit resolves after the language refresh
+  AssertionError: expected 'Expand a binomial square' to be 'Khai triển bình phương của một tổng'
+- TutorView > keeps the latest language when a stale restart response resolves after the language refresh
+  AssertionError: expected 'Expand a binomial square' to be 'Khai triển bình phương của một tổng'
+- TutorView > keeps the latest language when a stale continue response resolves after the language refresh
+  AssertionError: expected 'Simplify a difference of squares quot…' to be 'Rút gọn thương của hiệu hai bình phương'
+
+Test summary before fix: Test Files 1 failed (1); Tests 3 failed | 22 passed (25).
+The submit-resolves-before-language-refresh response-order test already passed on the old code; the three failures above reproduced the stale-language overwrite and the refresh-first race window. An additional older-refresh regression test was added after the fix.

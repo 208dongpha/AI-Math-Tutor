@@ -239,3 +239,14 @@ These checks are derived from [review-t6.md](review-t6.md) and the spec, not fro
   2. When a language reload returns a different item/revision/phase, the new item must not inherit the old draft; restart/continue still clear drafts as before.
   3. Tutor snapshot privacy, canonical persisted English attempts and existing duplicate/stale/Unverified behavior remain unchanged.
 - **Evidence required:** per-check PASS/FAIL/NOT RUN with exact commands and actual output in `test-report.md`; full workspace gates on the final tree; native Windows/WebView2 recheck of Practice and Tutor language switching recorded or marked `NOT RUN` with reason.
+
+### M5-AC8 (T6 review fix R03) — pending mutation and language refresh coordination (added 2027-01-01)
+
+Derived from [review-t6.md](review-t6.md) M5-T6-R03.
+
+- **R03 checks:**
+  1. With optional hint phrasing pending (deferred submit promise), switching to Vietnamese and refreshing the committed revision before the submit resolves must keep Vietnamese authored content, show the editable incorrect answer, show attempt feedback and leave no stale confirmation, in both response orders (refresh first and submit first).
+  2. An older language refresh (older session id or revision) resolving after a newer committed mutation must not regress the session; the component fetches the current-language snapshot for the newer revision.
+  3. Pending restart and continue responses localized in the previous language must not overwrite the latest language or lose the mutation's normal draft-clearing/focus behavior.
+  4. The existing new-item clearing test must remain green, and backend order (commit before awaiting optional phrasing) must be pinned with a gated fake `LlmClient`.
+  5. Full workspace gates pass and evidence is recorded in `test-report.md`; native Windows/WebView2 recheck remains required before sign-off.

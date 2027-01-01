@@ -24,8 +24,9 @@ A local-first adaptive math tutor with verified grading. When a student gets stu
 > [M5 design](docs/modules/M5/design.md),
 > [M5 walkthrough](docs/modules/M5/walkthrough.md),
 > [M5 test report](docs/modules/M5/test-report.md),
-> [M5 T6 handoff](docs/modules/M5/t6-handoff.md) and
-> [M5 T6 review-fix handoff](docs/modules/M5/t6-review-fixes-handoff.md).
+> [M5 T6 handoff](docs/modules/M5/t6-handoff.md),
+> [M5 T6 review-fix handoff](docs/modules/M5/t6-review-fixes-handoff.md) and
+> [M5 T6 R03 handoff](docs/modules/M5/t6-r03-handoff.md).
 
 ## Overview
 
@@ -85,9 +86,12 @@ Environment and local services:
   fallback. Vietnamese is the default UI language and English is switchable; Tutor
   exercise title/prompt, prepared hints and Reteach worked-example copy are localized
   from the core catalog, and a draft stays on the same session/item across language
-  switches (a new item starts empty). See [M5 walkthrough](docs/modules/M5/walkthrough.md),
-  [T6 QA report](docs/modules/M5/test-report.md) and
-  [T6 review-fix handoff](docs/modules/M5/t6-review-fixes-handoff.md).
+  switches (a new item starts empty). Pending Tutor submit/restart/continue requests
+  cannot overwrite a newer language selection; the latest language wins and a retry
+  draft is preserved. See [M5 walkthrough](docs/modules/M5/walkthrough.md),
+  [T6 QA report](docs/modules/M5/test-report.md),
+  [T6 review-fix handoff](docs/modules/M5/t6-review-fixes-handoff.md) and
+  [T6 R03 handoff](docs/modules/M5/t6-r03-handoff.md).
 - M4 evaluation (offline, no Ollama): run
   `cargo run --locked -p tutor-core --example m4_eval` to regenerate
   `eval/m4/evidence.{json,md}`, or add `-- --check` to verify committed evidence. See
