@@ -1,0 +1,25 @@
+M6 T2 pdf-extract page fidelity verification
+Date: 2027-01-01 (UTC+07:00)
+Dependency: pdf-extract = "=0.12.1" (pulls lopdf 0.42.0); pinned before adoption.
+Fixture: crates/tutor-core/tests/fixtures/rag/page_gap.pdf
+  Synthetic 3-page text PDF generated with Ghostscript: page 1 text, page 2 blank, page 3 text.
+Also probed: graphics_only.pdf (vector shape, no text), encrypted.pdf (Ghostscript encrypted).
+
+Temporary probe result (pdf_extract::Document::load_mem + get_pages + output_doc_page + PlainTextOutput):
+page_gap encrypted=false pages=3
+page 1: "\n\nPage one: derivative definition."
+page 2: ""
+page 3: "\n\nPage three: power rule."
+by_pages: Ok(["\n\nPage one: derivative definition.", "", "\n\nPage three: power rule."])
+graphics_only pages=1 text=Ok("")
+encrypted load ok encrypted=true pages=0
+extract encrypted: Err(PdfError(Decryption(IncorrectPassword)))
+malformed: Err(Xref(Start))
+malformed catch: Ok(Err(PdfError(Xref(Start))))
+
+Conclusion: pdf-extract 0.12.1 preserves one-based physical pages and the blank
+page gap (page 3 stays page 3), yields empty text for graphics-only input,
+detects encryption via Document::is_encrypted(), and returns an error (without
+panicking) for malformed bytes. Adopt =0.12.1; implementation iterates the
+document page map explicitly so a blank/empty page cannot silently truncate
+later pages and rejects encrypted PDFs before text extraction.
