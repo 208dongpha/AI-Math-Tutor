@@ -13,3 +13,27 @@ Type an answer in Tutor and switch languages before submitting. Expect the same 
 ## Evidence scope
 
 Static review and QA evidence inspection only. The offline database record shows 23 attempts and 22 events including one unscored Unverified attempt. The full offline run predates localization. The later Tutor localization checks do not cover Practice or draft retention. Live Ollama demonstrated fallback only. Recheck both screens natively after regression tests and gates.
+
+## Independent re-review on 2027-01-01
+
+Reviewed 3bbf28e and 746b504 with QA handoff cd34a7c. Return M5 to BUILD.
+
+- R01 closed in code. The localized Practice projection keeps canonical grading and stored snapshots separate. Tests cover all four exercises, both languages and switching with a confirmed preview.
+- R02 closed for switching before submission. The position comparison preserves the draft at the same session, revision, phase and item. The replacement-item test covers clearing it.
+- Native Windows/WebView2 recheck of both screens remains NOT RUN on this Linux host. Repeat before Owner sign-off.
+
+### M5-T6-R03 (major) — a pending submission can overwrite the selected language and lose the answer
+
+Found by static review at 746b504. The existing language tests exercise settled requests. The following order is possible without a database failure.
+
+1. In English, enable hint phrasing and submit a first incorrect answer. Delay the hint response. Core saves the new revision before awaiting phrasing in crates/tutor-core/src/hints.rs (submit_tutor_answer_with_hints).
+2. Switch to Vietnamese using the enabled sidebar selector in src/App.tsx. Let startOrResumeTutor return the committed revision with the same exercise before the submit promise resolves.
+3. Resolve the original English submission. Expect Vietnamese authored content, the editable incorrect answer, feedback for the attempt and no stale confirmation.
+
+In src/components/TutorView.tsx lines 218–245 the newer revision clears answers. Lines 391–449 leave the now-empty answers untouched on an incorrect retry and install the English submission unconditionally. The command localizes using the original language after awaiting the model (src-tauri/src/commands.rs lines 253–263). No further language effect runs.
+
+DeepSeek should first demonstrate the failure with deferred promises and a fake client. Coordinate language refresh with pending mutations so the latest language wins and the normal retry draft policy survives. Cover both response orders, check restart and continue for stale responses, and retain the new-item clearing test. Rerun gates and hand back for independent review.
+
+### Independent checks
+
+On Linux, Codex ran `cargo fmt --all -- --check`, `cargo clippy --locked --workspace --all-targets -- -D warnings`, `cargo test --locked --workspace` (210 passed, 0 failed), `npm run lint`, `npm run typecheck`, `npm test` (112 passed in 10 files) and `npm run build`. All exited 0. Vite reported the existing chunk-size advisory. These tests do not exercise R03.

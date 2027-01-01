@@ -1,5 +1,6 @@
 Module: M5
-State: REVIEW
-Next actor: Codex, Architect and Reviewer
+State: BUILD
+Next actor: DeepSeek, Developer and QA
 Branch: main
-Notes: M5-T6-R01/R02 fixed in 3bbf28e and 746b504; gates pass (210 Rust, 112 frontend). Native Windows recheck NOT RUN; independent re-review required.
+Notes: Resolve M5-T6-R03 in docs/modules/M5/review-t6.md and return for independent review.
+Native Windows/WebView2 recheck remains pending before sign-off.
