@@ -5,7 +5,7 @@ Author: DeepSeek V4.1 Flash 1214 (OpenCode), Developer and QA.
 Branch: `main` (main-only policy; no topic branch created).
 Product commit: `a2b913f` — `feat(rag): add m6 file readers and source locations`.
 Reviewed baseline: T1 passed in [review-t1.md](review-t1.md) (product `2cbd5ac`, handoff `583f6cc`).
-Status: T2 is delivered for Codex independent review. T3–T10 were not started. M6 remains in REVIEW/BUILD; QA does not approve its own implementation or mark M6 `DONE`.
+Status: T2 was reviewed in [review-t2.md](review-t2.md); review fixes R01–R03 are delivered in product commit `76d6946` for Codex independent re-review. T3–T10 were not started. M6 remains in REVIEW/BUILD; QA does not approve its own implementation or mark M6 `DONE`.
 
 ## Implemented contract
 
@@ -96,3 +96,61 @@ Rust tests increased 219 -> 233 (14 new `rag_readers` tests); frontend unchanged
 - T5 ingestion should use `read_file_snapshot` bytes for SHA-256 duplicate checks before extraction, then `extract_sections` and `window_sections`; no absolute path is persisted or logged.
 - The PDF fixture currently confirms blank-page gaps via explicit page-map iteration; the catch-unwind path for PDFs without MediaBox was not separately exercised by a fixture but malformed/encrypted errors are covered.
 - Next action: Codex independent review of `a2b913f` and this handoff. After review, proceed to T3 under the approved design.
+
+## T2 review-fix addendum (2027-01-01)
+
+Independent review: [review-t2.md](review-t2.md) (recorded separately in docs commit `73f3bb8`, preserving the Codex BUILD handoff). Review-fix product commit: `76d6946` — `fix(rag): bound reader windowing and preserve source whitespace`. Status: T2 returns to independent re-review; T3 was not started.
+
+### Resolved findings
+
+- **M6-T2-R01 (major) — bounded windowing and shared heading storage:**
+  - `SourceLocation::Heading` now stores shared `Arc<str>` heading storage (with `SourceLocation::heading` helper), so cloning a location into chunk drafts shares one heading buffer without losing citation text. `Page` stays `Page(u32)`.
+  - New streaming `SectionWindows` iterator in `windowing.rs` yields nonblank windows; `split_section` collects with one shared location; `window_sections` streams each section and checks `chunks.len() >= max_chunks` **before** cloning the location, allocating the text copy or collecting the excess window. It returns `TooManyChunks` on the first excess nonblank window; whitespace-only windows are skipped by the iterator without spending budget.
+  - A private `window_sections_with_limit`/`append_section_windows` seam allows small deterministic unit tests with a partially consumed budget; public `window_sections` still uses `MAX_CHUNKS = 5_000`.
+  - Tests: `heading_locations_are_shared_across_chunks` (pointer equality across chunk drafts), `window_sections_shares_heading_storage_across_chunks`, `append_section_windows_stops_before_excess_window_and_skips_blank_windows` (seed budget 1 + max 2, whitespace skipped, stops at second nonblank with `chunks.len() == 2`), and `window_sections_with_limit_skips_whitespace_windows_without_spending_budget`.
+  - **Storage constraint carried forward:** T3/T5 storage must not duplicate a separate heading string per chunk row (for example deduplicate heading text per document/section or store a heading reference/ID) while preserving citation heading text; the shared `Arc<str>` location is the input representation to reuse. T3/T5 must also retain the streaming budget check rather than materializing all chunks first.
+- **M6-T2-R02 (major) — source indentation preserved:**
+  - `flush_section` now uses `trim_blank_lines`, which removes only leading/trailing blank-only lines and joins the remaining lines unchanged. Nonblank line indentation, tabs and trailing spaces (including Markdown hard breaks) are preserved exactly; blank-only sections are still skipped and heading/fence behavior is unchanged.
+  - Applies to Markdown/TXT section bodies and PDF page bodies. Tests cover Markdown and TXT through both `read_sections` and `window_sections`, blank-only sections, a tab-indented body, and a Markdown hard break (`line one  \nline two`), plus a small-window chunk preserving the hard-break spaces.
+- **M6-T2-R03 (minor) — content-free Debug output:**
+  - `SourceSection`, `SourceLocation` and `ChunkDraft` now have manual `Debug` implementations that show location kind/page, shared-heading redaction/length and text length only; heading text and excerpt content are not printed. `FileSnapshot` already redacts bytes/path.
+  - Sentinel regression `debug_output_redacts_section_heading_chunk_text_and_heading` checks `SourceSection`, `SourceLocation` and `ChunkDraft` Debug output contain neither a heading sentinel nor a text sentinel.
+
+### Fail-before-fix regression evidence
+
+New regressions were run before changing product code on `a2b913f`:
+
+- `cargo test --locked -p tutor-core --test rag_readers`: **14 passed; 3 failed**
+  - `debug_output_redacts_section_heading_chunk_text_and_heading`
+  - `blank_only_sections_are_skipped_without_trimming_indented_body`
+  - `markdown_and_txt_preserve_indentation_tabs_and_hard_breaks`
+- `cargo test --locked -p tutor-core --test rag_windowing`: **8 passed; 1 failed**
+  - `heading_locations_are_shared_across_chunks` (`all chunks must share one heading buffer`)
+
+After the fixes: `rag_readers` 18 passed, `rag_windowing` 9 passed, and 2 new private `rag::readers::tests` passed.
+
+### Gates on final tree `76d6946`
+
+Using `source ~/.local/share/ai-tutor-dev/env.sh` (Linux; rustc/cargo 1.101.0; Node 24.24.0; npm 11.21.3), all exit 0:
+
+```text
+cargo fmt --all -- --check                                        exit 0
+cargo clippy --locked --workspace --all-targets -- -D warnings     exit 0
+cargo test --locked --workspace                                   exit 0, 240 Rust tests passed, 0 failed
+npm run lint                                                      exit 0
+npm run typecheck                                                 exit 0
+npm test                                                          exit 0, 117 frontend tests passed in 10 files
+npm run build                                                     exit 0 (existing Vite chunk-size advisory only)
+```
+
+Rust tests increased 233 -> 240 (+7: 1 `rag_windowing`, 4 `rag_readers`, 2 `rag::readers` unit tests). No dependency or lockfile changes.
+
+### Changed files (product commit `76d6946`)
+
+`crates/tutor-core/src/rag/readers.rs`; `crates/tutor-core/src/rag/windowing.rs`; `crates/tutor-core/tests/rag_readers.rs`; `crates/tutor-core/tests/rag_windowing.rs`.
+
+### Re-review notes
+
+- Public `SourceLocation::Heading` payload changed from `String` to `Arc<str>` (plus `SourceLocation::heading`) to share heading storage; all repository tests and readers were updated.
+- T3 migration/FTS, T4 embeddings/codec, T5 atomic import/UI and later retrieval/Q&A remain not started.
+- Next action: Codex independent re-review of `76d6946` and this addendum. Do not start T3 until T2 review passes.

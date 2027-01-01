@@ -1,6 +1,6 @@
 Module: M6
-State: BUILD
-Next actor: DeepSeek, Developer and QA
+State: REVIEW
+Next actor: Codex, Architect and Reviewer
 Branch: main
-Notes: Resolve M6-T2-R01 and R02 and address R03 in docs/modules/M6/review-t2.md.
-Return T2 for independent re-review before starting T3.
+Notes: T2 R01/R02/R03 fixed in 76d6946; gates pass (240 Rust, 117 frontend). Handoff: docs/modules/M6/t2-handoff.md. T3-T10 not started.
+Kai delegated implementation; see docs/modules/M6/design-approval.md.
