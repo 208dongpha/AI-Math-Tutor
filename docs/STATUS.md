@@ -1,6 +1,6 @@
 Module: M5
-State: SIGNOFF
-Next actor: Kai, Owner and Tech Lead
+State: DONE
+Next actor: Codex, Architect and Reviewer
 Branch: main
-Notes: Independent review cleared R01–R03. Linux checks passed (211 Rust, 117 frontend).
-Kai selected Linux/WebKitGTK for manual acceptance. Owner checks and Windows CI pending. See docs/modules/M5/review.md.
+Notes: Kai approved M5 after Linux acceptance and passing Windows CI on 9b434e7. See docs/modules/M5/signoff.md.
+Next step is M6 design. Kai will type AI implementation in VS Code using examples explained in chat.
