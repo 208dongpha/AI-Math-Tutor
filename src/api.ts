@@ -34,8 +34,10 @@ export function runLlmDiagnostic(model: string): Promise<GenerationResult> {
   return invoke<GenerationResult>("run_llm_diagnostic", { model });
 }
 
-export function listPracticeExercises(): Promise<PracticeExercise[]> {
-  return invoke<PracticeExercise[]>("list_practice_exercises");
+export function listPracticeExercises(
+  language: Language = "en",
+): Promise<PracticeExercise[]> {
+  return invoke<PracticeExercise[]>("list_practice_exercises", { language });
 }
 
 export function previewPracticeAnswer(

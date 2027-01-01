@@ -6,6 +6,7 @@ import {
   submitPracticeAnswer,
   toApiError,
 } from "../api";
+import { formatAuthoredMath } from "../authoredMath";
 import { useI18n, type TranslationKey } from "../i18n";
 import { describeError } from "../messages";
 import type {
@@ -228,7 +229,9 @@ export function PracticeView() {
   const [previewError, setPreviewError] = useState<ApiError | null>(null);
   const [submitError, setSubmitError] = useState<ApiError | null>(null);
   const [result, setResult] = useState<PracticeSubmission | null>(null);
+  const [reloadNonce, setReloadNonce] = useState(0);
   const submittingRef = useRef(false);
+  const initializedRef = useRef(false);
 
   const resetDraft = useCallback(() => {
     setAnswers({});
@@ -240,21 +243,41 @@ export function PracticeView() {
     setResult(null);
   }, []);
 
-  const loadCatalog = useCallback(async () => {
-    setCatalog({ status: "loading" });
-    setExerciseIndex(0);
-    resetDraft();
-    try {
-      const exercises = await listPracticeExercises();
-      setCatalog({ status: "ready", exercises });
-    } catch (error) {
-      setCatalog({ status: "error", error: toApiError(error) });
-    }
-  }, [resetDraft]);
-
   useEffect(() => {
-    void loadCatalog();
-  }, [loadCatalog]);
+    let cancelled = false;
+    if (!initializedRef.current) {
+      setCatalog({ status: "loading" });
+    }
+    void listPracticeExercises(language)
+      .then((exercises) => {
+        if (cancelled) {
+          return;
+        }
+        if (!initializedRef.current) {
+          initializedRef.current = true;
+          setExerciseIndex(0);
+          resetDraft();
+        } else {
+          setExerciseIndex((index) =>
+            Math.min(index, Math.max(exercises.length - 1, 0)),
+          );
+        }
+        setCatalog({ status: "ready", exercises });
+      })
+      .catch((error: unknown) => {
+        if (cancelled) {
+          return;
+        }
+        setCatalog({ status: "error", error: toApiError(error) });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [language, reloadNonce, resetDraft]);
+
+  const loadCatalog = useCallback(() => {
+    setReloadNonce((nonce) => nonce + 1);
+  }, []);
 
   const exercise =
     catalog.status === "ready"
@@ -477,8 +500,12 @@ export function PracticeView() {
 
       <article className="practice-exercise" aria-labelledby="practice-exercise-title">
         <p className="eyebrow">{exercise.conceptName}</p>
-        <h3 id="practice-exercise-title">{exercise.title}</h3>
-        <p className="lede">{exercise.prompt}</p>
+        <h3 id="practice-exercise-title">
+          <MathText inline text={formatAuthoredMath(exercise.title)} />
+        </h3>
+        <div className="lede">
+          <MathText text={formatAuthoredMath(exercise.prompt)} />
+        </div>
         <div
           className="practice-function"
           aria-label={t("practiceExerciseFunction")}

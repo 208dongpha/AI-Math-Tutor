@@ -1,77 +1,89 @@
 {
-  "version": 2,
+  "version": 3,
   "concepts": [
     {
       "id": "algebraic-manipulation",
       "name": "Algebraic manipulation",
       "prerequisites": [],
-      "keywords": ["exponents", "expanding", "factoring", "fractions"]
+      "keywords": ["exponents", "expanding", "factoring", "fractions"],
+      "vi": { "name": "Biến đổi đại số" }
     },
     {
       "id": "limits-and-continuity",
       "name": "Limits and continuity",
       "prerequisites": ["algebraic-manipulation"],
-      "keywords": ["limit", "continuity", "difference quotient"]
+      "keywords": ["limit", "continuity", "difference quotient"],
+      "vi": { "name": "Giới hạn và tính liên tục" }
     },
     {
       "id": "function-composition",
       "name": "Function composition",
       "prerequisites": ["algebraic-manipulation"],
-      "keywords": ["composition", "inner function", "outer function"]
+      "keywords": ["composition", "inner function", "outer function"],
+      "vi": { "name": "Hàm hợp" }
     },
     {
       "id": "derivative-definition",
       "name": "Definition of the derivative",
       "prerequisites": ["limits-and-continuity"],
-      "keywords": ["difference quotient", "tangent slope", "rate of change"]
+      "keywords": ["difference quotient", "tangent slope", "rate of change"],
+      "vi": { "name": "Định nghĩa đạo hàm" }
     },
     {
       "id": "power-rule",
       "name": "Power rule",
       "prerequisites": ["derivative-definition"],
-      "keywords": ["power rule", "exponent", "monomial"]
+      "keywords": ["power rule", "exponent", "monomial"],
+      "vi": { "name": "Quy tắc lũy thừa" }
     },
     {
       "id": "sum-and-constant-rules",
       "name": "Sum and constant rules",
       "prerequisites": ["power-rule"],
-      "keywords": ["sum rule", "constant multiple", "linearity"]
+      "keywords": ["sum rule", "constant multiple", "linearity"],
+      "vi": { "name": "Quy tắc tổng và hằng số" }
     },
     {
       "id": "trigonometric-derivatives",
       "name": "Trigonometric derivatives",
       "prerequisites": ["derivative-definition", "limits-and-continuity"],
-      "keywords": ["sine", "cosine", "tangent", "trigonometric derivative"]
+      "keywords": ["sine", "cosine", "tangent", "trigonometric derivative"],
+      "vi": { "name": "Đạo hàm lượng giác" }
     },
     {
       "id": "exponential-logarithmic-derivatives",
       "name": "Exponential and logarithmic derivatives",
       "prerequisites": ["derivative-definition", "limits-and-continuity"],
-      "keywords": ["exponential", "natural logarithm", "e", "ln"]
+      "keywords": ["exponential", "natural logarithm", "e", "ln"],
+      "vi": { "name": "Đạo hàm hàm mũ và logarit" }
     },
     {
       "id": "product-rule",
       "name": "Product rule",
       "prerequisites": ["power-rule", "sum-and-constant-rules"],
-      "keywords": ["product rule", "differentiate product", "two factors"]
+      "keywords": ["product rule", "differentiate product", "two factors"],
+      "vi": { "name": "Quy tắc tích" }
     },
     {
       "id": "quotient-rule",
       "name": "Quotient rule",
       "prerequisites": ["product-rule", "power-rule"],
-      "keywords": ["quotient rule", "numerator", "denominator", "differentiate quotient"]
+      "keywords": ["quotient rule", "numerator", "denominator", "differentiate quotient"],
+      "vi": { "name": "Quy tắc thương" }
     },
     {
       "id": "chain-rule",
       "name": "Chain rule",
       "prerequisites": ["power-rule", "function-composition"],
-      "keywords": ["chain rule", "inner derivative", "composite function"]
+      "keywords": ["chain rule", "inner derivative", "composite function"],
+      "vi": { "name": "Quy tắc chuỗi" }
     },
     {
       "id": "implicit-differentiation",
       "name": "Implicit differentiation",
       "prerequisites": ["chain-rule", "product-rule"],
-      "keywords": ["implicit", "dy/dx", "related variables"]
+      "keywords": ["implicit", "dy/dx", "related variables"],
+      "vi": { "name": "Đạo hàm ẩn" }
     }
   ],
   "exercises": [
@@ -80,6 +92,10 @@
       "conceptId": "power-rule",
       "title": "Derivative of x squared",
       "prompt": "Find the derivative of f(x) = x^2.",
+      "vi": {
+        "title": "Đạo hàm của x bình phương",
+        "prompt": "Tìm đạo hàm của f(x) = x^2."
+      },
       "inputForm": "direct",
       "function": "x^2",
       "variable": "x",
@@ -96,6 +112,10 @@
       "conceptId": "product-rule",
       "title": "Derivative of x sin(x)",
       "prompt": "Find the derivative of f(x) = x sin(x) using the product rule.",
+      "vi": {
+        "title": "Đạo hàm của x sin(x)",
+        "prompt": "Tìm đạo hàm của f(x) = x sin(x) bằng quy tắc tích."
+      },
       "inputForm": "product",
       "function": "x*sin(x)",
       "variable": "x",
@@ -114,6 +134,10 @@
       "conceptId": "quotient-rule",
       "title": "Derivative of sin(x) / x",
       "prompt": "Find the derivative of f(x) = sin(x) / x using the quotient rule.",
+      "vi": {
+        "title": "Đạo hàm của sin(x) / x",
+        "prompt": "Tìm đạo hàm của f(x) = sin(x) / x bằng quy tắc thương."
+      },
       "inputForm": "quotient",
       "function": "sin(x)/x",
       "variable": "x",
@@ -132,6 +156,10 @@
       "conceptId": "chain-rule",
       "title": "Derivative of sin(x^2)",
       "prompt": "Find the derivative of f(x) = sin(x^2) using the chain rule.",
+      "vi": {
+        "title": "Đạo hàm của sin(x^2)",
+        "prompt": "Tìm đạo hàm của f(x) = sin(x^2) bằng quy tắc chuỗi."
+      },
       "inputForm": "composition",
       "function": "sin(x^2)",
       "variable": "x",

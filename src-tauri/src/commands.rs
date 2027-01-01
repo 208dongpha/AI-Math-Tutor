@@ -11,10 +11,10 @@ use std::sync::{Arc, Mutex};
 use serde::Serialize;
 use tauri::State;
 use tutor_core::{
-    CatalogError, ConfigError, DEFAULT_MODEL, Database, DatabaseHealth, DbError, GenerationResult,
-    HintDeliveryOptions, LlmClient, LlmError, OllamaClient, OllamaStatus, PracticeAnswers,
-    PracticeError, PracticeExercise, PracticePreview, PracticeSubmission, TutorAnswers,
-    TutorCatalog, TutorContentError, TutorLanguage, TutorPreview, TutorPreviewError,
+    CatalogError, ConfigError, DEFAULT_MODEL, Database, DatabaseHealth, DbError, DisplayLanguage,
+    GenerationResult, HintDeliveryOptions, LlmClient, LlmError, OllamaClient, OllamaStatus,
+    PracticeAnswers, PracticeError, PracticeExerciseView, PracticePreview, PracticeSubmission,
+    TutorAnswers, TutorCatalog, TutorContentError, TutorPreview, TutorPreviewError,
     TutorSessionError, TutorSessionSnapshot, TutorSubmission, built_in_catalog,
     built_in_tutor_catalog, continue_tutor as continue_tutor_core, is_supported_model,
     localize_tutor_snapshot, ollama_status,
@@ -122,9 +122,12 @@ pub async fn run_llm_diagnostic(
 
 /// Loads the validated local Practice exercise catalog in reproducible order.
 #[tauri::command]
-pub fn list_practice_exercises() -> Result<Vec<PracticeExercise>, ApiError> {
+pub fn list_practice_exercises(
+    language: Option<String>,
+) -> Result<Vec<PracticeExerciseView>, ApiError> {
+    let language = display_language(language)?;
     let catalog = built_in_catalog().map_err(map_catalog)?;
-    Ok(catalog.exercises().to_vec())
+    Ok(catalog.exercises_in(language))
 }
 
 /// Previews interpreted formulas for one named-answer Practice draft.
@@ -172,7 +175,7 @@ pub async fn start_or_resume_tutor(
     language: Option<String>,
     state: State<'_, AppState>,
 ) -> Result<TutorSessionSnapshot, ApiError> {
-    let language = tutor_language(language)?;
+    let language = display_language(language)?;
     let path = Arc::clone(&state.db_path);
     let slot = Arc::clone(&state.database);
 
@@ -189,7 +192,7 @@ pub async fn restart_tutor_session(
     language: Option<String>,
     state: State<'_, AppState>,
 ) -> Result<TutorSessionSnapshot, ApiError> {
-    let language = tutor_language(language)?;
+    let language = display_language(language)?;
     let path = Arc::clone(&state.db_path);
     let slot = Arc::clone(&state.database);
 
@@ -215,7 +218,7 @@ pub async fn submit_tutor_answer(
     language: Option<String>,
     state: State<'_, AppState>,
 ) -> Result<TutorSubmission, ApiError> {
-    let language = tutor_language(language)?;
+    let language = display_language(language)?;
     let options = hint_delivery_options(phrase_hints, model)?;
     if !options.enabled {
         let path = Arc::clone(&state.db_path);
@@ -268,7 +271,7 @@ pub async fn continue_tutor(
     language: Option<String>,
     state: State<'_, AppState>,
 ) -> Result<TutorSessionSnapshot, ApiError> {
-    let language = tutor_language(language)?;
+    let language = display_language(language)?;
     let path = Arc::clone(&state.db_path);
     let slot = Arc::clone(&state.database);
 
@@ -279,11 +282,11 @@ pub async fn continue_tutor(
     .map_err(|_| ApiError::new("DB_OPEN_FAILED", "the tutor continue task did not complete"))?
 }
 
-fn tutor_language(language: Option<String>) -> Result<TutorLanguage, ApiError> {
+fn display_language(language: Option<String>) -> Result<DisplayLanguage, ApiError> {
     match language {
-        None => Ok(TutorLanguage::English),
-        Some(code) => TutorLanguage::from_code(&code)
-            .ok_or_else(|| ApiError::new("INVALID_INPUT", "unsupported tutor display language")),
+        None => Ok(DisplayLanguage::English),
+        Some(code) => DisplayLanguage::from_code(&code)
+            .ok_or_else(|| ApiError::new("INVALID_INPUT", "unsupported display language")),
     }
 }
 
@@ -326,7 +329,7 @@ async fn submit_tutor_answer_with_phrasing<C: LlmClient + ?Sized>(
 fn localize_submission(
     catalog: &TutorCatalog,
     mut submission: TutorSubmission,
-    language: TutorLanguage,
+    language: DisplayLanguage,
 ) -> TutorSubmission {
     submission.session = localize_tutor_snapshot(catalog, &submission.session, language);
     submission
@@ -363,13 +366,13 @@ fn start_or_resume_tutor_task(
     path: &Result<PathBuf, ConfigError>,
     slot: &Mutex<Option<Arc<Database>>>,
 ) -> Result<TutorSessionSnapshot, ApiError> {
-    start_or_resume_tutor_task_in(path, slot, TutorLanguage::English)
+    start_or_resume_tutor_task_in(path, slot, DisplayLanguage::English)
 }
 
 fn start_or_resume_tutor_task_in(
     path: &Result<PathBuf, ConfigError>,
     slot: &Mutex<Option<Arc<Database>>>,
-    language: TutorLanguage,
+    language: DisplayLanguage,
 ) -> Result<TutorSessionSnapshot, ApiError> {
     let catalog = built_in_tutor_catalog().map_err(map_tutor_content)?;
     let snapshot = with_database(path, slot, |database| {
@@ -383,13 +386,13 @@ fn restart_tutor_session_task(
     path: &Result<PathBuf, ConfigError>,
     slot: &Mutex<Option<Arc<Database>>>,
 ) -> Result<TutorSessionSnapshot, ApiError> {
-    restart_tutor_session_task_in(path, slot, TutorLanguage::English)
+    restart_tutor_session_task_in(path, slot, DisplayLanguage::English)
 }
 
 fn restart_tutor_session_task_in(
     path: &Result<PathBuf, ConfigError>,
     slot: &Mutex<Option<Arc<Database>>>,
-    language: TutorLanguage,
+    language: DisplayLanguage,
 ) -> Result<TutorSessionSnapshot, ApiError> {
     let catalog = built_in_tutor_catalog().map_err(map_tutor_content)?;
     let snapshot = with_database(path, slot, |database| {
@@ -412,7 +415,7 @@ fn submit_tutor_answer_task(
         session_id,
         revision,
         answers,
-        TutorLanguage::English,
+        DisplayLanguage::English,
     )
 }
 
@@ -422,7 +425,7 @@ fn submit_tutor_answer_task_in(
     session_id: i64,
     revision: u64,
     answers: &TutorAnswers,
-    language: TutorLanguage,
+    language: DisplayLanguage,
 ) -> Result<TutorSubmission, ApiError> {
     let catalog = built_in_tutor_catalog().map_err(map_tutor_content)?;
     let submission = with_database(path, slot, |database| {
@@ -439,7 +442,7 @@ fn continue_tutor_task(
     session_id: i64,
     revision: u64,
 ) -> Result<TutorSessionSnapshot, ApiError> {
-    continue_tutor_task_in(path, slot, session_id, revision, TutorLanguage::English)
+    continue_tutor_task_in(path, slot, session_id, revision, DisplayLanguage::English)
 }
 
 fn continue_tutor_task_in(
@@ -447,7 +450,7 @@ fn continue_tutor_task_in(
     slot: &Mutex<Option<Arc<Database>>>,
     session_id: i64,
     revision: u64,
-    language: TutorLanguage,
+    language: DisplayLanguage,
 ) -> Result<TutorSessionSnapshot, ApiError> {
     let catalog = built_in_tutor_catalog().map_err(map_tutor_content)?;
     let snapshot = with_database(path, slot, |database| {
@@ -677,7 +680,7 @@ mod tests {
 
     #[test]
     fn practice_commands_load_preview_and_identify_fields() {
-        let exercises = list_practice_exercises().expect("catalog command");
+        let exercises = list_practice_exercises(None).expect("catalog command");
         assert_eq!(
             exercises
                 .iter()
@@ -731,7 +734,7 @@ mod tests {
 
     #[test]
     fn practice_exercise_ui_payload_omits_internal_error_templates() {
-        let exercises = list_practice_exercises().expect("catalog command");
+        let exercises = list_practice_exercises(None).expect("catalog command");
         let payload = serde_json::to_value(&exercises).expect("serialize exercise payload");
         let items = payload.as_array().expect("exercise payload array");
         assert_eq!(items.len(), 4);
@@ -763,6 +766,90 @@ mod tests {
                 template.concept_id == "power-rule" && template.expression == "x"
             })
         );
+    }
+
+    #[test]
+    fn practice_catalog_localizes_all_exercises_and_persists_canonical_attempts() {
+        let catalog = built_in_catalog().expect("core catalog");
+        let english = list_practice_exercises(None).expect("english catalog");
+        let vietnamese =
+            list_practice_exercises(Some("vi".to_string())).expect("vietnamese catalog");
+        assert_eq!(english.len(), 4);
+        assert_eq!(vietnamese.len(), 4);
+
+        for (exercise, (en, vi)) in catalog
+            .exercises()
+            .iter()
+            .zip(english.iter().zip(vietnamese.iter()))
+        {
+            assert_eq!(en.id, exercise.id);
+            assert_eq!(en.concept_id, exercise.concept_id);
+            assert_eq!(en.concept_name, exercise.concept_name);
+            assert_eq!(en.title, exercise.title);
+            assert_eq!(en.prompt, exercise.prompt);
+            assert_eq!(en.function, exercise.function);
+            assert_eq!(en.function_display, exercise.function_display);
+
+            assert_eq!(vi.id, exercise.id);
+            assert_eq!(vi.concept_id, exercise.concept_id);
+            assert_eq!(vi.concept_name, exercise.vi.concept_name);
+            assert_eq!(vi.title, exercise.vi.title);
+            assert_eq!(vi.prompt, exercise.vi.prompt);
+            assert_eq!(vi.function, exercise.function);
+            assert_eq!(vi.function_display, exercise.function_display);
+            assert_eq!(vi.interval, exercise.interval);
+            assert_eq!(vi.seed, exercise.seed);
+            assert_eq!(vi.allowed_functions, exercise.allowed_functions);
+
+            let vi_payload = serde_json::to_value(vi).expect("vietnamese payload");
+            assert!(vi_payload.get("errorTemplates").is_none());
+            assert!(vi_payload.get("vi").is_none());
+        }
+
+        let invalid = list_practice_exercises(Some("fr".to_string()))
+            .expect_err("unsupported display language");
+        assert_eq!(invalid.code, "INVALID_INPUT");
+
+        let (_directory, path) = temporary_database_path();
+        let path_slot = Ok(path);
+        let database_slot = Mutex::new(None);
+        let submission = submit_practice(
+            &path_slot,
+            &database_slot,
+            &catalog,
+            "direct-square",
+            &practice_answers(&[("answer", "2x")]),
+        )
+        .expect("saved submission");
+        assert_eq!(submission.attempt_id, 1);
+        assert_eq!(submission.verdict.verdict_name(), "Verified");
+
+        let stored_exercise: String = database_slot
+            .lock()
+            .expect("database lock")
+            .as_ref()
+            .expect("opened database")
+            .with_connection(|connection| {
+                connection.query_row("SELECT exercise FROM attempts WHERE id = 1", [], |row| {
+                    row.get(0)
+                })
+            })
+            .expect("stored attempt exercise");
+        let stored_value: serde_json::Value =
+            serde_json::from_str(&stored_exercise).expect("stored exercise JSON");
+        let canonical =
+            serde_json::to_value(catalog.get("direct-square").expect("direct exercise"))
+                .expect("canonical exercise JSON");
+        assert_eq!(stored_value, canonical);
+        assert_eq!(stored_value["conceptName"], "Power rule");
+        assert_eq!(stored_value["title"], "Derivative of x squared");
+        assert_eq!(stored_value["prompt"], "Find the derivative of f(x) = x^2.");
+        assert!(stored_value.get("vi").is_none());
+        assert!(stored_value.get("errorTemplates").is_none());
+        let direct = catalog.get("direct-square").expect("direct exercise");
+        assert!(!stored_exercise.contains(&direct.vi.concept_name));
+        assert!(!stored_exercise.contains(&direct.vi.title));
+        assert!(!stored_exercise.contains(&direct.vi.prompt));
     }
 
     #[test]
@@ -1508,14 +1595,14 @@ mod tests {
     #[test]
     fn tutor_commands_localize_visible_strings_and_keep_english_attempt_records() {
         assert_eq!(
-            tutor_language(None).expect("default language"),
-            TutorLanguage::English
+            display_language(None).expect("default language"),
+            DisplayLanguage::English
         );
         assert_eq!(
-            tutor_language(Some("vi".to_string())).expect("vietnamese"),
-            TutorLanguage::Vietnamese
+            display_language(Some("vi".to_string())).expect("vietnamese"),
+            DisplayLanguage::Vietnamese
         );
-        let invalid = tutor_language(Some("fr".to_string())).expect_err("unsupported language");
+        let invalid = display_language(Some("fr".to_string())).expect_err("unsupported language");
         assert_eq!(invalid.code, "INVALID_INPUT");
 
         let (_directory, path) = temporary_database_path();
@@ -1525,7 +1612,7 @@ mod tests {
         let item = catalog.get("algebra-expand-square").expect("algebra item");
 
         let start =
-            start_or_resume_tutor_task_in(&path_slot, &database_slot, TutorLanguage::Vietnamese)
+            start_or_resume_tutor_task_in(&path_slot, &database_slot, DisplayLanguage::Vietnamese)
                 .expect("vietnamese start");
         assert_eq!(start.content_version, 1);
         let summary = start.item.as_ref().expect("vietnamese summary");
@@ -1547,7 +1634,7 @@ mod tests {
             start.session_id,
             start.revision,
             &wrong,
-            TutorLanguage::Vietnamese,
+            DisplayLanguage::Vietnamese,
         )
         .expect("vietnamese first wrong");
         assert_eq!(first.attempt_id, 1);
@@ -1575,7 +1662,7 @@ mod tests {
             start.session_id,
             first.session.revision,
             &wrong,
-            TutorLanguage::Vietnamese,
+            DisplayLanguage::Vietnamese,
         )
         .expect("vietnamese second wrong");
         assert_eq!(
@@ -1588,7 +1675,7 @@ mod tests {
             start.session_id,
             second.session.revision,
             &wrong,
-            TutorLanguage::Vietnamese,
+            DisplayLanguage::Vietnamese,
         )
         .expect("vietnamese third wrong");
         let reteach = third.session.reteach.as_ref().expect("vietnamese reteach");

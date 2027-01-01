@@ -10,6 +10,7 @@ pub mod db;
 pub mod diagnose;
 pub mod error;
 pub mod hints;
+mod language;
 pub mod llm;
 pub mod mastery;
 pub mod math;
@@ -32,6 +33,7 @@ pub use hints::{
     HintDeliveryOptions, MAX_HINT_RESPONSE_BYTES, MAX_HINT_TEXT_CHARS, phrase_tutor_hint,
     submit_tutor_answer_with_hints,
 };
+pub use language::DisplayLanguage;
 pub use llm::{
     DEFAULT_MODEL, DIAGNOSTIC_PROMPT, GenerationRequest, GenerationResult, LlmClient, ModelInfo,
     OLLAMA_BASE_URL, OllamaClient, OllamaConfig, OllamaStatus, SUPPORTED_MODELS,
@@ -51,10 +53,10 @@ pub use math::{
 pub use metrics::{GenerationMetrics, tokens_per_second};
 pub use practice::{
     CatalogError, Concept, ErrorId, ErrorTemplate, ExerciseCatalog, FieldPreview, InputForm,
-    PracticeAnswers, PracticeError, PracticeExercise, PracticeInterval, PracticePreview,
-    PracticeSubmission, PracticeVerdict, built_in_catalog, display_math_from_normalized,
-    parse_catalog, preview_practice_answer, submit_practice_answer,
-    submit_practice_answer_with_hint, unverified_reason_message,
+    PracticeAnswers, PracticeError, PracticeExercise, PracticeExerciseView, PracticeInterval,
+    PracticeLocalizedContent, PracticePreview, PracticeSubmission, PracticeVerdict,
+    built_in_catalog, display_math_from_normalized, parse_catalog, preview_practice_answer,
+    submit_practice_answer, submit_practice_answer_with_hint, unverified_reason_message,
 };
 pub use session::{
     ActiveProbe, TutorHint, TutorHintKind, TutorHintSource, TutorPhase, TutorReteach,

@@ -15,6 +15,7 @@ use crate::attempt::{
 use crate::classify::{classify_error, serialize_hypothesis_ids};
 use crate::db::{Database, map_rusqlite_error};
 use crate::error::DbError;
+use crate::language::DisplayLanguage;
 use crate::mastery::MasteryError;
 use crate::math::{
     Counterexample, Decomposition, DecompositionStage, DecompositionVerdict, DerivativeVerdict,
@@ -26,7 +27,7 @@ use crate::math::{
 /// Built-in reviewed exercise catalog bundled into the core library.
 const BUILTIN_CATALOG_JSON: &str = include_str!("../../../content/derivatives.json");
 /// Catalog schema version understood by this build.
-const SUPPORTED_CATALOG_VERSION: u32 = 2;
+const SUPPORTED_CATALOG_VERSION: u32 = 3;
 
 /// Supported practice input forms.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -150,7 +151,21 @@ pub struct ErrorTemplate {
     pub expression: String,
 }
 
-/// A validated practice exercise served to the UI.
+/// Localized display copy for one practice exercise.
+///
+/// Presentation metadata only: grading, exercise IDs, functions and persisted
+/// attempt snapshots keep their canonical English content.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PracticeLocalizedContent {
+    /// Localized concept name.
+    pub concept_name: String,
+    /// Localized exercise title.
+    pub title: String,
+    /// Localized task prompt.
+    pub prompt: String,
+}
+
+/// A validated practice exercise with private grading and display content.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PracticeExercise {
@@ -158,11 +173,11 @@ pub struct PracticeExercise {
     pub id: String,
     /// Stable concept identifier; the single skill measured by this exercise.
     pub concept_id: String,
-    /// Resolved concept name.
+    /// Resolved canonical English concept name.
     pub concept_name: String,
-    /// Short exercise title.
+    /// Canonical English exercise title.
     pub title: String,
-    /// English task prompt.
+    /// Canonical English task prompt.
     pub prompt: String,
     /// Input form and required named answer fields.
     pub input_form: InputForm,
@@ -185,6 +200,75 @@ pub struct PracticeExercise {
     /// Never serialized into the frontend exercise payload.
     #[serde(skip_serializing)]
     pub error_templates: Vec<ErrorTemplate>,
+    /// Reviewed localized display metadata; never serialized into attempt
+    /// snapshots or the frontend payload.
+    #[serde(skip_serializing)]
+    pub vi: PracticeLocalizedContent,
+}
+
+/// Safe learner-facing practice exercise payload in the requested language.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PracticeExerciseView {
+    /// Stable exercise identifier.
+    pub id: String,
+    /// Stable concept identifier; the single skill measured by this exercise.
+    pub concept_id: String,
+    /// Resolved concept name in the requested display language.
+    pub concept_name: String,
+    /// Short exercise title in the requested display language.
+    pub title: String,
+    /// Task prompt in the requested display language.
+    pub prompt: String,
+    /// Input form and required named answer fields.
+    pub input_form: InputForm,
+    /// Canonical exercise function text from local content.
+    pub function: String,
+    /// Token-derived LaTeX for display through KaTeX.
+    pub function_display: String,
+    /// Exercise variable.
+    pub variable: String,
+    /// Declared outer variable for composition exercises.
+    pub outer_variable: Option<String>,
+    /// Finite exercise interval.
+    pub interval: PracticeInterval,
+    /// Deterministic sampling seed.
+    pub seed: u64,
+    /// Exercise-approved function subset.
+    pub allowed_functions: Vec<String>,
+}
+
+impl PracticeExercise {
+    /// Safe display projection in the selected language.
+    pub fn view_in(&self, language: DisplayLanguage) -> PracticeExerciseView {
+        let (concept_name, title, prompt) = match language {
+            DisplayLanguage::English => (
+                self.concept_name.as_str(),
+                self.title.as_str(),
+                self.prompt.as_str(),
+            ),
+            DisplayLanguage::Vietnamese => (
+                self.vi.concept_name.as_str(),
+                self.vi.title.as_str(),
+                self.vi.prompt.as_str(),
+            ),
+        };
+        PracticeExerciseView {
+            id: self.id.clone(),
+            concept_id: self.concept_id.clone(),
+            concept_name: concept_name.to_string(),
+            title: title.to_string(),
+            prompt: prompt.to_string(),
+            input_form: self.input_form,
+            function: self.function.clone(),
+            function_display: self.function_display.clone(),
+            variable: self.variable.clone(),
+            outer_variable: self.outer_variable.clone(),
+            interval: self.interval,
+            seed: self.seed,
+            allowed_functions: self.allowed_functions.clone(),
+        }
+    }
 }
 
 /// Validated ordered catalog of concepts and exercises.
@@ -203,6 +287,14 @@ impl ExerciseCatalog {
     /// Exercises in reproducible content order.
     pub fn exercises(&self) -> &[PracticeExercise] {
         &self.exercises
+    }
+
+    /// Safe learner-facing exercise payloads in the selected display language.
+    pub fn exercises_in(&self, language: DisplayLanguage) -> Vec<PracticeExerciseView> {
+        self.exercises
+            .iter()
+            .map(|exercise| exercise.view_in(language))
+            .collect()
     }
 
     /// Looks up one exercise by stable ID.
@@ -403,6 +495,13 @@ struct RawConcept {
     name: String,
     prerequisites: Vec<String>,
     keywords: Vec<String>,
+    vi: RawLocalizedConcept,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawLocalizedConcept {
+    name: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -420,6 +519,7 @@ struct RawExercise {
     concept_id: String,
     title: String,
     prompt: String,
+    vi: RawLocalizedPracticeExercise,
     input_form: InputForm,
     function: String,
     variable: String,
@@ -429,6 +529,13 @@ struct RawExercise {
     seed: u64,
     allowed_functions: Vec<String>,
     error_templates: Vec<RawErrorTemplate>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawLocalizedPracticeExercise {
+    title: String,
+    prompt: String,
 }
 
 /// Parses and validates the bundled local exercise catalog.
@@ -452,6 +559,7 @@ pub fn parse_catalog(json: &str) -> Result<ExerciseCatalog, CatalogError> {
 
     let mut concepts = Vec::with_capacity(raw.concepts.len());
     let mut concept_names = BTreeMap::new();
+    let mut concept_names_vi = BTreeMap::new();
     for raw_concept in raw.concepts {
         if !is_valid_stable_id(&raw_concept.id) {
             return Err(CatalogError::InvalidId {
@@ -467,6 +575,13 @@ pub fn parse_catalog(json: &str) -> Result<ExerciseCatalog, CatalogError> {
         }
         if concept_names.contains_key(&raw_concept.id) {
             return Err(CatalogError::DuplicateConceptId(raw_concept.id));
+        }
+        let vi_name = raw_concept.vi.name.trim().to_string();
+        if vi_name.is_empty() {
+            return Err(CatalogError::InvalidConcept {
+                concept_id: raw_concept.id,
+                message: "Vietnamese concept name is empty".to_string(),
+            });
         }
         if raw_concept.keywords.is_empty() {
             return Err(CatalogError::InvalidConcept {
@@ -493,6 +608,7 @@ pub fn parse_catalog(json: &str) -> Result<ExerciseCatalog, CatalogError> {
             keywords.push(keyword);
         }
         concept_names.insert(raw_concept.id.clone(), raw_concept.name.clone());
+        concept_names_vi.insert(raw_concept.id.clone(), vi_name);
         concepts.push(Concept {
             id: raw_concept.id,
             name: raw_concept.name,
@@ -507,7 +623,7 @@ pub fn parse_catalog(json: &str) -> Result<ExerciseCatalog, CatalogError> {
     let mut exercises = Vec::with_capacity(raw.exercises.len());
     let mut seen_exercises = BTreeMap::new();
     for raw_exercise in raw.exercises {
-        let exercise = validate_exercise(raw_exercise, &concept_names)?;
+        let exercise = validate_exercise(raw_exercise, &concept_names, &concept_names_vi)?;
         if seen_exercises.insert(exercise.id.clone(), ()).is_some() {
             return Err(CatalogError::DuplicateExerciseId(exercise.id));
         }
@@ -600,6 +716,7 @@ fn visit_prerequisite(
 fn validate_exercise(
     raw: RawExercise,
     concept_names: &BTreeMap<String, String>,
+    concept_names_vi: &BTreeMap<String, String>,
 ) -> Result<PracticeExercise, CatalogError> {
     if !is_valid_stable_id(&raw.id) {
         return Err(CatalogError::InvalidId {
@@ -613,6 +730,13 @@ fn validate_exercise(
             concept_id: raw.concept_id.clone(),
         }
     })?;
+    let concept_name_vi = concept_names_vi
+        .get(&raw.concept_id)
+        .cloned()
+        .ok_or_else(|| CatalogError::UnknownConcept {
+            exercise_id: raw.id.clone(),
+            concept_id: raw.concept_id.clone(),
+        })?;
     if raw.title.trim().is_empty() {
         return Err(CatalogError::InvalidExercise {
             exercise_id: raw.id,
@@ -623,6 +747,20 @@ fn validate_exercise(
         return Err(CatalogError::InvalidExercise {
             exercise_id: raw.id,
             message: "prompt is empty".to_string(),
+        });
+    }
+    let vi_title = raw.vi.title.trim().to_string();
+    let vi_prompt = raw.vi.prompt.trim().to_string();
+    if vi_title.is_empty() {
+        return Err(CatalogError::InvalidExercise {
+            exercise_id: raw.id,
+            message: "Vietnamese title is empty".to_string(),
+        });
+    }
+    if vi_prompt.is_empty() {
+        return Err(CatalogError::InvalidExercise {
+            exercise_id: raw.id,
+            message: "Vietnamese prompt is empty".to_string(),
         });
     }
 
@@ -768,6 +906,11 @@ fn validate_exercise(
         seed: raw.seed,
         allowed_functions: raw.allowed_functions,
         error_templates,
+        vi: PracticeLocalizedContent {
+            concept_name: concept_name_vi,
+            title: vi_title,
+            prompt: vi_prompt,
+        },
     })
 }
 

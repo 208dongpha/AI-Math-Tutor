@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { invoke } from "@tauri-apps/api/core";
 import {
   act,
@@ -10,7 +13,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { I18nProvider } from "../i18n";
+import { I18nProvider, translate, useI18n } from "../i18n";
 import type { PracticeExercise, PracticePreview, PracticeSubmission } from "../types";
 import { PracticeView } from "./PracticeView";
 
@@ -53,6 +56,79 @@ const productExercise: PracticeExercise = {
 };
 
 const exercises = [directExercise, productExercise];
+
+type RawPracticeCatalog = {
+  version: number;
+  concepts: Array<{
+    id: string;
+    name: string;
+    vi: { name: string };
+  }>;
+  exercises: Array<{
+    id: string;
+    conceptId: string;
+    title: string;
+    prompt: string;
+    inputForm: PracticeExercise["inputForm"];
+    function: string;
+    variable: string;
+    outerVariable?: string | null;
+    interval: PracticeExercise["interval"];
+    seed: number;
+    allowedFunctions: string[];
+    vi: { title: string; prompt: string };
+  }>;
+};
+
+function rawPracticeCatalog(): RawPracticeCatalog {
+  return JSON.parse(
+    readFileSync(join(process.cwd(), "content", "derivatives.json"), "utf8"),
+  ) as RawPracticeCatalog;
+}
+
+function localizedExercises(
+  catalog: RawPracticeCatalog,
+  language: "en" | "vi",
+): PracticeExercise[] {
+  return catalog.exercises.map((raw) => {
+    const concept = catalog.concepts.find(
+      (candidate) => candidate.id === raw.conceptId,
+    );
+    if (concept === undefined) {
+      throw new Error(`missing concept ${raw.conceptId}`);
+    }
+    return {
+      id: raw.id,
+      conceptId: raw.conceptId,
+      conceptName: language === "vi" ? concept.vi.name : concept.name,
+      title: language === "vi" ? raw.vi.title : raw.title,
+      prompt: language === "vi" ? raw.vi.prompt : raw.prompt,
+      inputForm: raw.inputForm,
+      function: raw.function,
+      functionDisplay: raw.function.replaceAll("*", " \\cdot "),
+      variable: raw.variable,
+      outerVariable: raw.outerVariable ?? null,
+      interval: raw.interval,
+      seed: raw.seed,
+      allowedFunctions: raw.allowedFunctions,
+    };
+  });
+}
+
+function PracticeLanguageHarness() {
+  const { setLanguage } = useI18n();
+  return (
+    <div>
+      <button type="button" onClick={() => setLanguage("en")}>
+        Switch to EN
+      </button>
+      <button type="button" onClick={() => setLanguage("vi")}>
+        Switch to VI
+      </button>
+      <PracticeView />
+    </div>
+  );
+}
 
 const verifiedSubmission: PracticeSubmission = {
   attemptId: 1,
@@ -125,6 +201,16 @@ afterEach(() => {
   cleanup();
 });
 
+async function expectPracticeTitle(...fragments: string[]) {
+  await waitFor(() => {
+    const title =
+      document.querySelector("#practice-exercise-title")?.textContent ?? "";
+    for (const fragment of fragments) {
+      expect(title).toContain(fragment);
+    }
+  });
+}
+
 describe("PracticeView", () => {
   it("previews, confirms, saves attempts, invalidates edits and advances explicitly", async () => {
     const user = userEvent.setup();
@@ -148,7 +234,7 @@ describe("PracticeView", () => {
     expect(
       await screen.findByRole("heading", { name: "Practice" }),
     ).toBeInTheDocument();
-    expect(await screen.findByText("Derivative of x squared")).toBeInTheDocument();
+    await expectPracticeTitle("Derivative of", "squared");
     expect(
       screen.getByText("Exercise 1 of 2"),
     ).toBeInTheDocument();
@@ -208,7 +294,7 @@ describe("PracticeView", () => {
     expect(submittedAnswers).toEqual(["2x", "x"]);
 
     await user.click(screen.getByRole("button", { name: "Next exercise" }));
-    expect(await screen.findByText("Derivative of x sin(x)")).toBeInTheDocument();
+    await expectPracticeTitle("Derivative of", "sin");
     expect(screen.getByText("Exercise 2 of 2")).toBeInTheDocument();
     expect(screen.getByLabelText("u")).toHaveValue("");
     expect(screen.getByRole("button", { name: "Check answer" })).toBeDisabled();
@@ -228,9 +314,9 @@ describe("PracticeView", () => {
     });
 
     render(<PracticeView />);
-    await screen.findByText("Derivative of x squared");
+    await expectPracticeTitle("Derivative of", "squared");
     await user.click(screen.getByRole("button", { name: "Next exercise" }));
-    expect(await screen.findByText("Derivative of x sin(x)")).toBeInTheDocument();
+    await expectPracticeTitle("Derivative of", "sin");
 
     const vPrime = screen.getByLabelText("v'");
     await user.type(vPrime, "cos(");
@@ -272,7 +358,7 @@ describe("PracticeView", () => {
     });
 
     render(<PracticeView />);
-    await screen.findByText("Derivative of x sin(x)");
+    await expectPracticeTitle("Derivative of", "sin");
     for (const [label, value] of [
       ["u", "x"],
       ["v", "sin(x)"],
@@ -314,7 +400,7 @@ describe("PracticeView", () => {
     });
 
     render(<PracticeView />);
-    await screen.findByText("Derivative of x squared");
+    await expectPracticeTitle("Derivative of", "squared");
     await user.type(screen.getByLabelText("Answer"), "2x");
     await user.click(screen.getByRole("button", { name: "Preview" }));
     await screen.findByText("Interpreted formulas");
@@ -366,7 +452,7 @@ describe("PracticeView", () => {
     expect(await screen.findByText("Could not load Practice")).toBeInTheDocument();
     expect(screen.getByText("Code: CONTENT_CATALOG_INVALID")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByText("Derivative of x squared")).toBeInTheDocument();
+    await expectPracticeTitle("Derivative of", "squared");
     expect(attempts).toBe(2);
   });
 
@@ -399,6 +485,186 @@ describe("PracticeView", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Bài tiếp theo" }),
+    ).toBeInTheDocument();
+  });
+
+  it("loads all four exercises in Vietnamese and English with localized titles, prompts and math", async () => {
+    const user = userEvent.setup();
+    const catalog = rawPracticeCatalog();
+    const requests: unknown[] = [];
+    mockCommands((command, args) => {
+      if (command === "list_practice_exercises") {
+        requests.push(args);
+        const language =
+          (args as { language?: string } | undefined)?.language === "vi"
+            ? "vi"
+            : "en";
+        return Promise.resolve(localizedExercises(catalog, language));
+      }
+      return undefined;
+    });
+
+    render(
+      <I18nProvider initialLanguage="vi">
+        <PracticeLanguageHarness />
+      </I18nProvider>,
+    );
+    await screen.findByRole("heading", { name: "Luyện tập" });
+    await waitFor(() => {
+      expect(requests).toEqual([{ language: "vi" }]);
+    });
+
+    const verifyCurrent = async (
+      raw: RawPracticeCatalog["exercises"][number] | undefined,
+      language: "en" | "vi",
+    ) => {
+      if (!raw) throw new Error("missing practice exercise");
+      const concept = catalog.concepts.find(
+        (candidate) => candidate.id === raw.conceptId,
+      );
+      if (concept === undefined) {
+        throw new Error(`missing concept ${raw.conceptId}`);
+      }
+      const expectedConcept = language === "vi" ? concept.vi.name : concept.name;
+      await waitFor(() => {
+        expect(
+          document.querySelector(".practice-facts dd")?.textContent,
+        ).toBe(expectedConcept);
+      });
+      const title = document.querySelector("#practice-exercise-title");
+      const prompt = document.querySelector(".practice-exercise .lede");
+      expect(title?.textContent ?? "").toContain(
+        language === "vi" ? "Đạo hàm của" : "Derivative of",
+      );
+      expect(prompt?.textContent ?? "").toContain(
+        language === "vi" ? "Tìm đạo hàm của" : "Find the derivative of",
+      );
+      expect(prompt?.querySelector(".katex")).not.toBeNull();
+      expect(prompt?.querySelector("math")).not.toBeNull();
+      if (language === "en" || raw.vi.title.includes("(")) {
+        expect(title?.querySelector(".katex")).not.toBeNull();
+        expect(title?.querySelector("math")).not.toBeNull();
+      }
+      expect(
+        document.querySelector(".practice-exercise")?.textContent ?? "",
+      ).not.toContain(language === "vi" ? "Derivative of" : "Đạo hàm của");
+    };
+
+    for (let index = 0; index < catalog.exercises.length; index += 1) {
+      await verifyCurrent(catalog.exercises[index], "vi");
+      if (index < catalog.exercises.length - 1) {
+        await user.click(
+          screen.getByRole("button", {
+            name: translate("vi", "practiceNextExercise"),
+          }),
+        );
+      }
+    }
+
+    await user.click(screen.getByRole("button", { name: "Switch to EN" }));
+    await waitFor(() => {
+      expect(requests[requests.length - 1]).toEqual({ language: "en" });
+    });
+    await verifyCurrent(catalog.exercises[catalog.exercises.length - 1], "en");
+    for (let count = 0; count < catalog.exercises.length - 1; count += 1) {
+      await user.click(
+        screen.getByRole("button", {
+          name: translate("en", "practiceNextExercise"),
+        }),
+      );
+      await verifyCurrent(catalog.exercises[count], "en");
+    }
+  });
+
+  it("preserves the selected exercise, draft, preview and confirmation when switching languages", async () => {
+    const user = userEvent.setup();
+    const catalog = rawPracticeCatalog();
+    const raw = catalog.exercises[0];
+    if (!raw) throw new Error("missing direct-square exercise");
+    const concept = catalog.concepts.find(
+      (candidate) => candidate.id === raw.conceptId,
+    );
+    if (concept === undefined) {
+      throw new Error("missing direct-square concept");
+    }
+    const requests: unknown[] = [];
+    mockCommands((command, args) => {
+      if (command === "list_practice_exercises") {
+        requests.push(args);
+        const language =
+          (args as { language?: string } | undefined)?.language === "vi"
+            ? "vi"
+            : "en";
+        return Promise.resolve(localizedExercises(catalog, language));
+      }
+      if (command === "preview_practice_answer") {
+        return Promise.resolve({
+          exerciseId: raw.id,
+          fields: [
+            { field: "answer", normalized: "2 * x", display: "2 \\cdot x" },
+          ],
+        } satisfies PracticePreview);
+      }
+      return undefined;
+    });
+
+    render(
+      <I18nProvider initialLanguage="vi">
+        <PracticeLanguageHarness />
+      </I18nProvider>,
+    );
+    await screen.findByRole("heading", { name: "Luyện tập" });
+    await waitFor(() => {
+      expect(document.querySelector(".practice-facts dd")?.textContent).toBe(
+        concept.vi.name,
+      );
+    });
+    const input = screen.getByLabelText(translate("vi", "practiceFieldAnswer"));
+    await user.type(input, "2x");
+    await user.click(
+      screen.getByRole("button", { name: translate("vi", "practicePreview") }),
+    );
+    expect(
+      await screen.findByText(translate("vi", "practicePreviewHeading")),
+    ).toBeInTheDocument();
+    await user.click(
+      screen.getByRole("button", { name: translate("vi", "practiceConfirm") }),
+    );
+    expect(
+      screen.getByText(translate("vi", "practiceConfirmed")),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Switch to EN" }));
+    await waitFor(() => {
+      expect(document.querySelector(".practice-facts dd")?.textContent).toBe(
+        concept.name,
+      );
+      expect(requests[requests.length - 1]).toEqual({ language: "en" });
+    });
+    expect(screen.getByLabelText("Answer")).toHaveValue("2x");
+    expect(screen.getByText("Interpreted formulas")).toBeInTheDocument();
+    expect(
+      screen.getByText("Formulas confirmed. Ready to check."),
+    ).toBeInTheDocument();
+    expect(
+      document.querySelector("#practice-exercise-title")?.textContent ?? "",
+    ).toContain("Derivative of");
+
+    await user.click(screen.getByRole("button", { name: "Switch to VI" }));
+    await waitFor(() => {
+      expect(document.querySelector(".practice-facts dd")?.textContent).toBe(
+        concept.vi.name,
+      );
+      expect(requests[requests.length - 1]).toEqual({ language: "vi" });
+    });
+    expect(
+      screen.getByLabelText(translate("vi", "practiceFieldAnswer")),
+    ).toHaveValue("2x");
+    expect(
+      screen.getByText(translate("vi", "practicePreviewHeading")),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(translate("vi", "practiceConfirmed")),
     ).toBeInTheDocument();
   });
 });

@@ -2,6 +2,7 @@ use std::collections::BTreeSet;
 
 use serde_json::{Value, json};
 
+use tutor_core::DisplayLanguage;
 use tutor_core::practice::{
     CatalogError, Concept, ErrorId, ExerciseCatalog, InputForm, built_in_catalog,
     display_math_from_normalized, parse_catalog,
@@ -274,6 +275,13 @@ fn rejects_missing_or_empty_sections_and_unsupported_version() {
     assert!(matches!(
         parse_value(&value),
         Err(CatalogError::UnsupportedVersion(1))
+    ));
+
+    let mut value = catalog_value();
+    value["version"] = json!(2);
+    assert!(matches!(
+        parse_value(&value),
+        Err(CatalogError::UnsupportedVersion(2))
     ));
 
     assert!(matches!(
@@ -601,6 +609,145 @@ fn rejects_invalid_error_ids_references_templates_and_duplicate_links() {
             ..
         }) if exercise_id == "product-x-sin-x" && error_id == "E2"
     ));
+}
+
+#[test]
+fn builtin_catalog_provides_vietnamese_display_metadata_for_all_concepts_and_exercises() {
+    let raw = catalog_value();
+    assert_eq!(raw["version"], json!(3));
+    for concept in raw["concepts"].as_array().expect("concepts") {
+        let name = concept["vi"]["name"].as_str().unwrap_or("").trim();
+        assert!(
+            !name.is_empty(),
+            "concept {} needs a Vietnamese display name",
+            concept["id"]
+        );
+    }
+    for exercise in raw["exercises"].as_array().expect("exercises") {
+        let title = exercise["vi"]["title"].as_str().unwrap_or("").trim();
+        let prompt = exercise["vi"]["prompt"].as_str().unwrap_or("").trim();
+        assert!(
+            !title.is_empty(),
+            "exercise {} needs a Vietnamese title",
+            exercise["id"]
+        );
+        assert!(
+            !prompt.is_empty(),
+            "exercise {} needs a Vietnamese prompt",
+            exercise["id"]
+        );
+    }
+}
+
+#[test]
+fn rejects_missing_or_empty_localized_metadata() {
+    let mut value = catalog_value();
+    value["concepts"][0]
+        .as_object_mut()
+        .expect("concept object")
+        .remove("vi");
+    assert!(matches!(
+        parse_value(&value),
+        Err(CatalogError::InvalidJson(_))
+    ));
+
+    let mut value = catalog_value();
+    value["concepts"][0]["vi"]["name"] = json!("   ");
+    assert!(matches!(
+        parse_value(&value),
+        Err(CatalogError::InvalidConcept {
+            concept_id,
+            message
+        }) if concept_id == "algebraic-manipulation"
+            && message.contains("Vietnamese concept name")
+    ));
+
+    let mut value = catalog_value();
+    value["exercises"][0]
+        .as_object_mut()
+        .expect("exercise object")
+        .remove("vi");
+    assert!(matches!(
+        parse_value(&value),
+        Err(CatalogError::InvalidJson(_))
+    ));
+
+    let mut value = catalog_value();
+    value["exercises"][0]["vi"]["title"] = json!("  ");
+    assert!(matches!(
+        parse_value(&value),
+        Err(CatalogError::InvalidExercise {
+            exercise_id,
+            message
+        }) if exercise_id == "direct-square" && message.contains("Vietnamese title")
+    ));
+
+    let mut value = catalog_value();
+    value["exercises"][0]["vi"]["prompt"] = json!("");
+    assert!(matches!(
+        parse_value(&value),
+        Err(CatalogError::InvalidExercise {
+            exercise_id,
+            message
+        }) if exercise_id == "direct-square" && message.contains("Vietnamese prompt")
+    ));
+}
+
+#[test]
+fn localized_views_are_separate_from_canonical_english_serialization() {
+    let catalog = built_in_catalog().expect("built-in catalog");
+    let english_views = catalog.exercises_in(DisplayLanguage::English);
+    let vietnamese_views = catalog.exercises_in(DisplayLanguage::Vietnamese);
+    assert_eq!(english_views.len(), 4);
+    assert_eq!(vietnamese_views.len(), 4);
+
+    for (exercise, (english, vietnamese)) in catalog
+        .exercises()
+        .iter()
+        .zip(english_views.iter().zip(vietnamese_views.iter()))
+    {
+        assert_eq!(english.id, exercise.id);
+        assert_eq!(english.concept_id, exercise.concept_id);
+        assert_eq!(english.concept_name, exercise.concept_name);
+        assert_eq!(english.title, exercise.title);
+        assert_eq!(english.prompt, exercise.prompt);
+        assert_eq!(english.function, exercise.function);
+        assert_eq!(english.function_display, exercise.function_display);
+        assert_eq!(english.input_form, exercise.input_form);
+        assert_eq!(english.interval, exercise.interval);
+        assert_eq!(english.seed, exercise.seed);
+        assert_eq!(english.allowed_functions, exercise.allowed_functions);
+
+        assert_eq!(vietnamese.id, exercise.id);
+        assert_eq!(vietnamese.concept_id, exercise.concept_id);
+        assert_eq!(vietnamese.concept_name, exercise.vi.concept_name);
+        assert_eq!(vietnamese.title, exercise.vi.title);
+        assert_eq!(vietnamese.prompt, exercise.vi.prompt);
+        assert_ne!(vietnamese.title, exercise.title);
+        assert_ne!(vietnamese.prompt, exercise.prompt);
+        assert_eq!(vietnamese.function, exercise.function);
+        assert_eq!(vietnamese.function_display, exercise.function_display);
+        assert_eq!(vietnamese.input_form, exercise.input_form);
+        assert_eq!(vietnamese.interval, exercise.interval);
+        assert_eq!(vietnamese.seed, exercise.seed);
+        assert_eq!(vietnamese.allowed_functions, exercise.allowed_functions);
+
+        for view in [english, vietnamese] {
+            let serialized = serde_json::to_value(view).expect("serialize localized view");
+            assert!(serialized.get("vi").is_none());
+            assert!(serialized.get("errorTemplates").is_none());
+        }
+
+        let canonical = serde_json::to_value(exercise).expect("serialize canonical exercise");
+        assert_eq!(canonical["conceptName"], exercise.concept_name);
+        assert_eq!(canonical["title"], exercise.title);
+        assert_eq!(canonical["prompt"], exercise.prompt);
+        assert!(canonical.get("vi").is_none());
+        assert!(canonical.get("errorTemplates").is_none());
+        let canonical_text = canonical.to_string();
+        assert!(!canonical_text.contains(&exercise.vi.title));
+        assert!(!canonical_text.contains(&exercise.vi.prompt));
+    }
 }
 
 #[test]

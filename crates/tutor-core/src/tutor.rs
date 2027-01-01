@@ -32,34 +32,7 @@ pub const SUPPORTED_TUTOR_CATALOG_VERSION: u32 = 1;
 /// Minimum distinct single-skill items required for every skill.
 pub const MIN_ITEMS_PER_SKILL: usize = 2;
 
-/// Learner-facing display language for localized tutor snapshots.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum TutorLanguage {
-    /// Reviewed English content (canonical/default).
-    #[default]
-    English,
-    /// Reviewed Vietnamese content stored as additive catalog metadata.
-    Vietnamese,
-}
-
-impl TutorLanguage {
-    /// Parses the stable two-letter UI language code.
-    pub fn from_code(code: &str) -> Option<Self> {
-        match code {
-            "en" => Some(Self::English),
-            "vi" => Some(Self::Vietnamese),
-            _ => None,
-        }
-    }
-
-    /// Stable two-letter code stored by the UI language preference.
-    pub fn code(self) -> &'static str {
-        match self {
-            Self::English => "en",
-            Self::Vietnamese => "vi",
-        }
-    }
-}
+pub use crate::language::DisplayLanguage as TutorLanguage;
 
 /// Two prepared hints shown in order when a learner answers incorrectly.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

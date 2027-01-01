@@ -284,7 +284,7 @@ describe("App shell", () => {
     expect(
       await screen.findByRole("heading", { name: "Practice" }),
     ).toBeInTheDocument();
-    expect(await screen.findByText("Derivative of x squared")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 3, name: /Derivative of.*x.*squared/ })).toBeInTheDocument();
     expect(
       within(sidebar).getByRole("button", { name: "Practice" }),
     ).toHaveAttribute("aria-current", "page");
@@ -365,7 +365,7 @@ describe("App shell", () => {
     expect(
       await screen.findByRole("heading", { name: "Practice" }),
     ).toBeInTheDocument();
-    expect(await screen.findByText("Derivative of x squared")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 3, name: /Derivative of.*x.*squared/ })).toBeInTheDocument();
   });
 
   it("shows a loading state, then the measured diagnostic result", async () => {
