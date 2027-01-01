@@ -37,3 +37,21 @@ DeepSeek should first demonstrate the failure with deferred promises and a fake 
 ### Independent checks
 
 On Linux, Codex ran `cargo fmt --all -- --check`, `cargo clippy --locked --workspace --all-targets -- -D warnings`, `cargo test --locked --workspace` (210 passed, 0 failed), `npm run lint`, `npm run typecheck`, `npm test` (112 passed in 10 files) and `npm run build`. All exited 0. Vite reported the existing chunk-size advisory. These tests do not exercise R03.
+
+## R03 independent re-review on 2027-01-01
+
+Codex reviewed product 1cfc1f8 and QA evidence 4711c3c. R03 closed. No open blocker or major remains for T6.
+
+The pre-fix evidence records three failures where English content replaced Vietnamese. The deferred tests now cover both submission and refresh completion orders, a stale revision requiring another refresh, and delayed restart and continue responses. The gated fake client confirms a refresh can see the committed revision while phrasing is pending, with one attempt recorded. TutorView restores the submitted values for an eligible retry, invalidates confirmation and uses the selected language for the committed position. Session ordering agrees with the latest-session query in session.rs.
+
+Codex independently ran all checks on Linux at 4711c3c. All exited 0.
+
+- `cargo fmt --all -- --check`
+- `cargo clippy --locked --workspace --all-targets -- -D warnings`
+- `cargo test --locked --workspace` (211 passed, 0 failed)
+- `npm run lint`
+- `npm run typecheck`
+- `npm test` (117 passed in 10 files, 0 failed)
+- `npm run build` (existing Vite chunk-size advisory)
+
+Native Windows/WebView2 recheck is NOT RUN on this Linux host. See [module review](review.md) for Owner acceptance.
