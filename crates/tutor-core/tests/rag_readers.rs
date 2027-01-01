@@ -102,9 +102,9 @@ fn markdown_splits_at_headings_and_ignores_fenced_code_headings() {
             .map(|section| section.location.clone())
             .collect::<Vec<_>>(),
         vec![
-            SourceLocation::Heading("Limits".to_string()),
-            SourceLocation::Heading("Derivative definition".to_string()),
-            SourceLocation::Heading("Derivative definition".to_string()),
+            SourceLocation::Heading("Limits".into()),
+            SourceLocation::Heading("Derivative definition".into()),
+            SourceLocation::Heading("Derivative definition".into()),
         ]
     );
     assert!(sections[0].text.starts_with("A limit describes approach."));
@@ -138,8 +138,8 @@ fn markdown_preamble_and_unheaded_text_use_file_stem_heading() {
             .map(|section| section.location.clone())
             .collect::<Vec<_>>(),
         vec![
-            SourceLocation::Heading("notes".to_string()),
-            SourceLocation::Heading("First section".to_string()),
+            SourceLocation::Heading("notes".into()),
+            SourceLocation::Heading("First section".into()),
         ]
     );
     assert_eq!(preamble[0].text, "Preamble before headings.");
@@ -154,7 +154,7 @@ fn markdown_preamble_and_unheaded_text_use_file_stem_heading() {
     assert_eq!(unheaded.len(), 1);
     assert_eq!(
         unheaded[0].location,
-        SourceLocation::Heading("plain".to_string())
+        SourceLocation::Heading("plain".into())
     );
     assert_eq!(
         unheaded[0].text,
@@ -176,7 +176,7 @@ fn plain_txt_is_one_section_with_file_stem_and_explicit_headings_split() {
     assert_eq!(
         plain,
         vec![SourceSection {
-            location: SourceLocation::Heading("plain".to_string()),
+            location: SourceLocation::Heading("plain".into()),
             text: "Derivative notes.\nSecond line.".to_string(),
         }]
     );
@@ -193,8 +193,8 @@ fn plain_txt_is_one_section_with_file_stem_and_explicit_headings_split() {
             .map(|section| section.location.clone())
             .collect::<Vec<_>>(),
         vec![
-            SourceLocation::Heading("Limits".to_string()),
-            SourceLocation::Heading("Power rule".to_string()),
+            SourceLocation::Heading("Limits".into()),
+            SourceLocation::Heading("Power rule".into()),
         ]
     );
     assert_eq!(headed[0].text, "A limit.");
@@ -237,7 +237,7 @@ fn utf8_bom_is_accepted_before_heading_detection() {
     assert_eq!(sections.len(), 1);
     assert_eq!(
         sections[0].location,
-        SourceLocation::Heading("Limits".to_string())
+        SourceLocation::Heading("Limits".into())
     );
     assert_eq!(sections[0].text, "Body.");
 }
@@ -366,6 +366,101 @@ fn snapshot_keeps_display_name_only_and_debug_hides_path_and_content() {
     assert_eq!(error, ReadError::UnreadableFile);
     assert!(!error.to_string().contains("missing.pdf"));
     assert!(!format!("{error:?}").contains("secret"));
+}
+
+#[test]
+fn markdown_and_txt_preserve_indentation_tabs_and_hard_breaks() {
+    let directory = TempDir::new().expect("temp dir");
+    let markdown = "# Code\n\n    let x = 1;\n    let y = 2;\n";
+    let markdown_path = write_fixture(&directory, "code.md", markdown.as_bytes());
+    let markdown_sections = read_sections(&markdown_path).expect("markdown code");
+    assert_eq!(
+        markdown_sections[0].location,
+        SourceLocation::Heading("Code".into())
+    );
+    assert_eq!(markdown_sections[0].text, "    let x = 1;\n    let y = 2;");
+    let markdown_chunks = window_sections(&markdown_sections, 800, 120).expect("markdown chunks");
+    assert_eq!(markdown_chunks[0].text, "    let x = 1;\n    let y = 2;");
+
+    let txt = "\n\n\tlet y = 2;\n    let x = 1;\n\n";
+    let txt_path = write_fixture(&directory, "indented.txt", txt.as_bytes());
+    let txt_sections = read_sections(&txt_path).expect("txt code");
+    assert_eq!(txt_sections[0].text, "\tlet y = 2;\n    let x = 1;");
+    let txt_chunks = window_sections(&txt_sections, 800, 120).expect("txt chunks");
+    assert_eq!(txt_chunks[0].text, "\tlet y = 2;\n    let x = 1;");
+
+    let hard_break = "# Break\n\nline one  \nline two\n";
+    let hard_break_path = write_fixture(&directory, "break.md", hard_break.as_bytes());
+    let hard_break_sections = read_sections(&hard_break_path).expect("hard break");
+    assert_eq!(hard_break_sections[0].text, "line one  \nline two");
+    let hard_break_chunks =
+        window_sections(&hard_break_sections, 10, 0).expect("hard break chunks");
+    assert_eq!(hard_break_chunks[0].text, "line one  ");
+}
+
+#[test]
+fn window_sections_shares_heading_storage_across_chunks() {
+    let location = SourceLocation::Heading("Shared window heading".into());
+    let sections = vec![SourceSection {
+        location,
+        text: "abcdefghij".to_string(),
+    }];
+    let chunks = window_sections(&sections, 4, 2).expect("windowed shared heading");
+    assert!(chunks.len() > 2);
+    let pointers: Vec<usize> = chunks
+        .iter()
+        .map(|chunk| match &chunk.location {
+            SourceLocation::Heading(text) => {
+                let text: &str = text.as_ref();
+                text.as_ptr() as usize
+            }
+            SourceLocation::Page(_) => panic!("expected heading location"),
+        })
+        .collect();
+    assert!(
+        pointers.windows(2).all(|pair| pair[0] == pair[1]),
+        "window_sections chunks must share one heading buffer"
+    );
+}
+
+#[test]
+fn blank_only_sections_are_skipped_without_trimming_indented_body() {
+    let directory = TempDir::new().expect("temp dir");
+    let markdown = "# Empty\n\n   \n\t\n# Next\n\n\tindented\n\nline one  \nline two\n";
+    let path = write_fixture(&directory, "blank-sections.md", markdown.as_bytes());
+    let sections = read_sections(&path).expect("blank section markdown");
+    assert_eq!(sections.len(), 1);
+    assert_eq!(sections[0].location, SourceLocation::Heading("Next".into()));
+    assert_eq!(sections[0].text, "\tindented\n\nline one  \nline two");
+
+    let blank_only = write_fixture(&directory, "blank-only.md", b"# Empty\n\n   \n\t\n");
+    assert_eq!(
+        read_sections(&blank_only).expect_err("blank-only sections"),
+        ReadError::NoText
+    );
+}
+
+#[test]
+fn debug_output_redacts_section_heading_chunk_text_and_heading() {
+    let heading_sentinel = "SENTINEL_HEADING_7f3c9a";
+    let text_sentinel = "SENTINEL_TEXT_2b8e4d";
+    let section = SourceSection {
+        location: SourceLocation::Heading(heading_sentinel.into()),
+        text: format!("{text_sentinel}\n    indented line"),
+    };
+    let section_debug = format!("{section:?}");
+    assert!(!section_debug.contains(heading_sentinel));
+    assert!(!section_debug.contains(text_sentinel));
+    assert!(section_debug.contains("SourceSection"));
+
+    let location_debug = format!("{:?}", section.location);
+    assert!(!location_debug.contains(heading_sentinel));
+
+    let chunks = window_sections(std::slice::from_ref(&section), 800, 120).expect("debug chunks");
+    let chunk_debug = format!("{:?}", chunks[0]);
+    assert!(!chunk_debug.contains(heading_sentinel));
+    assert!(!chunk_debug.contains(text_sentinel));
+    assert!(chunk_debug.contains("ChunkDraft"));
 }
 
 #[test]

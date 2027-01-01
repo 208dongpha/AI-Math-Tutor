@@ -11,7 +11,7 @@ fn texts(chunks: &[ChunkDraft]) -> Vec<&str> {
 fn empty_and_blank_sections_produce_no_chunks() {
     let locations = [
         SourceLocation::Page(1),
-        SourceLocation::Heading("Introduction".to_string()),
+        SourceLocation::Heading("Introduction".into()),
     ];
     for location in locations {
         for text in ["", "   ", "\n\t\r\n", "\u{2003}\u{2003}\t"] {
@@ -41,7 +41,7 @@ fn exact_fit_and_shorter_text_return_one_exact_chunk() {
 fn windows_count_unicode_scalar_values_and_repeat_overlap() {
     let text = "Đạo∑😀abc";
     assert_eq!(text.chars().count(), 8);
-    let heading = SourceLocation::Heading("Đạo hàm".to_string());
+    let heading = SourceLocation::Heading("Đạo hàm".into());
     let chunks = split_section(&heading, text, 5, 2).expect("unicode window");
     assert_eq!(texts(&chunks), vec!["Đạo∑😀", "∑😀abc"]);
     assert!(chunks.iter().all(|chunk| chunk.location == heading));
@@ -97,7 +97,7 @@ fn sections_never_mix_text_or_locations_across_pages_or_headings() {
     let second =
         split_section(&SourceLocation::Page(2), "second page content", 8, 3).expect("second page");
     let heading = split_section(
-        &SourceLocation::Heading("Power rule".to_string()),
+        &SourceLocation::Heading("Power rule".into()),
         "power rule section",
         8,
         3,
@@ -120,7 +120,7 @@ fn sections_never_mix_text_or_locations_across_pages_or_headings() {
     assert!(
         heading
             .iter()
-            .all(|chunk| { chunk.location == SourceLocation::Heading("Power rule".to_string()) })
+            .all(|chunk| { chunk.location == SourceLocation::Heading("Power rule".into()) })
     );
     let first_source = "first page ending";
     let second_source = "second page content";
@@ -157,4 +157,27 @@ fn default_window_settings_match_approved_engineering_values() {
     )
     .expect("default window settings are valid");
     assert_eq!(texts(&chunks), vec!["abc"]);
+}
+
+#[test]
+fn heading_locations_are_shared_across_chunks() {
+    let heading = "Shared heading text repeated across many chunk drafts";
+    let location = SourceLocation::Heading(heading.into());
+    let body = "x".repeat(120);
+    let chunks = split_section(&location, &body, 10, 2).expect("heading chunks");
+    assert!(chunks.len() > 2);
+    let pointers: Vec<usize> = chunks
+        .iter()
+        .map(|chunk| match &chunk.location {
+            SourceLocation::Heading(text) => {
+                let text: &str = text.as_ref();
+                text.as_ptr() as usize
+            }
+            SourceLocation::Page(_) => panic!("expected heading location"),
+        })
+        .collect();
+    assert!(
+        pointers.windows(2).all(|pair| pair[0] == pair[1]),
+        "all chunks must share one heading buffer"
+    );
 }

@@ -13,7 +13,7 @@ use std::path::Path;
 
 use thiserror::Error;
 
-use crate::rag::windowing::{ChunkDraft, SourceLocation, WindowError, split_section};
+use crate::rag::windowing::{ChunkDraft, SectionWindows, SourceLocation, WindowError};
 
 /// Maximum selected file snapshot size: 20 MiB.
 pub const MAX_DOCUMENT_BYTES: usize = 20 * 1024 * 1024;
@@ -73,12 +73,25 @@ impl fmt::Debug for FileSnapshot {
 }
 
 /// One extracted source section with exactly one location.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// `Debug` redacts both heading text and excerpt content; only location kind and
+/// text length are shown.
+#[derive(Clone, PartialEq, Eq)]
 pub struct SourceSection {
     /// Page number or heading for this section.
     pub location: SourceLocation,
-    /// Extracted section text with outer whitespace trimmed.
+    /// Extracted section text with surrounding blank lines removed.
     pub text: String,
+}
+
+impl fmt::Debug for SourceSection {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("SourceSection")
+            .field("location", &self.location)
+            .field("text_len", &self.text.chars().count())
+            .finish()
+    }
 }
 
 /// Typed failures from reading and preparing study-material files.
@@ -220,6 +233,15 @@ pub fn window_sections(
     window: usize,
     overlap: usize,
 ) -> Result<Vec<ChunkDraft>, ReadError> {
+    window_sections_with_limit(sections, window, overlap, MAX_CHUNKS)
+}
+
+fn window_sections_with_limit(
+    sections: &[SourceSection],
+    window: usize,
+    overlap: usize,
+    max_chunks: usize,
+) -> Result<Vec<ChunkDraft>, ReadError> {
     let scalar_total = sections.iter().fold(0usize, |total, section| {
         total.saturating_add(section.text.chars().count())
     });
@@ -228,13 +250,36 @@ pub fn window_sections(
     }
     let mut chunks = Vec::new();
     for section in sections {
-        let section_chunks = split_section(&section.location, &section.text, window, overlap)?;
-        if chunks.len().saturating_add(section_chunks.len()) > MAX_CHUNKS {
-            return Err(ReadError::TooManyChunks);
-        }
-        chunks.extend(section_chunks);
+        append_section_windows(
+            &mut chunks,
+            &section.location,
+            &section.text,
+            window,
+            overlap,
+            max_chunks,
+        )?;
     }
     Ok(chunks)
+}
+
+fn append_section_windows(
+    chunks: &mut Vec<ChunkDraft>,
+    location: &SourceLocation,
+    text: &str,
+    window: usize,
+    overlap: usize,
+    max_chunks: usize,
+) -> Result<(), ReadError> {
+    for slice in SectionWindows::new(text, window, overlap)? {
+        if chunks.len() >= max_chunks {
+            return Err(ReadError::TooManyChunks);
+        }
+        chunks.push(ChunkDraft {
+            location: location.clone(),
+            text: slice.to_owned(),
+        });
+    }
+    Ok(())
 }
 
 fn decode_utf8(bytes: &[u8]) -> Result<&str, ReadError> {
@@ -280,11 +325,11 @@ fn extract_pdf_sections_inner(bytes: &[u8]) -> Result<Vec<SourceSection>, ReadEr
         if scalar_total > MAX_EXTRACTED_SCALARS {
             return Err(ReadError::TooManyScalars);
         }
-        let trimmed = text.trim();
-        if !trimmed.is_empty() {
+        let lines: Vec<&str> = text.lines().collect();
+        if let Some(body) = trim_blank_lines(&lines) {
             sections.push(SourceSection {
                 location: SourceLocation::Page(page_number),
-                text: trimmed.to_string(),
+                text: body,
             });
         }
     }
@@ -343,21 +388,26 @@ fn flush_section(
     body_lines: &[&str],
     stem: &str,
 ) {
-    let body = body_lines.join("\n");
-    let trimmed = body.trim();
-    if trimmed.is_empty() {
+    let Some(body) = trim_blank_lines(body_lines) else {
         return;
-    }
-    let location = SourceLocation::Heading(
+    };
+    let location = SourceLocation::heading(
         heading
             .filter(|value| !value.trim().is_empty())
-            .unwrap_or(stem)
-            .to_string(),
+            .unwrap_or(stem),
     );
     sections.push(SourceSection {
         location,
-        text: trimmed.to_string(),
+        text: body,
     });
+}
+
+/// Removes only surrounding blank lines. Nonblank line indentation, tabs and
+/// trailing spaces (such as Markdown hard breaks) are preserved exactly.
+fn trim_blank_lines(lines: &[&str]) -> Option<String> {
+    let start = lines.iter().position(|line| !line.trim().is_empty())?;
+    let end = lines.iter().rposition(|line| !line.trim().is_empty())?;
+    Some(lines[start..=end].join("\n"))
 }
 
 fn opening_fence(line: &str) -> Option<Fence> {
@@ -419,4 +469,71 @@ fn atx_heading(line: &str) -> Option<String> {
         content
     };
     Some(content.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn heading_pointer(location: &SourceLocation) -> usize {
+        match location {
+            SourceLocation::Heading(text) => text.as_ptr() as usize,
+            SourceLocation::Page(_) => panic!("expected heading"),
+        }
+    }
+
+    #[test]
+    fn append_section_windows_stops_before_excess_window_and_skips_blank_windows() {
+        let heading = SourceLocation::heading("Shared heading sentinel for budget test");
+        let mut chunks = vec![ChunkDraft {
+            location: heading.clone(),
+            text: "seed".to_string(),
+        }];
+        let error = append_section_windows(&mut chunks, &heading, "  ab  ", 1, 0, 2)
+            .expect_err("excess second nonblank window");
+        assert_eq!(error, ReadError::TooManyChunks);
+        assert_eq!(chunks.len(), 2);
+        assert_eq!(chunks[1].text, "a");
+        assert_eq!(
+            heading_pointer(&chunks[0].location),
+            heading_pointer(&chunks[1].location)
+        );
+    }
+
+    #[test]
+    fn window_sections_with_limit_skips_whitespace_windows_without_spending_budget() {
+        let sections = vec![
+            SourceSection {
+                location: SourceLocation::Page(1),
+                text: "ab".to_string(),
+            },
+            SourceSection {
+                location: SourceLocation::Page(2),
+                text: "   \n\t".to_string(),
+            },
+        ];
+        let chunks = window_sections_with_limit(&sections, 1, 0, 2).expect("budget fits");
+        assert_eq!(
+            chunks
+                .iter()
+                .map(|chunk| chunk.text.as_str())
+                .collect::<Vec<_>>(),
+            vec!["a", "b"]
+        );
+
+        let excess = vec![
+            SourceSection {
+                location: SourceLocation::Page(1),
+                text: "ab".to_string(),
+            },
+            SourceSection {
+                location: SourceLocation::Page(2),
+                text: "  c".to_string(),
+            },
+        ];
+        assert_eq!(
+            window_sections_with_limit(&excess, 1, 0, 2).expect_err("first excess window"),
+            ReadError::TooManyChunks
+        );
+    }
 }
