@@ -16,6 +16,7 @@ pub mod mastery;
 pub mod math;
 pub mod metrics;
 pub mod practice;
+pub mod rag;
 pub mod session;
 pub mod tutor;
 
@@ -57,6 +58,10 @@ pub use practice::{
     PracticeLocalizedContent, PracticePreview, PracticeSubmission, PracticeVerdict,
     built_in_catalog, display_math_from_normalized, parse_catalog, preview_practice_answer,
     submit_practice_answer, submit_practice_answer_with_hint, unverified_reason_message,
+};
+pub use rag::{
+    ChunkDraft, DEFAULT_CHUNK_OVERLAP, DEFAULT_CHUNK_WINDOW, SourceLocation, WindowError,
+    split_section,
 };
 pub use session::{
     ActiveProbe, TutorHint, TutorHintKind, TutorHintSource, TutorPhase, TutorReteach,
