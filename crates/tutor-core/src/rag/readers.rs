@@ -1,0 +1,422 @@
+//! Study-material file readers and source-location extraction.
+//!
+//! Readers take a bounded snapshot of one selected regular file, detect the
+//! supported format from its extension, and produce ordered source sections
+//! with one-based physical PDF pages or stable headings. File paths and raw
+//! document contents are never included in errors or debug output.
+
+use std::fmt;
+use std::fs::File;
+use std::io::Read;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::path::Path;
+
+use thiserror::Error;
+
+use crate::rag::windowing::{ChunkDraft, SourceLocation, WindowError, split_section};
+
+/// Maximum selected file snapshot size: 20 MiB.
+pub const MAX_DOCUMENT_BYTES: usize = 20 * 1024 * 1024;
+/// Maximum extracted Unicode scalar values across all sections.
+pub const MAX_EXTRACTED_SCALARS: usize = 2_000_000;
+/// Maximum chunks produced for one document.
+pub const MAX_CHUNKS: usize = 5_000;
+
+/// Supported local study-material formats.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DocumentFormat {
+    /// Text PDF read with `pdf-extract`.
+    Pdf,
+    /// UTF-8 Markdown split at ATX headings outside fenced code.
+    Markdown,
+    /// UTF-8 plain text kept as one section unless explicit ATX headings exist.
+    Txt,
+}
+
+impl DocumentFormat {
+    /// Detects a supported format from the file extension (case-insensitive).
+    pub fn from_path(path: &Path) -> Option<Self> {
+        let extension = path.extension()?.to_str()?.to_ascii_lowercase();
+        match extension.as_str() {
+            "pdf" => Some(Self::Pdf),
+            "md" | "markdown" => Some(Self::Markdown),
+            "txt" => Some(Self::Txt),
+            _ => None,
+        }
+    }
+}
+
+/// Bounded snapshot of one selected local file.
+///
+/// `bytes` are the exact original file bytes so ingestion can compute the
+/// SHA-256 duplicate key. Neither an absolute path nor raw content is shown in
+/// `Debug`.
+#[derive(Clone, PartialEq, Eq)]
+pub struct FileSnapshot {
+    /// Original file name only, without any directory components.
+    pub display_name: String,
+    /// Detected document format.
+    pub format: DocumentFormat,
+    /// Exact original file bytes.
+    pub bytes: Vec<u8>,
+}
+
+impl fmt::Debug for FileSnapshot {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("FileSnapshot")
+            .field("display_name", &self.display_name)
+            .field("format", &self.format)
+            .field("bytes_len", &self.bytes.len())
+            .finish()
+    }
+}
+
+/// One extracted source section with exactly one location.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SourceSection {
+    /// Page number or heading for this section.
+    pub location: SourceLocation,
+    /// Extracted section text with outer whitespace trimmed.
+    pub text: String,
+}
+
+/// Typed failures from reading and preparing study-material files.
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub enum ReadError {
+    /// File extension is not PDF, Markdown or TXT.
+    #[error("unsupported document format")]
+    UnsupportedFormat,
+    /// File is missing, not a regular file or could not be read.
+    #[error("document file could not be read")]
+    UnreadableFile,
+    /// Original file exceeds the 20 MiB snapshot limit.
+    #[error("document exceeds the file size limit")]
+    FileTooLarge,
+    /// Extracted text exceeds the Unicode scalar-value limit.
+    #[error("document exceeds the extracted text limit")]
+    TooManyScalars,
+    /// Windowed sections exceed the chunk-count limit.
+    #[error("document exceeds the chunk limit")]
+    TooManyChunks,
+    /// Markdown/TXT bytes are not valid UTF-8.
+    #[error("document is not valid UTF-8")]
+    InvalidEncoding,
+    /// PDF could not be parsed or extracted safely.
+    #[error("document is not a readable text PDF")]
+    UnreadablePdf,
+    /// PDF is encrypted and must be rejected without a password flow.
+    #[error("encrypted PDF documents are not supported")]
+    EncryptedPdf,
+    /// Document produced no nonblank extractable text.
+    #[error("document contains no extractable text")]
+    NoText,
+    /// Section windowing parameters are invalid.
+    #[error("invalid section window")]
+    InvalidWindow(#[from] WindowError),
+}
+
+impl ReadError {
+    /// Stable API code for this failure without leaking local paths/content.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::UnsupportedFormat => "RAG_UNSUPPORTED_FORMAT",
+            Self::UnreadableFile => "RAG_FILE_READ_FAILED",
+            Self::FileTooLarge => "RAG_FILE_TOO_LARGE",
+            Self::TooManyScalars => "RAG_TEXT_TOO_LARGE",
+            Self::TooManyChunks => "RAG_CHUNK_LIMIT",
+            Self::InvalidEncoding => "RAG_INVALID_ENCODING",
+            Self::UnreadablePdf => "RAG_PDF_UNREADABLE",
+            Self::EncryptedPdf => "RAG_PDF_ENCRYPTED",
+            Self::NoText => "RAG_NO_TEXT",
+            Self::InvalidWindow(_) => "RAG_INVALID_WINDOW",
+        }
+    }
+}
+
+/// Reads a bounded snapshot of one selected regular file.
+///
+/// Detects the format from the extension, rejects non-regular files and files
+/// above [`MAX_DOCUMENT_BYTES`], keeps only the original file name as
+/// `display_name`, and reads at most one byte over the limit to detect growth.
+pub fn read_file_snapshot(path: &Path) -> Result<FileSnapshot, ReadError> {
+    let format = DocumentFormat::from_path(path).ok_or(ReadError::UnsupportedFormat)?;
+    let display_name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .filter(|name| !name.is_empty())
+        .ok_or(ReadError::UnreadableFile)?
+        .to_string();
+    let metadata = std::fs::metadata(path).map_err(|_| ReadError::UnreadableFile)?;
+    if !metadata.is_file() {
+        return Err(ReadError::UnreadableFile);
+    }
+    if metadata.len() > MAX_DOCUMENT_BYTES as u64 {
+        return Err(ReadError::FileTooLarge);
+    }
+    let file = File::open(path).map_err(|_| ReadError::UnreadableFile)?;
+    let opened_metadata = file.metadata().map_err(|_| ReadError::UnreadableFile)?;
+    if !opened_metadata.is_file() {
+        return Err(ReadError::UnreadableFile);
+    }
+    if opened_metadata.len() > MAX_DOCUMENT_BYTES as u64 {
+        return Err(ReadError::FileTooLarge);
+    }
+    let limit = (MAX_DOCUMENT_BYTES as u64).saturating_add(1);
+    let mut bytes = Vec::new();
+    file.take(limit)
+        .read_to_end(&mut bytes)
+        .map_err(|_| ReadError::UnreadableFile)?;
+    if bytes.len() > MAX_DOCUMENT_BYTES {
+        return Err(ReadError::FileTooLarge);
+    }
+    Ok(FileSnapshot {
+        display_name,
+        format,
+        bytes,
+    })
+}
+
+/// Reads and extracts source sections directly from a selected file.
+pub fn read_sections(path: &Path) -> Result<Vec<SourceSection>, ReadError> {
+    let snapshot = read_file_snapshot(path)?;
+    extract_sections(&snapshot)
+}
+
+/// Extracts ordered source sections from a bounded file snapshot.
+///
+/// PDFs preserve one-based physical page numbers, including gaps caused by
+/// empty pages. Markdown is split at ATX headings outside fenced code. TXT
+/// stays one section headed by the file stem unless it contains explicit ATX
+/// headings. Whitespace-only sections are omitted; documents with no
+/// extractable text return [`ReadError::NoText`].
+pub fn extract_sections(snapshot: &FileSnapshot) -> Result<Vec<SourceSection>, ReadError> {
+    let sections = match snapshot.format {
+        DocumentFormat::Pdf => extract_pdf_sections(&snapshot.bytes)?,
+        DocumentFormat::Markdown | DocumentFormat::Txt => {
+            let text = decode_utf8(&snapshot.bytes)?;
+            if text.chars().count() > MAX_EXTRACTED_SCALARS {
+                return Err(ReadError::TooManyScalars);
+            }
+            let stem = file_stem(&snapshot.display_name);
+            let sections = if snapshot.format == DocumentFormat::Markdown {
+                split_headings(text, &stem, true)
+            } else {
+                split_headings(text, &stem, false)
+            };
+            if sections.is_empty() {
+                return Err(ReadError::NoText);
+            }
+            sections
+        }
+    };
+    Ok(sections)
+}
+
+/// Applies T1 section windowing to extracted sections while enforcing global
+/// document text and chunk limits.
+pub fn window_sections(
+    sections: &[SourceSection],
+    window: usize,
+    overlap: usize,
+) -> Result<Vec<ChunkDraft>, ReadError> {
+    let scalar_total = sections.iter().fold(0usize, |total, section| {
+        total.saturating_add(section.text.chars().count())
+    });
+    if scalar_total > MAX_EXTRACTED_SCALARS {
+        return Err(ReadError::TooManyScalars);
+    }
+    let mut chunks = Vec::new();
+    for section in sections {
+        let section_chunks = split_section(&section.location, &section.text, window, overlap)?;
+        if chunks.len().saturating_add(section_chunks.len()) > MAX_CHUNKS {
+            return Err(ReadError::TooManyChunks);
+        }
+        chunks.extend(section_chunks);
+    }
+    Ok(chunks)
+}
+
+fn decode_utf8(bytes: &[u8]) -> Result<&str, ReadError> {
+    let text = std::str::from_utf8(bytes).map_err(|_| ReadError::InvalidEncoding)?;
+    Ok(text.strip_prefix('\u{feff}').unwrap_or(text))
+}
+
+fn file_stem(display_name: &str) -> String {
+    let stem = Path::new(display_name)
+        .file_stem()
+        .and_then(|value| value.to_str())
+        .filter(|value| !value.is_empty())
+        .unwrap_or(display_name);
+    stem.to_string()
+}
+
+fn extract_pdf_sections(bytes: &[u8]) -> Result<Vec<SourceSection>, ReadError> {
+    match catch_unwind(AssertUnwindSafe(|| extract_pdf_sections_inner(bytes))) {
+        Ok(result) => result,
+        Err(_) => Err(ReadError::UnreadablePdf),
+    }
+}
+
+fn extract_pdf_sections_inner(bytes: &[u8]) -> Result<Vec<SourceSection>, ReadError> {
+    let document = pdf_extract::Document::load_mem(bytes).map_err(|_| ReadError::UnreadablePdf)?;
+    if document.is_encrypted() {
+        return Err(ReadError::EncryptedPdf);
+    }
+    let pages = document.get_pages();
+    if pages.is_empty() {
+        return Err(ReadError::NoText);
+    }
+    let mut sections = Vec::new();
+    let mut scalar_total = 0usize;
+    for (page_number, _) in pages {
+        let mut text = String::new();
+        {
+            let mut output = pdf_extract::PlainTextOutput::new(&mut text);
+            pdf_extract::output_doc_page(&document, &mut output, page_number)
+                .map_err(|_| ReadError::UnreadablePdf)?;
+        }
+        scalar_total = scalar_total.saturating_add(text.chars().count());
+        if scalar_total > MAX_EXTRACTED_SCALARS {
+            return Err(ReadError::TooManyScalars);
+        }
+        let trimmed = text.trim();
+        if !trimmed.is_empty() {
+            sections.push(SourceSection {
+                location: SourceLocation::Page(page_number),
+                text: trimmed.to_string(),
+            });
+        }
+    }
+    if sections.is_empty() {
+        return Err(ReadError::NoText);
+    }
+    Ok(sections)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Fence {
+    marker: char,
+    length: usize,
+}
+
+fn split_headings(text: &str, stem: &str, respect_fences: bool) -> Vec<SourceSection> {
+    let mut sections = Vec::new();
+    let mut current_heading: Option<String> = None;
+    let mut body_lines: Vec<&str> = Vec::new();
+    let mut fence: Option<Fence> = None;
+
+    for line in text.lines() {
+        if respect_fences {
+            if let Some(open) = fence {
+                if is_closing_fence(line, open) {
+                    fence = None;
+                }
+                body_lines.push(line);
+                continue;
+            }
+            if let Some(open) = opening_fence(line) {
+                fence = Some(open);
+                body_lines.push(line);
+                continue;
+            }
+        }
+        if let Some(heading) = atx_heading(line) {
+            flush_section(&mut sections, current_heading.as_deref(), &body_lines, stem);
+            body_lines.clear();
+            current_heading = Some(if heading.is_empty() {
+                stem.to_string()
+            } else {
+                heading
+            });
+        } else {
+            body_lines.push(line);
+        }
+    }
+    flush_section(&mut sections, current_heading.as_deref(), &body_lines, stem);
+    sections
+}
+
+fn flush_section(
+    sections: &mut Vec<SourceSection>,
+    heading: Option<&str>,
+    body_lines: &[&str],
+    stem: &str,
+) {
+    let body = body_lines.join("\n");
+    let trimmed = body.trim();
+    if trimmed.is_empty() {
+        return;
+    }
+    let location = SourceLocation::Heading(
+        heading
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or(stem)
+            .to_string(),
+    );
+    sections.push(SourceSection {
+        location,
+        text: trimmed.to_string(),
+    });
+}
+
+fn opening_fence(line: &str) -> Option<Fence> {
+    let trimmed = strip_up_to_three_spaces(line)?;
+    let marker = trimmed.chars().next()?;
+    if marker != '`' && marker != '~' {
+        return None;
+    }
+    let length = trimmed.chars().take_while(|&ch| ch == marker).count();
+    if length < 3 {
+        return None;
+    }
+    let rest = trimmed.get(length..)?;
+    if marker == '`' && rest.contains('`') {
+        return None;
+    }
+    Some(Fence { marker, length })
+}
+
+fn is_closing_fence(line: &str, open: Fence) -> bool {
+    let Some(trimmed) = strip_up_to_three_spaces(line) else {
+        return false;
+    };
+    let count = trimmed.chars().take_while(|&ch| ch == open.marker).count();
+    if count < open.length {
+        return false;
+    }
+    trimmed
+        .get(count..)
+        .map(|rest| rest.trim().is_empty())
+        .unwrap_or(false)
+}
+
+fn strip_up_to_three_spaces(line: &str) -> Option<&str> {
+    let spaces = line.chars().take_while(|&ch| ch == ' ').count();
+    if spaces > 3 {
+        return None;
+    }
+    line.get(spaces..)
+}
+
+fn atx_heading(line: &str) -> Option<String> {
+    let trimmed = strip_up_to_three_spaces(line)?;
+    let hashes = trimmed.chars().take_while(|&ch| ch == '#').count();
+    if hashes == 0 || hashes > 6 {
+        return None;
+    }
+    let rest = trimmed.get(hashes..)?;
+    if !rest.is_empty() && !rest.starts_with([' ', '\t']) {
+        return None;
+    }
+    let content = rest.trim();
+    let without_closing = content.trim_end_matches('#');
+    let content = if without_closing.is_empty() {
+        ""
+    } else if without_closing.len() < content.len() && without_closing.ends_with([' ', '\t']) {
+        without_closing.trim_end()
+    } else {
+        content
+    };
+    Some(content.to_string())
+}

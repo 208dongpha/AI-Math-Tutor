@@ -10,6 +10,7 @@ description = "Local-first core logic for the AI Math Tutor desktop application"
 dirs = "7.0.0"
 exmex = { version = "=0.21.0", features = ["partial"] }
 futures-util = "0.3.34"
+pdf-extract = "=0.12.1"
 reqwest = { version = "0.13.5", default-features = false, features = ["json", "stream"] }
 rusqlite = { version = "0.43.0", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }

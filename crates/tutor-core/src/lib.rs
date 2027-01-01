@@ -60,8 +60,10 @@ pub use practice::{
     submit_practice_answer, submit_practice_answer_with_hint, unverified_reason_message,
 };
 pub use rag::{
-    ChunkDraft, DEFAULT_CHUNK_OVERLAP, DEFAULT_CHUNK_WINDOW, SourceLocation, WindowError,
-    split_section,
+    ChunkDraft, DEFAULT_CHUNK_OVERLAP, DEFAULT_CHUNK_WINDOW, DocumentFormat, FileSnapshot,
+    MAX_CHUNKS, MAX_DOCUMENT_BYTES, MAX_EXTRACTED_SCALARS, ReadError, SourceLocation,
+    SourceSection, WindowError, extract_sections, read_file_snapshot, read_sections, split_section,
+    window_sections,
 };
 pub use session::{
     ActiveProbe, TutorHint, TutorHintKind, TutorHintSource, TutorPhase, TutorReteach,
