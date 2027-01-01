@@ -4,7 +4,9 @@ On 2027-01-01 Codex cleared M5 for Owner verification on main at product 1cfc1f8
 
 ## Owner acceptance pending
 
-Native Windows/WebView2 recheck of the fixes is NOT RUN. Before signing off on main, verify the following and record the tested commit and results.
+On 2027-01-01 Kai chose Linux/WebKitGTK for M5 manual acceptance and retained Windows CI. This decision supersedes the Windows-only manual recheck in earlier M5 handoffs. Windows/WebView2 manual recheck remains NOT RUN. The change applies to M5 acceptance only.
+
+Codex built the Linux desktop app with `cargo build --locked -p ai-math-tutor-desktop` at 3cc6c7e and confirmed that the AI Math Tutor window opened with a temporary TUTOR_DB_PATH. Owner verification is pending. Before signing off on main, verify the following on Linux and record the tested commit and results.
 
 1. With Ollama stopped, confirm the Tutor loop still provides prepared hints. In Practice check all four exercises in both languages, including formatted math. Switch languages with a confirmed draft and verify the selection, answer and preview survive.
 2. In Tutor switch both ways before submission. Check that the current answer survives and a new item starts empty.
