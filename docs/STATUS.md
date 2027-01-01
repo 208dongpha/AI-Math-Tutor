@@ -1,6 +1,6 @@
 Module: M6
-State: REVIEW
-Next actor: Codex, Architect and Reviewer
+State: BUILD
+Next actor: DeepSeek, Developer and QA
 Branch: main
-Notes: T2 file readers and source locations implemented and tested in a2b913f; T3-T10 not started. Handoff: docs/modules/M6/t2-handoff.md.
-Kai delegated implementation; see docs/modules/M6/design-approval.md.
+Notes: Resolve M6-T2-R01 and R02 and address R03 in docs/modules/M6/review-t2.md.
+Return T2 for independent re-review before starting T3.
