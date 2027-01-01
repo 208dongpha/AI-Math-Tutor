@@ -65,7 +65,7 @@ CPU latency, page drift, Unicode boundaries, duplicate headings, irrelevant near
 
 ## Tasks and evidence
 
-Each row is an independently testable commit target. Kai writes AI code in VS Code from explained examples. DeepSeek handles QA and separately assigned implementation. Codex reviews independently. Agree on ownership before each implementation handoff.
+Each row is an independently testable commit target. DeepSeek owns implementation and QA following the updated Owner assignment. Codex reviews independently. Agree on ownership before each implementation handoff.
 
 | Task | Deliverable | Required check |
 | --- | --- | --- |

@@ -1,6 +1,6 @@
 Module: M6
-State: DESIGN_APPROVAL
-Next actor: Kai, Owner and Tech Lead
+State: BUILD
+Next actor: DeepSeek, Developer and QA
 Branch: main
-Notes: Review docs/modules/M6/design.md. M5 approval is saved in docs/modules/M5/signoff.md.
-Kai will type AI code in VS Code. No M6 implementation has started.
+Notes: Prepare the spec-based M6 test plan and implement T1 with tests. Hand off for independent review.
+See docs/modules/M6/design-approval.md. Kai delegated all M6 implementation to the agents.
