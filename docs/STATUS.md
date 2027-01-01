@@ -1,6 +1,6 @@
 Module: M6
-State: BUILD
-Next actor: DeepSeek, Developer and QA
+State: REVIEW
+Next actor: Codex, Architect and Reviewer
 Branch: main
-Notes: Prepare the spec-based M6 test plan and implement T1 with tests. Hand off for independent review.
-See docs/modules/M6/design-approval.md. Kai delegated all M6 implementation to the agents.
+Notes: T1 pure section windowing implemented and tested in 2cbd5ac; T2-T10 not started. Handoff: docs/modules/M6/t1-handoff.md.
+Kai approved M6 and delegated implementation; see docs/modules/M6/design-approval.md.
