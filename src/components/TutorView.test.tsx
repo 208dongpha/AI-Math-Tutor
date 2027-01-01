@@ -1273,6 +1273,21 @@ describe("TutorView", () => {
     );
   }
 
+  function BilingualLanguageHarness() {
+    const { setLanguage } = useI18n();
+    return (
+      <div>
+        <button type="button" onClick={() => setLanguage("en")}>
+          Switch to EN
+        </button>
+        <button type="button" onClick={() => setLanguage("vi")}>
+          Switch to VI
+        </button>
+        <TutorView />
+      </div>
+    );
+  }
+
   it("renders localized Vietnamese tutor authored content and controls with phrasing default off", async () => {
     const catalog = localizedCatalog();
     const raw = catalog.items.find(
@@ -1452,5 +1467,134 @@ describe("TutorView", () => {
     expect(
       screen.queryByRole("heading", { name: "Expand a binomial square" }),
     ).toBeNull();
+  });
+
+  it("preserves the Tutor draft, preview and confirmation across language switches in both directions", async () => {
+    const user = userEvent.setup();
+    const catalog = localizedCatalog();
+    const raw = catalog.items.find(
+      (item) => item.id === "algebra-expand-square",
+    );
+    if (raw === undefined) {
+      throw new Error("missing algebra-expand-square");
+    }
+    const languageCalls: unknown[] = [];
+    mockCommands((command, args) => {
+      if (command === "start_or_resume_tutor") {
+        languageCalls.push(args);
+        const language = (args as { language?: string } | undefined)?.language;
+        return Promise.resolve(
+          language === "vi"
+            ? localizedPresent(catalog, raw, false)
+            : presentSnapshot,
+        );
+      }
+      if (command === "preview_tutor_answer") {
+        return Promise.resolve(algebraPreview);
+      }
+      return undefined;
+    });
+
+    render(
+      <I18nProvider initialLanguage="en">
+        <BilingualLanguageHarness />
+      </I18nProvider>,
+    );
+    await screen.findByRole("heading", { name: "Expand a binomial square" });
+    const input = screen.getByLabelText("Answer");
+    await user.type(input, "x^2 + 4*x + 4");
+    await user.click(screen.getByRole("button", { name: "Preview" }));
+    expect(await screen.findByText("Interpreted formulas")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Confirm formulas" }));
+    expect(
+      screen.getByText("Formulas confirmed. Ready to check."),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Switch to VI" }));
+    await waitFor(() => {
+      expect(document.querySelector("#tutor-item-title")?.textContent).toBe(
+        raw.vi.title,
+      );
+    });
+    expect(
+      screen.getByLabelText(translate("vi", "tutorFieldAnswer")),
+    ).toHaveValue("x^2 + 4*x + 4");
+    expect(
+      screen.getByText(translate("vi", "tutorPreviewHeading")),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(translate("vi", "tutorConfirmed")),
+    ).toBeInTheDocument();
+    expect(languageCalls).toEqual([{ language: "en" }, { language: "vi" }]);
+
+    await user.click(screen.getByRole("button", { name: "Switch to EN" }));
+    await waitFor(() => {
+      expect(document.querySelector("#tutor-item-title")?.textContent).toBe(
+        raw.title,
+      );
+    });
+    expect(screen.getByLabelText("Answer")).toHaveValue("x^2 + 4*x + 4");
+    expect(screen.getByText("Interpreted formulas")).toBeInTheDocument();
+    expect(
+      screen.getByText("Formulas confirmed. Ready to check."),
+    ).toBeInTheDocument();
+    expect(languageCalls).toEqual([
+      { language: "en" },
+      { language: "vi" },
+      { language: "en" },
+    ]);
+  });
+
+  it("does not carry a Tutor draft onto a new item returned after a language switch", async () => {
+    const user = userEvent.setup();
+    const catalog = localizedCatalog();
+    const raw = catalog.items.find(
+      (item) => item.id === "algebra-expand-square",
+    );
+    const nextRaw = catalog.items.find(
+      (item) => item.id === "algebra-factor-difference",
+    );
+    if (raw === undefined || nextRaw === undefined) {
+      throw new Error("missing algebra items");
+    }
+    const nextViSnapshot: TutorSessionSnapshot = {
+      ...localizedPresent(catalog, raw, false),
+      revision: 2,
+      item: {
+        id: nextRaw.id,
+        conceptId: nextRaw.conceptId,
+        conceptName:
+          catalog.conceptNames.vi[nextRaw.conceptId] ?? nextRaw.conceptId,
+        title: nextRaw.vi.title,
+        prompt: nextRaw.vi.prompt,
+        answerFields: ["answer"],
+      },
+    };
+    mockCommands((command, args) => {
+      if (command === "start_or_resume_tutor") {
+        const language = (args as { language?: string } | undefined)?.language;
+        return Promise.resolve(
+          language === "vi" ? nextViSnapshot : presentSnapshot,
+        );
+      }
+      return undefined;
+    });
+
+    render(
+      <I18nProvider initialLanguage="en">
+        <BilingualLanguageHarness />
+      </I18nProvider>,
+    );
+    await screen.findByRole("heading", { name: "Expand a binomial square" });
+    await user.type(screen.getByLabelText("Answer"), "x^2 + 4*x + 4");
+    await user.click(screen.getByRole("button", { name: "Switch to VI" }));
+    await waitFor(() => {
+      expect(document.querySelector("#tutor-item-title")?.textContent).toBe(
+        nextRaw.vi.title,
+      );
+    });
+    expect(
+      screen.getByLabelText(translate("vi", "tutorFieldAnswer")),
+    ).toHaveValue("");
   });
 });

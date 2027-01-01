@@ -120,6 +120,18 @@ function focusAndReveal(element: HTMLElement | null): void {
   }
 }
 
+function sameTutorPosition(
+  current: TutorSessionSnapshot,
+  next: TutorSessionSnapshot,
+): boolean {
+  return (
+    current.sessionId === next.sessionId &&
+    current.revision === next.revision &&
+    current.phase === next.phase &&
+    current.item?.id === next.item?.id
+  );
+}
+
 function uncertaintyMessage(
   uncertainty: "noHypotheses" | "budgetExhausted",
   t: Translator,
@@ -201,6 +213,7 @@ export function TutorView({
   const stepHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const fieldRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const focusStepRef = useRef(false);
+  const snapshotRef = useRef<TutorSessionSnapshot | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -210,17 +223,23 @@ export function TutorView({
         if (cancelled) {
           return;
         }
+        const preserveDraft =
+          snapshotRef.current !== null &&
+          sameTutorPosition(snapshotRef.current, snapshot);
         previewRequestRef.current += 1;
-        setAnswers({});
-        setPreview(null);
-        setConfirmed(false);
         setPreviewing(false);
-        setFieldErrors({});
-        setPreviewError(null);
-        setSubmitError(null);
-        setRestartError(null);
-        setFeedback(null);
-        focusStepRef.current = true;
+        if (!preserveDraft) {
+          setAnswers({});
+          setPreview(null);
+          setConfirmed(false);
+          setFieldErrors({});
+          setPreviewError(null);
+          setSubmitError(null);
+          setRestartError(null);
+          setFeedback(null);
+        }
+        snapshotRef.current = snapshot;
+        focusStepRef.current = !preserveDraft;
         setLoadState({ status: "ready", snapshot });
       })
       .catch((error: unknown) => {
@@ -284,6 +303,7 @@ export function TutorView({
       setPreviewError(null);
       setSubmitError(null);
       setFeedback(null);
+      snapshotRef.current = next;
       focusStepRef.current = true;
       setLoadState({ status: "ready", snapshot: next });
     } catch (error: unknown) {
@@ -425,6 +445,7 @@ export function TutorView({
         previousPhase,
         targetField,
       });
+      snapshotRef.current = submission.session;
       setLoadState({ status: "ready", snapshot: submission.session });
     } catch (error: unknown) {
       const apiError = toApiError(error);
@@ -464,6 +485,7 @@ export function TutorView({
       setPreviewError(null);
       setSubmitError(null);
       setFeedback(null);
+      snapshotRef.current = next;
       focusStepRef.current = true;
       setLoadState({ status: "ready", snapshot: next });
     } catch (error: unknown) {
