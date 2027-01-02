@@ -5,11 +5,13 @@
 //! with one-based physical PDF pages or stable headings. File paths and raw
 //! document contents are never included in errors or debug output.
 
+use std::cell::Cell;
 use std::fmt;
 use std::fs::File;
 use std::io::Read;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
+use std::rc::Rc;
 
 use thiserror::Error;
 
@@ -297,13 +299,25 @@ fn file_stem(display_name: &str) -> String {
 }
 
 fn extract_pdf_sections(bytes: &[u8]) -> Result<Vec<SourceSection>, ReadError> {
-    match catch_unwind(AssertUnwindSafe(|| extract_pdf_sections_inner(bytes))) {
+    extract_pdf_sections_with_limit(bytes, MAX_EXTRACTED_SCALARS)
+}
+
+fn extract_pdf_sections_with_limit(
+    bytes: &[u8],
+    max_scalars: usize,
+) -> Result<Vec<SourceSection>, ReadError> {
+    match catch_unwind(AssertUnwindSafe(|| {
+        extract_pdf_sections_inner(bytes, max_scalars)
+    })) {
         Ok(result) => result,
         Err(_) => Err(ReadError::UnreadablePdf),
     }
 }
 
-fn extract_pdf_sections_inner(bytes: &[u8]) -> Result<Vec<SourceSection>, ReadError> {
+fn extract_pdf_sections_inner(
+    bytes: &[u8],
+    max_scalars: usize,
+) -> Result<Vec<SourceSection>, ReadError> {
     let document = pdf_extract::Document::load_mem(bytes).map_err(|_| ReadError::UnreadablePdf)?;
     if document.is_encrypted() {
         return Err(ReadError::EncryptedPdf);
@@ -315,16 +329,23 @@ fn extract_pdf_sections_inner(bytes: &[u8]) -> Result<Vec<SourceSection>, ReadEr
     let mut sections = Vec::new();
     let mut scalar_total = 0usize;
     for (page_number, _) in pages {
+        let remaining = max_scalars.saturating_sub(scalar_total);
+        let exceeded = Rc::new(Cell::new(false));
         let mut text = String::new();
-        {
-            let mut output = pdf_extract::PlainTextOutput::new(&mut text);
+        let result = {
+            let sink = BoundedTextSink {
+                output: &mut text,
+                remaining,
+                exceeded: Rc::clone(&exceeded),
+            };
+            let mut output = pdf_extract::PlainTextOutput::new(sink);
             pdf_extract::output_doc_page(&document, &mut output, page_number)
-                .map_err(|_| ReadError::UnreadablePdf)?;
-        }
-        scalar_total = scalar_total.saturating_add(text.chars().count());
-        if scalar_total > MAX_EXTRACTED_SCALARS {
+        };
+        if exceeded.get() {
             return Err(ReadError::TooManyScalars);
         }
+        result.map_err(|_| ReadError::UnreadablePdf)?;
+        scalar_total = scalar_total.saturating_add(text.chars().count());
         let lines: Vec<&str> = text.lines().collect();
         if let Some(body) = trim_blank_lines(&lines) {
             sections.push(SourceSection {
@@ -337,6 +358,36 @@ fn extract_pdf_sections_inner(bytes: &[u8]) -> Result<Vec<SourceSection>, ReadEr
         return Err(ReadError::NoText);
     }
     Ok(sections)
+}
+
+/// Bounded text sink that refuses any write that would exceed the remaining
+/// Unicode scalar budget instead of allowing pdf-extract to grow an unbounded
+/// page buffer.
+struct BoundedTextSink<'a> {
+    output: &'a mut String,
+    remaining: usize,
+    exceeded: Rc<Cell<bool>>,
+}
+
+impl fmt::Write for BoundedTextSink<'_> {
+    fn write_str(&mut self, value: &str) -> fmt::Result {
+        let scalars = value.chars().count();
+        if scalars > self.remaining {
+            self.exceeded.set(true);
+            return Err(fmt::Error);
+        }
+        self.remaining -= scalars;
+        self.output.push_str(value);
+        Ok(())
+    }
+}
+
+impl<'a> pdf_extract::ConvertToFmt for BoundedTextSink<'a> {
+    type Writer = BoundedTextSink<'a>;
+
+    fn convert(self) -> Self::Writer {
+        self
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -534,6 +585,67 @@ mod tests {
         assert_eq!(
             window_sections_with_limit(&excess, 1, 0, 2).expect_err("first excess window"),
             ReadError::TooManyChunks
+        );
+    }
+
+    #[test]
+    fn bounded_text_sink_stops_before_exceeding_scalar_budget() {
+        use std::fmt::Write as _;
+
+        let mut output = String::new();
+        let exceeded = Rc::new(Cell::new(false));
+        {
+            let mut sink = BoundedTextSink {
+                output: &mut output,
+                remaining: 2,
+                exceeded: Rc::clone(&exceeded),
+            };
+            assert!(sink.write_str("é").is_ok());
+            assert!(sink.write_str("x").is_ok());
+            assert!(!exceeded.get());
+            assert!(sink.write_str("y").is_err());
+            assert!(exceeded.get());
+            assert!(sink.write_str("z").is_err());
+        }
+        assert_eq!(output, "éx");
+    }
+
+    #[test]
+    fn pdf_extraction_enforces_cumulative_budget_and_keeps_ordinary_errors() {
+        let page_gap = include_bytes!("../../tests/fixtures/rag/page_gap.pdf");
+        let sections = extract_pdf_sections_with_limit(page_gap, 100).expect("within budget");
+        assert_eq!(
+            sections
+                .iter()
+                .map(|section| section.location.clone())
+                .collect::<Vec<_>>(),
+            vec![SourceLocation::Page(1), SourceLocation::Page(3)]
+        );
+        assert_eq!(sections[0].text, "Page one: derivative definition.");
+        assert_eq!(sections[1].text, "Page three: power rule.");
+
+        let over_limit = extract_pdf_sections_with_limit(page_gap, 40)
+            .expect_err("cumulative page output over budget");
+        assert_eq!(over_limit, ReadError::TooManyScalars);
+        assert_eq!(over_limit.code(), "RAG_TEXT_TOO_LARGE");
+
+        let first_page_over =
+            extract_pdf_sections_with_limit(page_gap, 1).expect_err("first page over budget");
+        assert_eq!(first_page_over, ReadError::TooManyScalars);
+
+        let encrypted = include_bytes!("../../tests/fixtures/rag/encrypted.pdf");
+        assert_eq!(
+            extract_pdf_sections_with_limit(encrypted, 100).expect_err("encrypted"),
+            ReadError::EncryptedPdf
+        );
+        let graphics = include_bytes!("../../tests/fixtures/rag/graphics_only.pdf");
+        assert_eq!(
+            extract_pdf_sections_with_limit(graphics, 100).expect_err("no text"),
+            ReadError::NoText
+        );
+        assert_eq!(
+            extract_pdf_sections_with_limit(b"%PDF-1.7\nbroken", 100).expect_err("malformed"),
+            ReadError::UnreadablePdf
         );
     }
 }
