@@ -1,0 +1,30 @@
+M6 T2 R04 fix evidence
+Date: 2027-01-02 (UTC+07:00)
+Reviewed finding: docs/modules/M6/review-t2.md M6-T2-R04 (major)
+Product fix commit: 10bb702 (fix(rag): bound pdf extraction with scalar budget)
+
+Implementation:
+- BoundedTextSink (fmt::Write + pdf_extract::ConvertToFmt) counts Unicode scalar values against remaining cumulative MAX_EXTRACTED_SCALARS budget.
+- First write exceeding budget sets overflow flag and returns fmt::Error before appending excess text; reader maps flag to ReadError::TooManyScalars (RAG_TEXT_TOO_LARGE).
+- Cumulative budget spans physical PDF pages; successful extraction preserves one-based page numbers (blank page 2 gap retained).
+- Ordinary errors preserved: encrypted -> EncryptedPdf, graphics-only/no text -> NoText, malformed -> UnreadablePdf.
+
+Tests on final tree 10bb702:
+- rag::readers::tests::bounded_text_sink_stops_before_exceeding_scalar_budget ... ok
+- rag::readers::tests::pdf_extraction_enforces_cumulative_budget_and_keeps_ordinary_errors ... ok
+- rag_readers integration: 18 passed, 0 failed
+- rag_windowing integration: 9 passed, 0 failed
+- rag::readers unit tests total: 4 passed, 0 failed
+- workspace total: 242 Rust tests passed, 0 failed
+
+Gates with source ~/.local/share/ai-tutor-dev/env.sh:
+cargo fmt --all -- --check exit 0
+cargo clippy --locked --workspace --all-targets -- -D warnings exit 0
+cargo test --locked --workspace exit 0; 242 passed, 0 failed
+npm run lint exit 0
+npm run typecheck exit 0
+npm test exit 0; 117 passed in 10 files
+npm run build exit 0; existing Vite chunk-size advisory only
+
+Environment: Linux; rustc/cargo 1.101.0; Node 24.24.0; npm 11.21.3.
+Native/manual platform checks: NOT RUN (T2 pure core scope; no native UI task).

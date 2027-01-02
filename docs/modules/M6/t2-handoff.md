@@ -5,7 +5,7 @@ Author: DeepSeek V4.1 Flash 1214 (OpenCode), Developer and QA.
 Branch: `main` (main-only policy; no topic branch created).
 Product commit: `a2b913f` — `feat(rag): add m6 file readers and source locations`.
 Reviewed baseline: T1 passed in [review-t1.md](review-t1.md) (product `2cbd5ac`, handoff `583f6cc`).
-Status: T2 was reviewed in [review-t2.md](review-t2.md); review fixes R01–R03 are delivered in product commit `76d6946` for Codex independent re-review. T3–T10 were not started. M6 remains in REVIEW/BUILD; QA does not approve its own implementation or mark M6 `DONE`.
+Status: T2 was reviewed in [review-t2.md](review-t2.md); review fixes R01–R03 (`76d6946`) and R04 (`10bb702`) are delivered for Codex independent re-review. T3–T10 were not started. M6 remains in REVIEW/BUILD; QA does not approve its own implementation or mark M6 `DONE`.
 
 ## Implemented contract
 
@@ -154,3 +154,48 @@ Rust tests increased 233 -> 240 (+7: 1 `rag_windowing`, 4 `rag_readers`, 2 `rag:
 - Public `SourceLocation::Heading` payload changed from `String` to `Arc<str>` (plus `SourceLocation::heading`) to share heading storage; all repository tests and readers were updated.
 - T3 migration/FTS, T4 embeddings/codec, T5 atomic import/UI and later retrieval/Q&A remain not started.
 - Next action: Codex independent re-review of `76d6946` and this addendum. Do not start T3 until T2 review passes.
+
+## T2 R04 follow-up addendum (2027-01-02)
+
+Reviewed finding: [review-t2.md](review-t2.md) `M6-T2-R04` (major) — PDF text limit checked only after unbounded page extraction. Product fix commit: `10bb702` — `fix(rag): bound pdf extraction with scalar budget`.
+
+### Resolution
+
+- `extract_pdf_sections` now routes through `extract_pdf_sections_with_limit(bytes, MAX_EXTRACTED_SCALARS)` and extracts each physical page into `BoundedTextSink` instead of an ordinary `String`.
+- `BoundedTextSink` implements `fmt::Write` and `pdf_extract::ConvertToFmt`. For each write it counts Unicode scalar values against the remaining cumulative budget (`MAX_EXTRACTED_SCALARS - scalar_total` across pages):
+  - writes that fit append to the page buffer and reduce the remaining budget;
+  - the first write that would exceed the budget sets the shared overflow flag and returns `fmt::Error` before appending the excess text;
+  - if the flag is set after `output_doc_page`, the reader returns `ReadError::TooManyScalars` (`RAG_TEXT_TOO_LARGE`).
+- PDF output traversal stops at the overflow write rather than completing the page. `scalar_total` still accumulates across pages so the budget is document-cumulative, not per-page.
+- Ordinary errors are preserved: encrypted PDFs still return `EncryptedPdf`, graphics-only/no-text PDFs return `NoText`, malformed/unreadable PDFs return `UnreadablePdf`, and successful pages keep their one-based physical page numbers (blank page 2 skipped while page 3 remains `Page(3)`).
+
+### Regression coverage added (deterministic)
+
+- `rag::readers::tests::bounded_text_sink_stops_before_exceeding_scalar_budget` — verifies scalar (not byte) counting with multi-byte text (`é`), exact-budget acceptance, refusal of the first excess write, overflow flag, and that no excess text is appended.
+- `rag::readers::tests::pdf_extraction_enforces_cumulative_budget_and_keeps_ordinary_errors` — uses the committed `page_gap.pdf` fixture with injected small budgets: budget 100 returns `Page(1)`/`Page(3)` with exact text; budget 40 (fits page 1, exceeds while extracting page 3 across blank page 2) and budget 1 return `TooManyScalars`; encrypted/graphics-only/malformed fixtures still return `EncryptedPdf`/`NoText`/`UnreadablePdf`.
+- Existing 18 `rag_readers`, 9 `rag_windowing` and 2 prior `rag::readers` unit tests remain green; no new dependencies or lockfile changes.
+
+### Gates on final tree `10bb702`
+
+Using `source ~/.local/share/ai-tutor-dev/env.sh` (Linux; rustc/cargo 1.101.0; Node 24.24.0; npm 11.21.3), all exit 0:
+
+```text
+cargo fmt --all -- --check                                        exit 0
+cargo clippy --locked --workspace --all-targets -- -D warnings     exit 0
+cargo test --locked --workspace                                   exit 0, 242 Rust tests passed, 0 failed
+npm run lint                                                      exit 0
+npm run typecheck                                                 exit 0
+npm test                                                          exit 0, 117 frontend tests passed in 10 files
+npm run build                                                     exit 0 (existing Vite chunk-size advisory only)
+```
+
+Rust tests increased 240 -> 242 (+2 `rag::readers::tests`); frontend unchanged at 117. Evidence summary: [evidence/t2-r04-fix.txt](evidence/t2-r04-fix.txt).
+
+### Changed files (product commit `10bb702`)
+
+`crates/tutor-core/src/rag/readers.rs`.
+
+### Re-review notes
+
+- T2 remains under independent review for R04; T3 migration/FTS, T4 embeddings/codec, T5 atomic import/UI and later retrieval/Q&A were not started.
+- Next action: Codex independent re-review of `10bb702` and this addendum. Do not start T3 until T2 review passes.
