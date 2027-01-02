@@ -35,3 +35,19 @@ In `crates/tutor-core/src/rag/readers.rs:318-326`, `output_doc_page` writes the 
 Use a bounded output sink or another extraction path that stops as soon as the cumulative scalar/byte budget is exceeded, map that condition to `TooManyScalars`, and add a deterministic regression for an over-limit page. Keep physical page numbering and ordinary extraction errors intact.
 
 Review disposition: return T2 to `BUILD`; do not start T3 until R04 is fixed and independently reviewed. Static code review only; Codex did not rerun tests or quality gates in this review pass. The handoff's developer/QA results remain recorded separately and were not independently reproduced here.
+
+## T2 R04 independent re-review on 2027-01-02
+
+Codex reviewed product 10bb702 and handoff 0c4cf38. R04 is closed. No open blocker or major remains for T2.
+
+The bounded sink implements `pdf_extract::ConvertToFmt` and `fmt::Write`. The page output path propagates writer errors, so extraction stops when the next formatted write would exceed the cumulative scalar budget. The overflow flag distinguishes that condition from malformed PDF output. The deterministic sink test covers multi-byte UTF-8, exact remaining capacity and rejection of later writes. PDF fixture tests cover cumulative limits, blank physical page 2, retained page 3 and ordinary encrypted, graphics-only and malformed failures. R01-R03 and their regressions remain present.
+
+Codex independently ran all quality checks on Linux at 0c4cf38. All exited 0:
+
+- `cargo fmt --all -- --check`
+- `cargo clippy --locked --workspace --all-targets -- -D warnings`
+- `cargo test --locked --workspace` (242 passed, 0 failed)
+- `npm run lint`
+- `npm run typecheck`
+- `npm test` (117 passed in 10 files, 0 failed)
+- `npm run build` (existing Vite chunk-size advisory)
