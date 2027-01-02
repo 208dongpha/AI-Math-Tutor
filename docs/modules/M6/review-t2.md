@@ -23,3 +23,15 @@ The four leading spaces on the first code line disappeared. This changes Markdow
 ## M6-T2-R03 (minor) • Debug output exposes section text
 
 The module comment promises content-free debug output. FileSnapshot redacts bytes but SourceSection derives Debug at readers.rs:76. The same probe printed the full excerpt and heading. No production log leak was observed. Redact sensitive fields and cover the guarantee with a sentinel test.
+
+## T2 re-review of 76d6946 (2027-01-02)
+
+R01–R03 are resolved: windowing now checks the chunk budget before copying the next chunk and shares heading storage; section trimming preserves nonblank line whitespace; and debug output redacts headings and excerpts. The added regression tests cover these changes.
+
+### M6-T2-R04 (major) • PDF text limit is checked after unbounded page extraction
+
+In `crates/tutor-core/src/rag/readers.rs:318-326`, `output_doc_page` writes the complete extracted page into an ordinary `String`; only after extraction completes does the reader count scalars and enforce `MAX_EXTRACTED_SCALARS`. A small compressed PDF can expand to a very large text page, so the 2-million-scalar limit does not bound peak allocation and may be reached only after excessive memory has already been allocated. `catch_unwind` does not provide an allocation bound.
+
+Use a bounded output sink or another extraction path that stops as soon as the cumulative scalar/byte budget is exceeded, map that condition to `TooManyScalars`, and add a deterministic regression for an over-limit page. Keep physical page numbering and ordinary extraction errors intact.
+
+Review disposition: return T2 to `BUILD`; do not start T3 until R04 is fixed and independently reviewed. Static code review only; Codex did not rerun tests or quality gates in this review pass. The handoff's developer/QA results remain recorded separately and were not independently reproduced here.
